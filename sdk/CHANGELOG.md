@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.15.0 — 2026-12-02
+
+### Connections: the missing-environment case is explained
+
+With no environment in the organization, the Add connection and connect
+dialogs showed an empty picker and a disabled Save with no way forward.
+`ConnectionsManager` now shows a notice that names the prerequisite and links
+to the Environments page. The notice is exported from the connections module
+as `EnvironmentRequiredNotice` (`subject` prop) for pages that build their own
+form, such as Access Servers.
+
+### Host contract test
+
+`client/__tests__/host-contract.test.ts` pins every runtime export of `/hooks`
+and `/client`. App bundles resolve those imports to the host runtime, so a new
+export must be added to the host before it ships here.
+
 ## 3.14.0 — 2026-11-09
 
 ### One connect button per onboarding provider

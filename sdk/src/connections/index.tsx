@@ -17,6 +17,7 @@ import {
   type EnvironmentRef,
   type TestConnectionResult,
 } from '../client'
+import { EnvironmentRequiredNotice } from './EnvironmentRequiredNotice'
 import {
   Card,
   CardHeader,
@@ -906,6 +907,7 @@ export const ConnectionsManager: React.FC<ConnectionsManagerProps> = ({
         size="md"
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {environments.length === 0 && <EnvironmentRequiredNotice />}
           <Input
             label="Name"
             value={form.name}
@@ -994,6 +996,7 @@ export const ConnectionsManager: React.FC<ConnectionsManagerProps> = ({
           size="md"
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {environments.length === 0 && <EnvironmentRequiredNotice />}
             <Input
               label="Name"
               value={onboardName}
@@ -1043,3 +1046,5 @@ export const ConnectionsManager: React.FC<ConnectionsManagerProps> = ({
 }
 
 export default ConnectionsManager
+
+export { EnvironmentRequiredNotice, ENVIRONMENTS_PATH } from './EnvironmentRequiredNotice'
