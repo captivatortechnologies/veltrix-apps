@@ -3,6 +3,14 @@
 All notable changes to the Splunk Cloud app are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/).
 
+## 1.12.2 — 2026-12-02
+
+### Fixed — confirmations use the platform dialog
+
+Removing an access server and restarting a stack now ask through the
+platform's confirmation dialog instead of the browser's `window.confirm`.
+The restart prompt names the connection it will restart.
+
 ## 1.12.1 — 2026-11-09
 
 ### Fixed — colors on the Tailwind 4 host

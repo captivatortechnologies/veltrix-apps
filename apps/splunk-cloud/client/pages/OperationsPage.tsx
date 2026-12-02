@@ -1,12 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { listCredentials, resolveTool, runOperation } from '@veltrixsecops/app-sdk/client'
 import type { CredentialSummary, OperationResult } from '@veltrixsecops/app-sdk/client'
-import { Card, CardHeader, CardBody, Button, Badge, Input, Select } from '@veltrixsecops/app-sdk/ui'
+import { Card, CardHeader, CardBody, Button, Badge, Input, Select, useConfirmDialog } from '@veltrixsecops/app-sdk/ui'
 
 const APP_ID = 'splunk-cloud'
 const APP_NAME = 'Splunk Cloud Platform'
 
 type OpState = { loading: true } | OperationResult
+
+interface OperationConfirmation {
+  title: string
+  message: string
+  confirmText: string
+}
 
 /**
  * Operations — one-off stack actions (restart, retry failed operation, export
@@ -16,6 +22,7 @@ type OpState = { loading: true } | OperationResult
  * which decrypts the connection's JWT and runs the handler in-process.
  */
 export default function OperationsPage() {
+  const { confirm } = useConfirmDialog()
   const [connections, setConnections] = useState<CredentialSummary[]>([])
   const [credentialId, setCredentialId] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -47,12 +54,12 @@ export default function OperationsPage() {
     return !!s && 'loading' in s
   }
 
-  const run = async (opId: string, params?: Record<string, unknown>, confirmMsg?: string) => {
+  const run = async (opId: string, params?: Record<string, unknown>, confirmation?: OperationConfirmation) => {
     if (!credentialId) {
       setResults((r) => ({ ...r, [opId]: { ok: false, message: 'Select a connection first.' } }))
       return
     }
-    if (confirmMsg && typeof window !== 'undefined' && !window.confirm(confirmMsg)) return
+    if (confirmation && !(await confirm({ ...confirmation, cancelText: 'Cancel', variant: 'danger' }))) return
     setResults((r) => ({ ...r, [opId]: { loading: true } }))
     try {
       const res = await runOperation(APP_ID, opId, { credentialId, params })
@@ -174,7 +181,11 @@ export default function OperationsPage() {
                     void run(
                       'restart',
                       undefined,
-                      'Restart the selected Splunk Cloud stack now? A rolling restart can take several minutes and search may be briefly unavailable.',
+                      {
+                        title: 'Restart Splunk Cloud stack',
+                        message: `Restart ${connections.find((c) => c.id === credentialId)?.name ?? 'the selected stack'} now? A rolling restart can take several minutes and search may be briefly unavailable.`,
+                        confirmText: 'Restart',
+                      },
                     )
                   }
                 >
