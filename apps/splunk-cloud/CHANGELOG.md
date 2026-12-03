@@ -3,6 +3,33 @@
 All notable changes to the Splunk Cloud app are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/).
 
+## 1.14.0 — 2026-12-02
+
+### Changed — Access Servers uses the SDK's shared page
+
+The Access Servers page is now the shared `AccessServersManager` from
+`@veltrixsecops/app-sdk/access-servers` instead of a copy kept in this app.
+It is laid out with the platform's page header, sections, property lists and
+code blocks. Service addresses in the server details are links that open in a
+new tab. Requires app SDK 3.16.0 or later to build, and a platform released in
+2026-12 or later.
+
+### Fixed — Access Servers
+
+- A removal that fails no longer replaces the table with an error. The table
+  stays, and a message says which server could not be removed and why.
+- When ZTNA is not configured the page stops asking for device status after
+  the first refusal instead of every 30 seconds. Refresh asks again.
+- View, Edit and Remove are named after their server for screen readers, e.g.
+  "Remove idx1.example.com". The actions column has a heading.
+- Removing a server says that configurations will no longer deploy to it.
+- A reload that fails keeps the servers already listed, with a way to retry.
+- Removing the last server on a page moves back to the previous page.
+- The connectivity dot no longer pulses when reduced motion is requested.
+- An empty list and the Type field no longer mention indexers and cluster
+  managers, which a Splunk Cloud stack does not expose as deploy targets.
+- The Connection badge is neutral, so only the Environment badge is coloured.
+
 ## 1.13.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

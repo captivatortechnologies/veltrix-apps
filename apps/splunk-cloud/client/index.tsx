@@ -22,11 +22,4 @@ export default {
     ConnectionsPage,
     OperationsPage,
   },
-  sidebarItems: [
-    { path: '/apps/splunk-cloud/overview', label: 'Overview', icon: 'cloud' },
-    { path: '/apps/splunk-cloud/setup', label: 'Setup Guide', icon: 'book' },
-    { path: '/apps/splunk-cloud/access-servers', label: 'Access Servers', icon: 'shield' },
-    { path: '/apps/splunk-cloud/connections', label: 'Connections', icon: 'link' },
-    { path: '/apps/splunk-cloud/operations', label: 'Operations', icon: 'zap' },
-  ],
 }
