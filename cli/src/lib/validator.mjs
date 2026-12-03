@@ -675,6 +675,19 @@ export function validateApp(appDirArg) {
     if (/\bprocess\.exit\s*\(/.test(source) && !isProvisioning) {
       err(`security: ${relFile} calls process.exit() — apps run inside the platform server and must never terminate the process`)
     }
+    if (/^client[\\/](?!dist[\\/])/.test(relFile)) {
+      const dialog = source.match(/\bwindow\.(confirm|alert|prompt)\s*\(|(?<![.\w$])alert\s*\(/)
+      if (dialog) {
+        err(
+          `${relFile} uses a browser dialog (${dialog[0].replace(/\s*\($/, '')}) — it blocks the page, ignores the ` +
+            "tenant's theme and cannot be styled or tested. Use useConfirmDialog / useToast from " +
+            '@veltrixsecops/app-sdk/ui instead.',
+        )
+      }
+      if (/\bsidebarItems\s*:/.test(source)) {
+        warn(`${relFile} declares sidebarItems, which the platform never reads — navigation comes from manifest client.pages`)
+      }
+    }
     for (const expr of fractionScoreExpressions(source)) {
       err(
         `${relFile} reports a health score as a fraction (${expr.trim()}) — ` +

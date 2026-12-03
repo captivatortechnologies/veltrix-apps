@@ -199,6 +199,22 @@ test('eval and process.exit are errors, fs import is a warning', () => {
   assert.equal(warningsMatching(result, /security: .*node:fs/).length, 1)
 })
 
+test('client code may not use browser dialogs; sidebarItems warns', () => {
+  const result = validateApp(
+    makeApp({
+      'client/pages/OpsPage.tsx':
+        "export default function OpsPage() {\n  const { confirm } = useConfirmDialog()\n" +
+        "  return <button onClick={() => window.confirm('Restart?') && confirm({ title: 'x' })}>Restart</button>\n}\n",
+      'client/pages/Other.tsx': "export const run = () => alert('done')\n",
+      'client/index.tsx': "export default { id: 'x', pages: {}, sidebarItems: [] }\n",
+      'server/alerts.ts': "export const alert = (m: string) => m\nalert('server side is fine')\n",
+    }),
+  )
+  assert.equal(errorsMatching(result, /uses a browser dialog/).length, 2)
+  assert.equal(errorsMatching(result, /server[\\/]alerts/).length, 0)
+  assert.equal(warningsMatching(result, /declares sidebarItems/).length, 1)
+})
+
 test('test files are exempt from in-process safety errors', () => {
   const result = validateApp(
     makeApp({

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.4 — 2026-12-02
+
+### `validate` rejects browser dialogs in client code
+
+`window.confirm`, `window.alert`, `window.prompt` and a bare `alert()` in an
+app's `client/` are now errors. They block the page, ignore the tenant's theme
+and cannot be tested; use `useConfirmDialog` and `useToast` from
+`@veltrixsecops/app-sdk/ui`.
+
+`sidebarItems` in `client/index.tsx` now warns: the platform never read it, and
+navigation comes from `client.pages` in the manifest.
+
 ## 0.9.3 — 2026-11-17
 
 ### `login` and `whoami` work against current platforms again
