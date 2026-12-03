@@ -1,7 +1,6 @@
 import React from 'react'
-import { Card, CardBody } from '@veltrixsecops/app-sdk/ui'
-import { ArrowRightIcon } from './icons'
-import { MUTED, PANEL, ROW } from './styles'
+import { Card, CardBody, Section } from '@veltrixsecops/app-sdk/ui'
+import { QUAD_GRID, TILE, TILE_BODY } from './styles'
 
 const STEPS = [
   { title: 'Preview', body: 'Evaluate the policy and list what it would touch. Nothing changes.' },
@@ -12,20 +11,19 @@ const STEPS = [
 
 export function LoopPanel() {
   return (
-    <Card>
-      <CardBody>
-        <ol aria-label="Governance loop" style={{ ...ROW, listStyle: 'none', margin: 0, padding: 0, gap: 12, alignItems: 'stretch' }}>
-          {STEPS.map((step, i) => (
-            <li key={step.title} style={{ ...ROW, flex: '1 1 180px', gap: 12 }}>
-              <div style={{ ...PANEL, flex: 1 }}>
+    <Section title="Governance loop" description="Every policy moves through the same four steps.">
+      <ol style={QUAD_GRID}>
+        {STEPS.map((step, i) => (
+          <li key={step.title} style={TILE}>
+            <Card variant="bordered" style={TILE_BODY}>
+              <CardBody>
                 <strong>{i + 1}. {step.title}</strong>
-                <div style={MUTED}>{step.body}</div>
-              </div>
-              {i < STEPS.length - 1 && <ArrowRightIcon />}
-            </li>
-          ))}
-        </ol>
-      </CardBody>
-    </Card>
+                <p>{step.body}</p>
+              </CardBody>
+            </Card>
+          </li>
+        ))}
+      </ol>
+    </Section>
   )
 }

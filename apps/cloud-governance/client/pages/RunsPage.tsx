@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react'
-import { Button, DataTable, EmptyState, Select, type DataTableColumn } from '@veltrixsecops/app-sdk/ui'
-import { api, useLoad, type PolicyDto, type RunDto } from '../lib/api'
+import { Button, DataTable, EmptyState, Select, StatusLine, type DataTableColumn } from '@veltrixsecops/app-sdk/ui'
+import { RUN_LIST_LIMIT, api, useLoad, type PolicyDto, type RunDto } from '../lib/api'
 import { EvaluationIndicator, RunStatusPill } from '../lib/RunBadges'
 import { RunDetailPanel } from '../lib/RunDetailPanel'
 import { RefreshIcon } from '../lib/icons'
 import { RUN_STATUS, formatTime, isActive } from '../lib/labels'
-import { MUTED, PAGE, ROW } from '../lib/styles'
+import { PAGE, ROW, TOOLBAR } from '../lib/styles'
 
 const REFRESH_MS = 10000
 const ALL = ''
@@ -19,7 +19,7 @@ export default function RunsPage() {
 
   const policies = useLoad(() => api<PolicyDto[]>('/policies'), [])
   const runs = useLoad(
-    () => api<RunDto[]>(`/runs?limit=200${policyId ? `&policyId=${encodeURIComponent(policyId)}` : ''}`),
+    () => api<RunDto[]>(`/runs?limit=${RUN_LIST_LIMIT}${policyId ? `&policyId=${encodeURIComponent(policyId)}` : ''}`),
     [policyId],
     (data) => (data?.some(isActive) ? REFRESH_MS : null),
   )
@@ -31,6 +31,7 @@ export default function RunsPage() {
   )
   const rows = useMemo(() => (runs.data ?? []).filter((r) => !status || r.status === status), [runs.data, status])
   const polling = runs.data?.some(isActive) ?? false
+  const capped = (runs.data?.length ?? 0) >= RUN_LIST_LIMIT
 
   const columns: DataTableColumn<RunDto>[] = [
     { key: 'createdAt', header: 'Created', render: (r) => formatTime(r.createdAt) },
@@ -45,16 +46,18 @@ export default function RunsPage() {
 
   return (
     <div style={PAGE}>
-      <div style={{ ...ROW, justifyContent: 'space-between' }}>
+      <div style={TOOLBAR}>
         <div style={ROW}>
           <Select aria-label="Filter by policy" options={policyOptions} value={policyId} onChange={setPolicyId} />
           <Select aria-label="Filter by status" options={STATUS_OPTIONS} value={status} onChange={setStatus} />
         </div>
         <div style={ROW}>
-          {polling && <span role="status" style={MUTED}>Refreshing every 10 seconds</span>}
+          {polling && <StatusLine tone="loading">Refreshing every 10 seconds</StatusLine>}
           <Button variant="secondary" size="sm" leftIcon={<RefreshIcon />} onClick={() => void runs.reload()}>Refresh</Button>
         </div>
       </div>
+
+      {capped && <StatusLine tone="info">Showing the {RUN_LIST_LIMIT} most recent runs. Filter by policy to see older ones.</StatusLine>}
 
       {runs.error ? (
         <EmptyState title="Could not load runs" description={runs.error} action={<Button variant="secondary" onClick={() => void runs.reload()}>Retry</Button>} />

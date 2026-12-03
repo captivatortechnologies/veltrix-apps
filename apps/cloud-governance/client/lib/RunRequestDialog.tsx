@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react'
 import type { InventoryItem } from '@veltrixsecops/app-sdk'
-import { Button, Checkbox, Modal, Select } from '@veltrixsecops/app-sdk/ui'
+import { Alert, Button, Checkbox, Modal, Select, StatusLine } from '@veltrixsecops/app-sdk/ui'
 import { requestRun, type PolicyWithAccounts, type RunResult } from './api'
 import { ActionClassBadge, EnforcementBadge } from './RunBadges'
 import { canEnforce } from './labels'
-import { MUTED, ROW } from './styles'
-import { AlertIcon, PlayIcon } from './icons'
+import { ROW, STACK } from './styles'
+import { PlayIcon } from './icons'
 
 interface Props {
   policy: PolicyWithAccounts
@@ -69,13 +69,13 @@ export function RunRequestDialog({ policy, accounts, onClose, onRequested }: Pro
         </>
       }
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div style={STACK}>
         <div style={ROW}>
           <EnforcementBadge value={policy.enforcement} />
           <ActionClassBadge value={policy.actionClass} />
         </div>
         {options.length === 0 ? (
-          <p style={MUTED}>This policy is not attached to any account yet. Attach an account in the policy configuration first.</p>
+          <Alert variant="warning">This policy is not attached to any account yet. Attach an account in the policy configuration first.</Alert>
         ) : (
           <Select label="Account" options={options} value={componentId} onChange={setComponentId} fullWidth />
         )}
@@ -91,17 +91,13 @@ export function RunRequestDialog({ policy, accounts, onClose, onRequested }: Pro
             fullWidth
           />
         )}
-        {kind === 'preview' && <p style={MUTED}>A preview evaluates the policy and lists matching resources. Nothing is changed.</p>}
+        {kind === 'preview' && <StatusLine tone="info">A preview evaluates the policy and lists matching resources. Nothing is changed.</StatusLine>}
         {irreversible && (
-          <div role="alert" style={{ ...ROW, alignItems: 'flex-start', color: 'rgb(var(--color-danger-rgb, var(--color-danger)))' }}>
-            <AlertIcon />
-            <div style={{ flex: 1 }}>
-              <strong>This policy makes irreversible changes.</strong>
-              <Checkbox label="I reviewed a preview and understand this cannot be undone." checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} />
-            </div>
-          </div>
+          <Alert variant="danger" title="This policy makes irreversible changes.">
+            <Checkbox label="I reviewed a preview and understand this cannot be undone." checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} />
+          </Alert>
         )}
-        {error && <p role="alert" style={{ color: 'rgb(var(--color-danger-rgb, var(--color-danger)))', margin: 0 }}>{error}</p>}
+        {error && <Alert variant="danger" title="The run was not started">{error}</Alert>}
       </div>
     </Modal>
   )

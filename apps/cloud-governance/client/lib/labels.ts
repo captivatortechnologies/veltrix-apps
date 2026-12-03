@@ -1,4 +1,4 @@
-import type { BadgeVariant } from '@veltrixsecops/app-sdk/ui'
+import type { BadgeVariant, ConfirmationOptions } from '@veltrixsecops/app-sdk/ui'
 import type { ActionClass, Enforcement } from '../../lib/model/types'
 import type { RunDto } from './api'
 
@@ -37,3 +37,17 @@ export const isActive = (run: Pick<RunDto, 'status'>) => run.status === 'queued'
 export const canEnforce = (enforcement: Enforcement) => enforcement === 'ask' || enforcement === 'auto'
 
 export const formatTime = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : '—')
+
+export function cancelRunConfirmation(run: Pick<RunDto, 'kind'>, policyName?: string | null): ConfirmationOptions {
+  const enforce = run.kind === 'enforce'
+  const target = `${enforce ? 'enforcement' : 'preview'} run${policyName ? ` of "${policyName}"` : ''}`
+  return {
+    title: enforce ? 'Cancel enforcement run?' : 'Cancel preview run?',
+    message: enforce
+      ? `This stops the ${target}. Changes it has already applied stay in place and are not rolled back. Resources it has not reached are left untouched.`
+      : `This stops the ${target}. Nothing has been changed. Matches found so far are kept, but the result will be incomplete.`,
+    confirmText: 'Cancel run',
+    cancelText: 'Keep running',
+    variant: enforce ? 'danger' : 'warning',
+  }
+}

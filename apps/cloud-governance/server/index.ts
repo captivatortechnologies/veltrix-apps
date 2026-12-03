@@ -12,6 +12,8 @@ import * as store from '../lib/db'
 import { requestRun, cancelRun } from '../lib/runLifecycle'
 import type { RunKind } from '../lib/runner/contract'
 
+const RECENT_RUNS_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
+
 function customerOf(request: FastifyRequest): string | null {
   return (request as any).user?.customerId ?? null
 }
@@ -80,6 +82,13 @@ export default async function registerRoutes(fastify: FastifyInstance, ctx: AppR
       const q = (request.query ?? {}) as { policyId?: string; limit?: string }
       const limit = q.limit ? Number(q.limit) : undefined
       reply.send(await store.listRuns(db, customerId, { policyId: q.policyId, limit: Number.isFinite(limit) ? limit : undefined }))
+    }),
+  })
+
+  fastify.get('/runs/summary', {
+    preHandler: [hasPermission('runs', 'read')],
+    handler: withTenant(async (customerId, _request, reply) => {
+      reply.send(await store.summarizeRuns(db, customerId, new Date(Date.now() - RECENT_RUNS_WINDOW_MS)))
     }),
   })
 

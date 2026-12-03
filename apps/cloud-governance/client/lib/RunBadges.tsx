@@ -3,6 +3,7 @@ import { Badge, Tooltip } from '@veltrixsecops/app-sdk/ui'
 import { ACTION_CLASS, ENFORCEMENT, EVALUATION, RUN_STATUS } from './labels'
 import type { RunDto } from './api'
 import type { ActionClass, Enforcement } from '../../lib/model/types'
+import { MUTED } from './styles'
 
 export const RunStatusPill = ({ status }: { status: RunDto['status'] }) => {
   const { label, variant } = RUN_STATUS[status]
@@ -11,7 +12,7 @@ export const RunStatusPill = ({ status }: { status: RunDto['status'] }) => {
 
 export const EvaluationIndicator = ({ run }: { run: Pick<RunDto, 'status' | 'evaluation'> }) => {
   if (!run.evaluation) {
-    return <span style={{ fontSize: 13, color: 'rgb(var(--color-content-tertiary-rgb, var(--color-content-tertiary)))' }}>{run.status === 'queued' || run.status === 'running' ? 'Pending' : '—'}</span>
+    return <span style={MUTED}>{run.status === 'queued' || run.status === 'running' ? 'Pending' : '—'}</span>
   }
   const { label, variant, meaning } = EVALUATION[run.evaluation]
   return (

@@ -2,15 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { authFetch, listInventory } from '@veltrixsecops/app-sdk/client'
 import type { InventoryItem } from '@veltrixsecops/app-sdk'
 import type { PolicyAccountDto, PolicyDto, RunActionDto, RunDto, RunMatchDto } from '../../lib/db/mappers'
+import type { RunSummary } from '../../lib/db/runs'
+import { TARGET_COMPONENT_TYPES } from '../../config-types/lib/status'
 
-export type { PolicyAccountDto, PolicyDto, RunActionDto, RunDto, RunMatchDto }
+export type { PolicyAccountDto, PolicyDto, RunActionDto, RunDto, RunMatchDto, RunSummary }
 export type PolicyWithAccounts = PolicyDto & { accounts: PolicyAccountDto[] }
 export interface RunDetail { run: RunDto; matches: RunMatchDto[]; actions: RunActionDto[]; policy: PolicyDto | null }
 export interface RunRequest { componentId: string; kind: 'preview' | 'enforce'; enforcement?: 'ask' | 'auto' }
 export interface RunResult { run: RunDto; dispatchPending: boolean }
 
 const BASE = '/api/apps/cloud-governance'
-export const AWS_ACCOUNT_TYPE = 'aws-account'
+export const RUN_LIST_LIMIT = 200
 
 export async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
   const res = await authFetch(`${BASE}${path}`, {
@@ -30,9 +32,10 @@ export const requestRun = (policyId: string, body: RunRequest) =>
 
 export const cancelRun = (runId: string) => api<RunDto>(`/runs/${encodeURIComponent(runId)}/cancel`, { method: 'POST' })
 
-export async function listAwsAccounts(): Promise<InventoryItem[]> {
+/** Every governed account: AWS accounts and Azure subscriptions alike. */
+export async function listGovernedAccounts(): Promise<InventoryItem[]> {
   const items = await listInventory()
-  return items.filter((item) => item.type?.includes(AWS_ACCOUNT_TYPE))
+  return items.filter((item) => TARGET_COMPONENT_TYPES.some((type) => item.type?.includes(type)))
 }
 
 export interface Loadable<T> {

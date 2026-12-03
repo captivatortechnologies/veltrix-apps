@@ -3,6 +3,39 @@
 All notable changes to the Veltrix Cloud Governance app are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.5.0 — 2026-12-02
+
+### Fixed — Overview totals, Azure accounts and unconfirmed cancels
+
+**Totals are counted by the server.** The Overview computed "Runs in last 7
+days", "Matched in latest previews" and each policy's last run from the 200
+most recent runs, so all three were wrong for a tenant with more. A new
+`GET /runs/summary` (`runs:read`) counts them in the database with no row
+limit. The match total is now taken from the newest successful preview of
+every policy on every account it is attached to, rather than one preview per
+policy.
+
+**Azure subscriptions count as accounts.** "Accounts connected" and the "no
+accounts" prompt looked at AWS accounts only, so a tenant with only Azure
+subscriptions was told to connect an account.
+
+**Cancel run asks first.** The confirmation names the policy and says what
+stays applied; cancelling an enforcement run uses the danger style.
+
+### Changed — Overview layout and platform components
+
+The stat tiles and the governance-loop steps sit four, two or one across, so
+no tile is left alone on a row, the step cards are the same height, and no
+label is cut off ("Policies" and "Compiled" are now one tile, "Policies
+compiled"). Links to Accounts and Policies navigate inside the app without a
+reload. Notices, errors, section headings and the run timeline use the
+platform's components in place of hand-written styles. Preview run and Cancel
+run are offered only to users with the `runs:write` permission; others see a
+read-only note. The Runs page says when it is showing only the 200 most
+recent runs.
+
+Requires a platform released in 2026-12 or later.
+
 ## 0.4.0 — 2026-11-09
 
 ### Added — Azure subscriptions (SDK 3.14.0)

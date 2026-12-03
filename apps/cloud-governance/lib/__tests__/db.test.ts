@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { deletePolicyAccountsForComponent, addAction, addMatches, listActiveExceptions, listRuns, upsertPolicy, upsertPolicyAccount, upsertSchedule } from '../db'
+import { deletePolicyAccountsForComponent, addAction, addMatches, countRunsSince, listActiveExceptions, listLatestRunPerPolicy, listRuns, sumLatestPreviewMatches, summarizeRuns, upsertPolicy, upsertPolicyAccount, upsertSchedule } from '../db'
 
 const CUSTOMER = '00000000-0000-4000-8000-000000000001'
 
@@ -67,4 +67,31 @@ test('deletePolicyAccountsForComponent refuses while a run is active, otherwise 
   const t = recorder([])
   assert.equal(await deletePolicyAccountsForComponent(t.db, CUSTOMER, 'cid'), 1)
   assert.match(t.calls[1].sql, /DELETE FROM cgov_policy_account WHERE customer_id = \$1::uuid AND component_id = \$2::uuid/)
+})
+test('run totals are counted in the database, tenant scoped and never bounded by a page size', async () => {
+  const since = new Date('2026-06-01T00:00:00Z')
+  const counted = recorder([{ total: 4321 }])
+  assert.equal(await countRunsSince(counted.db, CUSTOMER, since), 4321)
+  assert.match(counted.calls[0].sql, /count\(\*\)/); assert.doesNotMatch(counted.calls[0].sql, /LIMIT/i)
+  assert.deepEqual(counted.calls[0].params, [CUSTOMER, '2026-06-01T00:00:00.000Z'])
+
+  const matched = recorder([{ total: 98765n }])
+  assert.equal(await sumLatestPreviewMatches(matched.db, CUSTOMER), 98765)
+  assert.match(matched.calls[0].sql, /DISTINCT ON \(policy_account_id\)/); assert.match(matched.calls[0].sql, /kind = 'preview' AND status = 'succeeded'/)
+  assert.doesNotMatch(matched.calls[0].sql, /LIMIT/i); assert.deepEqual(matched.calls[0].params, [CUSTOMER])
+
+  assert.equal(await countRunsSince(recorder([]).db, CUSTOMER, since), 0)
+  assert.equal(await sumLatestPreviewMatches(recorder([{ total: null }]).db, CUSTOMER), 0)
+})
+test('listLatestRunPerPolicy returns one newest run per policy with no row cap', async () => {
+  const t = recorder([{ id: 'r1', policy_id: 'p1', counts: { matched: 2 } }])
+  const runs = await listLatestRunPerPolicy(t.db, CUSTOMER)
+  assert.match(t.calls[0].sql, /DISTINCT ON \(policy_id\)/); assert.match(t.calls[0].sql, /ORDER BY policy_id, created_at DESC/)
+  assert.doesNotMatch(t.calls[0].sql, /LIMIT/i); assert.deepEqual(t.calls[0].params, [CUSTOMER])
+  assert.equal(runs[0].policyId, 'p1'); assert.deepEqual(runs[0].counts, { matched: 2 })
+})
+test('summarizeRuns reports the window it counted', async () => {
+  const summary = await summarizeRuns(recorder([{ total: 7 }]).db, CUSTOMER, new Date('2026-06-01T00:00:00Z'))
+  assert.equal(summary.since, '2026-06-01T00:00:00.000Z'); assert.equal(summary.recentRuns, 7); assert.equal(summary.matchedInLatestPreviews, 7)
+  assert.equal(summary.latestByPolicy.length, 1)
 })

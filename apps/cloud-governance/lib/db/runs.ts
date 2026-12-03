@@ -44,6 +44,48 @@ export async function listRuns(db: PlatformDatabaseClient, customerId: string, o
   return rows.map(mapRun)
 }
 
+/** Runs created at or after `since`, counted in the database so the total is never bounded by a page size. */
+export async function countRunsSince(db: PlatformDatabaseClient, customerId: string, since: Date): Promise<number> {
+  const rows = await db.$queryRawUnsafe<any[]>(
+    'SELECT count(*)::int AS total FROM cgov_run WHERE customer_id = $1::uuid AND created_at >= $2::timestamptz',
+    customerId, since.toISOString())
+  return Number(rows[0]?.total ?? 0)
+}
+
+/** Resources matched by the newest successful preview of every policy on every account it is attached to. */
+export async function sumLatestPreviewMatches(db: PlatformDatabaseClient, customerId: string): Promise<number> {
+  const rows = await db.$queryRawUnsafe<any[]>(
+    `SELECT COALESCE(sum(latest.matched), 0)::int AS total FROM (
+       SELECT DISTINCT ON (policy_account_id)
+         CASE WHEN jsonb_typeof(counts -> 'matched') = 'number' THEN (counts ->> 'matched')::numeric ELSE 0 END AS matched
+       FROM cgov_run WHERE customer_id = $1::uuid AND kind = 'preview' AND status = 'succeeded'
+       ORDER BY policy_account_id, created_at DESC) latest`,
+    customerId)
+  return Number(rows[0]?.total ?? 0)
+}
+
+export async function listLatestRunPerPolicy(db: PlatformDatabaseClient, customerId: string): Promise<RunDto[]> {
+  const rows = await db.$queryRawUnsafe<any[]>(
+    'SELECT DISTINCT ON (policy_id) * FROM cgov_run WHERE customer_id = $1::uuid ORDER BY policy_id, created_at DESC', customerId)
+  return rows.map(mapRun)
+}
+
+export interface RunSummary {
+  since: string
+  recentRuns: number
+  matchedInLatestPreviews: number
+  latestByPolicy: RunDto[]
+}
+
+export async function summarizeRuns(db: PlatformDatabaseClient, customerId: string, since: Date): Promise<RunSummary> {
+  const [recentRuns, matchedInLatestPreviews, latestByPolicy] = await Promise.all([
+    countRunsSince(db, customerId, since),
+    sumLatestPreviewMatches(db, customerId),
+    listLatestRunPerPolicy(db, customerId),
+  ])
+  return { since: since.toISOString(), recentRuns, matchedInLatestPreviews, latestByPolicy }
+}
+
 export interface RunStatusUpdate {
   status: RunStatus
   evaluation?: RunEvaluation | null
