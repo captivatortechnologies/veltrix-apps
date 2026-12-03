@@ -1,29 +1,23 @@
 // =============================================================================
-// App Client Entry Point
+// App client entry point.
 //
-// Export one component per page declared in manifest.yaml (`client.pages[].component`).
-// The platform renders the chrome around them — breadcrumb, app header, sidebar
-// entry / tabs, permission gating, loading and error states — so every app
-// navigates predictably. Your components render the page body.
+// Export one component per page declared in manifest.yaml
+// (`client.pages[].component`). The platform renders everything around them:
+// the app header, navigation, permission gating, loading and error states.
+// Your components render the page body only.
 //
-// Build page bodies from @veltrixsecops/ui so they inherit the tenant's theme
-// (light/dark) automatically. Never import platform internals.
+// Build page bodies from '@veltrixsecops/app-sdk/ui' so they follow the
+// tenant's theme and your app's branding. Do not use inline styles, HTML tables
+// or browser dialogs (`window.confirm`); the validator rejects browser dialogs.
 // =============================================================================
 
 import React from 'react'
 
-// Lazy-load pages for code splitting
-const Dashboard = React.lazy(() => import('./pages/Dashboard'))
-const ConfigsTab = React.lazy(() => import('./pages/ConfigsTab'))
-const AccessServersPage = React.lazy(() => import('./pages/AccessServersPage'))
+const OverviewPage = React.lazy(() => import('./pages/OverviewPage'))
+const SetupGuidePage = React.lazy(() => import('./pages/SetupGuidePage'))
 const ConnectionsPage = React.lazy(() => import('./pages/ConnectionsPage'))
 
 export default {
   id: 'my-app',
-  pages: {
-    Dashboard,
-    ConfigsTab,
-    AccessServersPage,
-    ConnectionsPage,
-  },
+  pages: { OverviewPage, SetupGuidePage, ConnectionsPage },
 }

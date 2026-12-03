@@ -57,11 +57,27 @@ Each `InventoryItem` carries `hostname`, `port`, `type`, `domains`, `ipRanges`,
 authenticated `authFetch` internally and throw an `Error` (with the platform's
 message) on any non-2xx response.
 
-This template ships a ready-made `client/pages/AccessServersPage.tsx` (registered
-at `/access-servers` in `manifest.yaml`) that lists these deployment targets and
-adds servers — each linked to a Connection (credential) and a ZTNA provider —
-copy or adapt it. Note: creating a target requires a `toolId` (the tool the
-target belongs to); source it from your app before calling `addInventoryItem`.
+## Client pages
+
+The template ships the three pages every app has, each a thin wrapper over a
+component the platform provides:
+
+| Page | Component | Import |
+| --- | --- | --- |
+| Overview | `AppOverview` | `@veltrixsecops/app-sdk/ui` |
+| Setup Guide | `SetupGuide` | `@veltrixsecops/app-sdk/ui` |
+| Connections | `ConnectionsManager` | `@veltrixsecops/app-sdk/connections` |
+
+For a page of your own, lay it out with `PageHeader`, `Section`,
+`DescriptionList`, `CodeBlock`, `StatusLine`, `DataTable` and the form
+components from `@veltrixsecops/app-sdk/ui`; link between pages with `AppLink`;
+load data with `useAsync` from `@veltrixsecops/app-sdk/hooks`; confirm
+destructive actions with `useConfirmDialog`; and wrap write controls in
+`<Can resource="…" action="…">` so a read-only user is not offered them.
+
+The validator rejects browser dialogs (`window.confirm`, `alert`, `prompt`) in
+client code. Uses of the `style` prop and raw `<table>` are counted per app by
+`npm run check:client-ui`, which fails when an app's count goes up.
 
 Quick start:
 

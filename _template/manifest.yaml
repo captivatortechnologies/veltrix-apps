@@ -119,7 +119,7 @@ server:
 # The platform renders the chrome for every app page — breadcrumb, app header,
 # navigation, permission gating, loading + error states — so apps look and
 # navigate predictably. Your component renders the page body and composes it
-# from @veltrixsecops/ui.
+# from '@veltrixsecops/app-sdk/ui'.
 client:
   entry: client/index
   # navLayout controls how the platform lays out this app's navigation (your
@@ -130,53 +130,28 @@ client:
   #                       configuration types (a tab strip can't hold them all)
   navLayout: tabs
   pages:
-    - path: "/"                       # Route beneath the app: /apps/my-app
-      component: "Dashboard"          # Exported from client/index
+    - path: "/overview"               # Route beneath the app: /apps/my-app/overview
+      component: "OverviewPage"       # Exported from client/index
       label: "Overview"
-      description: "What this app manages at a glance"
       icon: "shield"                  # Platform icon set; falls back to the app icon
       nav: sidebar                    # sidebar | tab | hidden
-      order: 1                        # Deterministic ordering
       layout: standard                # standard | full-bleed | canvas
 
-    # A tab inside the Overview page, visible only to users holding the
-    # app permission it declares (must exist in permissions.app above).
-    - path: "/configs"
-      component: "ConfigsTab"
-      label: "Configurations"
-      nav: tab
-      parent: "/"
-      order: 1
-      layout: standard
-      requiresPermission:
-        resource: "my-app:configs"
-        action: "read"
-
-    # Access Servers — the built-in Zero-Trust Access (ZTNA) gateway surface
-    # available to every app via '@veltrixsecops/app-sdk/client'. A Settings-group
-    # item, rendered under the app's Settings section.
-    - path: "/access-servers"
-      component: "AccessServersPage"
-      label: "Access Servers"
-      description: "Zero-Trust Access gateways this app manages, each linkable to a ZTNA provider"
-      icon: "shield"
+    - path: "/setup"
+      component: "SetupGuidePage"
+      label: "Setup Guide"
+      icon: "book"
       nav: sidebar
-      group: settings
-      order: 1
-      layout: standard
 
-    # Connections — the built-in "server + credential" surface available to every
-    # app via '@veltrixsecops/app-sdk/client'. Pairs a server (component) with the
-    # credential used to reach it. A Settings-group item.
+    # Connections belongs to the Settings group. To show a page only to users
+    # holding an app permission, add:
+    #   requiresPermission: { resource: "my-app:configs", action: "read" }
     - path: "/connections"
       component: "ConnectionsPage"
       label: "Connections"
-      description: "Servers this app connects to, each with the credential used to authenticate"
       icon: "link"
       nav: sidebar
       group: settings
-      order: 2
-      layout: standard
 
 # =============================================================================
 # CONNECTIVITY (automatically provided by the platform)
