@@ -1,6 +1,6 @@
 id: splunk-cloud
 name: Splunk Cloud Platform
-version: "1.12.2"
+version: "1.13.0"
 vendor: Veltrix
 description: >
   Manage Splunk Cloud Platform configurations as code through the

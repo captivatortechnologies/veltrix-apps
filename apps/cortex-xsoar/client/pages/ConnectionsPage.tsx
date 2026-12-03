@@ -15,6 +15,7 @@ export default function ConnectionsPage() {
       tokenUsernamePlaceholder="not required for a Cortex XSOAR API key"
       endpointPlaceholder="e.g. https://xsoar.acme.com"
       endpointHelper="Your Cortex XSOAR server URL. For XSOAR 8, use the Cortex API gateway host and set the API Key ID app setting."
+      componentType="xsoar-server"
     />
   )
 }

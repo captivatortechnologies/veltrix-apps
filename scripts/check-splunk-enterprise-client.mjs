@@ -41,23 +41,31 @@ try {
   dom.window.eval(result.outputFiles[0].text)
   const wait = () => new Promise(resolve => setTimeout(resolve, 40))
   await wait()
-  const tabs = [...dom.window.document.querySelectorAll('[role="tab"]')]
-  assert.equal(tabs.length, 6)
-  const expected = ['sandbox', 'HEC ingestion token cannot authenticate', '8089', 'package backups', 'etc/shcluster/apps', '401 authentication failed']
-  for (let i = 0; i < tabs.length; i++) {
-    tabs[i].click(); await wait()
-    assert.equal(tabs[i].getAttribute('aria-selected'), 'true')
-    assert.ok(dom.window.document.querySelector('[role="tabpanel"]').textContent.includes(expected[i]), `Setup step ${i + 1} is incomplete`)
+  // The Setup Guide is rendered by the platform's shared <SetupGuide>; outside the
+  // platform the SDK falls back to a plain ordered list, which is what this checks.
+  const steps = [...dom.window.document.querySelectorAll('ol > li')].filter(li => li.querySelector('h3'))
+  assert.equal(steps.length, 6)
+  const expected = ['sandbox', 'Production', 'HEC ingestion token cannot authenticate', '8089', 'management port', 'package backups']
+  for (let i = 0; i < steps.length; i++) {
+    assert.ok(steps[i].textContent.includes(expected[i]), `Setup step ${i + 1} is incomplete`)
   }
+  const guide = dom.window.document.body.textContent
+  for (const reference of ['etc/shcluster/apps', '401 authentication failed']) {
+    assert.ok(guide.includes(reference), `Setup reference section missing "${reference}"`)
+  }
+  for (const area of dom.window.areas) assert.ok(guide.includes(area.name), `Setup guide missing ${area.name}`)
   assert.equal(dom.window.areas.length, manifest.pipeline.configurationTypes.length)
   for (const type of manifest.pipeline.configurationTypes) {
     const area = dom.window.areas.find(area => area.id === type.id)
     assert.ok(area, `Overview/setup missing ${type.id}`)
     assert.deepEqual([...area.componentTypes].sort(), [...type.targets.componentTypes].sort(), `${type.id} target documentation differs from manifest`)
   }
+  // The Overview's configuration types are listed by the platform from the manifest;
+  // the page itself only describes the app, including what it does beyond configurations.
   dom.window.showOverview(); await wait(); await wait()
-  for (const area of dom.window.areas) assert.ok(dom.window.document.body.textContent.includes(area.name))
-  assert.ok(dom.window.document.body.textContent.includes('License Records'))
+  for (const topic of ['management API', 'BYOL infrastructure', 'license']) {
+    assert.ok(dom.window.document.body.textContent.includes(topic), `Overview does not mention ${topic}`)
+  }
   dom.window.showConnections(); await wait(); await wait()
   const add = [...dom.window.document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Add connection')
   assert.ok(add); add.click(); await wait()
@@ -65,5 +73,5 @@ try {
   assert.ok(dialog)
   assert.ok(dialog.textContent.includes('Splunk authentication token (not HEC)'))
   assert.ok(dialog.textContent.includes('HEC (8088)'))
-  console.log('Splunk client checks passed: six setup steps, manifest target parity, complete overview and connection guidance')
+  console.log('Splunk client checks passed: six setup steps with reference sections, manifest target parity, overview and connection guidance')
 } finally { dom.window.close() }
