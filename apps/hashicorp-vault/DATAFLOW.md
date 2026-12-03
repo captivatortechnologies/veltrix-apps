@@ -2,7 +2,7 @@
 
 > How a request is routed through the system — from the moment you act to when it reaches completion. **Auto-generated** from `manifest.yaml` (regenerate via `scripts/dataflow/generate.mjs`).
 
-**App:** `hashicorp-vault` · **Category:** IAM · **Version:** 1.4.0  
+**App:** `hashicorp-vault` · **Category:** IAM · **Version:** 1.5.0  
 **Operations:** Deploy a configuration · Detect drift · Roll back · Test connection  
 Talks to **HashiCorp Vault API** · credentials via the Credential Vault (`ctx.resolveConnection`).
 
