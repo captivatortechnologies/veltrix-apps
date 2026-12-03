@@ -24,6 +24,7 @@ const result = await build({
   alias: {
     react: dirname(sdk.resolve('react/package.json')), 'react-dom': dirname(sdk.resolve('react-dom/package.json')),
     '@veltrixsecops/app-sdk/connections': join(app, '../../sdk/src/connections/index.tsx'),
+    '@veltrixsecops/app-sdk/access-servers': join(app, '../../sdk/src/access-servers/index.tsx'),
     '@veltrixsecops/app-sdk/client': join(app, '../../sdk/src/client/index.ts'),
     '@veltrixsecops/app-sdk/ui': join(app, '../../sdk/src/ui/index.tsx'),
   },

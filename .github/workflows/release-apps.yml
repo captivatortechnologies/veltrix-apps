@@ -54,7 +54,7 @@ jobs:
           npm --prefix sdk run build
           mkdir -p node_modules/@veltrixsecops
           ln -sfn "$PWD/sdk" node_modules/@veltrixsecops/app-sdk
-          node -e "require.resolve('@veltrixsecops/app-sdk/byol'); require.resolve('@veltrixsecops/app-sdk/connections'); console.log('SDK subpaths resolve OK')"
+          node -e "require.resolve('@veltrixsecops/app-sdk/byol'); require.resolve('@veltrixsecops/app-sdk/connections'); require.resolve('@veltrixsecops/app-sdk/access-servers'); console.log('SDK subpaths resolve OK')"
 
       - name: Detect apps to release
         id: detect

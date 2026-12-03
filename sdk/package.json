@@ -1,6 +1,6 @@
 {
   "name": "@veltrixsecops/app-sdk",
-  "version": "3.15.0",
+  "version": "3.16.0",
   "description": "Official SDK for building Veltrix Security-as-Code apps — typed pipeline handler contracts, lifecycle hook types, manifest types, and React hooks.",
   "main": "dist/index.cjs",
   "module": "dist/index.js",
@@ -76,6 +76,16 @@
       "require": {
         "types": "./dist/connections/index.d.cts",
         "default": "./dist/connections/index.cjs"
+      }
+    },
+    "./access-servers": {
+      "import": {
+        "types": "./dist/access-servers/index.d.ts",
+        "default": "./dist/access-servers/index.js"
+      },
+      "require": {
+        "types": "./dist/access-servers/index.d.cts",
+        "default": "./dist/access-servers/index.cjs"
       }
     },
     "./opentofu": {

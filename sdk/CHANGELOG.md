@@ -1,5 +1,48 @@
 # Changelog
 
+## 3.16.0 — 2026-12-02
+
+### Page primitives
+
+New `/ui` exports for laying out an app page without hand-rolled markup:
+`PageHeader` (the page's `<h2>`, description and actions), `Section` (a titled
+region), `DescriptionList` (label and value pairs), `CodeBlock` (preformatted
+text with a copy button), `AppLink` (a link to one of the app's pages, a
+platform route or an external site, without reloading the platform),
+`StatusLine` (one announced line of status with an icon) and `Can` (renders its
+children only for a user who holds a permission).
+
+New `/hooks` export `useAsync(loader, deps)`: loading, error and data state with
+`reload`, ignoring a response that arrives after a newer request or unmount.
+
+These require a platform released in 2026-12 or later: an app that imports them
+must be released after the platform.
+
+### Connections
+
+- A failed Remove keeps the table and reports the failure above it.
+- Row buttons name the connection they act on.
+- A test result is shown in full, with its details in a disclosure, and is
+  announced when it arrives.
+- The disabled "Integrate via OAuth" button is replaced by a visible note.
+- Write controls follow the user's permissions: Edit and Remove need
+  `credential:write`, Test and provider onboarding need `apps:write`. Without
+  them the control is absent or disabled with a visible reason. When
+  permissions cannot be read, controls stay available; the platform enforces
+  the permission either way.
+
+### Access Servers
+
+New subpath `@veltrixsecops/app-sdk/access-servers` exporting
+`AccessServersManager`, the Access Servers page the two Splunk apps each
+carried a copy of. An app passes its id, name, server types and defaults.
+
+### Housekeeping
+
+- `ui/index.tsx` and `connections/index.tsx` are split into one module per
+  component; the exports are unchanged.
+- `AppClientModule.sidebarItems` is deprecated. The platform never read it.
+
 ## 3.15.0 — 2026-12-02
 
 ### Connections: the missing-environment case is explained

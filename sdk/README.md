@@ -523,6 +523,7 @@ the item), `lockKeys` (keyvalue only). `veltrix validate` checks all of these ag
 | `@veltrixsecops/app-sdk/ui` | Platform design-system components + hooks for app client pages (requires `react`; renders richly inside the platform, degrades to a minimal accessible fallback outside it) |
 | `@veltrixsecops/app-sdk/connections` | `ConnectionsManager` — the shared Settings → Connections page an app's `/connections` client page renders (requires `react`) |
 | `@veltrixsecops/app-sdk/byol` | Bring-Your-Own-Infra console — `ByolInfrastructureManager`/`ByolInfrastructureDetail` + plan helpers (`buildByolPlan`, `diffPlan`, `planHasChanges`) for apps that provision hosted infra (requires `react`) |
+| `@veltrixsecops/app-sdk/access-servers` | `AccessServersManager` — the shared Access Servers page: the servers an app deploys to, with live ZTNA status and a per-server detail view. An app passes its id, name, server types and default ports (requires `react`) |
 | `@veltrixsecops/app-sdk/opentofu` | Generic OpenTofu provisioning for BYOI apps: `InfraSpec` types + `renderInfraVars()` / `validateInfraSpec()` — see [opentofu/README](./opentofu/README.md) |
 
 ## Building an app
