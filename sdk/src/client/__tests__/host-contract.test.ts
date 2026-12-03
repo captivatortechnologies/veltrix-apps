@@ -35,6 +35,7 @@ const HOST_SDK_CONTRACT = [
   'updateInventoryItem',
   'useAppBranding',
   'useAppContext',
+  'useAsync',
   'usePermissions',
   'usePipelineStatus',
 ]

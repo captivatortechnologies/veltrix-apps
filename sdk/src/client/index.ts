@@ -161,5 +161,6 @@ export interface AppSidebarItem {
 export interface AppClientModule {
   id: string
   pages: Record<string, ComponentType | LazyExoticComponent<ComponentType>>
+  /** @deprecated Never read by the platform; navigation comes from `manifest.client.pages`. */
   sidebarItems?: AppSidebarItem[]
 }
