@@ -8,6 +8,31 @@ All notable changes to this app are documented here. This project adheres to
 > changed without a matching `## <version>` heading here. Keep `package.json`
 > `version` equal to `manifest.yaml` `version`.
 
+## 0.13.0 - 2026-12-02
+
+### Changed - Reports are readable and Operations confirm in a dialog
+
+Reports now use the platform's data table. Column headings are in plain words,
+dates are formatted, and nested values (sign-in status, audit targets, licence
+plans) show a short summary instead of `[object Object]` or raw JSON. Long
+values are cut to fit the cell, results are paged 25 at a time, and each row has
+a Details view with every field and the nested values as formatted JSON that
+can be copied. Loading, empty and error states use the platform's components.
+The Setup Guide's permission-profile table uses the same data table.
+
+Operations no longer ask you to type the operation ID. Running one opens the
+platform's confirmation dialog, which names the operation, its target, the
+connection and the consequence; removals use the danger style. One operation
+keeps a typed confirmation: **Permanently Delete Directory Object** asks for the
+object ID a second time, because nothing can restore the object afterwards.
+
+The Run button is offered only to users who hold the app permission the
+operation needs (the same resource and action the platform enforces); everyone
+else sees a read-only notice. Pages without a saved connection link to
+Connections.
+
+Requires a platform released in 2026-12 or later.
+
 ## 0.12.0 - 2026-12-02
 
 ### Changed - Overview and Setup Guide use the platform's shared pages

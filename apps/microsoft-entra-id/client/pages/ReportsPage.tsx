@@ -1,49 +1,113 @@
-import React,{useState} from 'react'
+import React, { useState } from 'react'
 import { runOperation } from '@veltrixsecops/app-sdk/client'
-import { Button,Card,CardBody,Input,Select } from '@veltrixsecops/app-sdk/ui'
+import { Alert, Button, Card, CardBody, Input, PageHeader, Select } from '@veltrixsecops/app-sdk/ui'
 import { ENTRA_REPORTS } from '../../lib/reportDefinitions'
 import { useEntraConnections } from '../hooks/useEntraConnections'
-interface ReportData {items:Record<string,unknown>[];columns:string[];truncated:boolean}
-const display=(value:unknown)=>value===undefined||value===null?'—':typeof value==='object'?JSON.stringify(value):String(value)
-export default function ReportsPage(){
- const {connections,error}=useEntraConnections()
- const [reportId,setReportId]=useState(ENTRA_REPORTS[0].id),[credentialId,setCredentialId]=useState('')
- const [params,setParams]=useState<Record<string,string>>({}),[data,setData]=useState<ReportData|null>(null)
- const [message,setMessage]=useState<string|null>(null),[busy,setBusy]=useState(false)
- const definition=ENTRA_REPORTS.find(report=>report.id===reportId)!
- return <Card><CardBody>
-  <h2>Entra Reports</h2>
-  <p>Inspect directory objects, licenses, audit activity, identity risks, governance requests and provisioning status.
-    Reports are read-only and load up to 200 records at a time.</p>
-  {error?<p role="alert">{error}</p>:null}
-  <form onSubmit={async event=>{
-   event.preventDefault();if(busy||!credentialId)return
-   setBusy(true);setMessage(null);setData(null)
-   try{
-    const result=await runOperation('microsoft-entra-id','report-'+reportId,{credentialId,params:Object.fromEntries(Object.entries(params).filter(([,value])=>value!=='').map(([key,value])=>[key,key==='from'||key==='to'?new Date(value).toISOString():value]))})
-    if(!result.ok)setMessage(result.message)
-    else if(Array.isArray(result.data?.items)&&Array.isArray(result.data?.columns))setData(result.data as unknown as ReportData)
-    else setMessage('The report response was incomplete')
-   }catch(error){setMessage(error instanceof Error?error.message:'Report failed')}
-   finally{setBusy(false)}
-  }}>
-   <Select label="Connection" id="report-connection" aria-label="Report connection" value={credentialId} onChange={setCredentialId} options={connections.map(c=>({value:c.id,label:c.name}))}/>
-   <Select label="Report" id="report-kind" aria-label="Report" value={reportId} onChange={value=>{setReportId(value);setParams({});setData(null);setMessage(null)}} options={ENTRA_REPORTS.map(report=>({value:report.id,label:report.name}))}/>
-   <p>Required Graph permission: <code>{definition.permission}</code>.</p>
-   {(definition.parameters??[]).map(field=><Input key={field.key} id={`report-${field.key}`} label={field.label} required value={params[field.key]??''} onChange={event=>setParams(previous=>({...previous,[field.key]:event.target.value}))}/>)}
-   {definition.timeField?<>
-    <Input type="datetime-local" label="From (local time; default last 24 hours)" value={params.from??''} onChange={event=>setParams(previous=>({...previous,from:event.target.value}))}/>
-    <Input type="datetime-local" label="To (local time; default now)" value={params.to??''} onChange={event=>setParams(previous=>({...previous,to:event.target.value}))}/>
-   </>:null}
-   <Button type="submit" disabled={busy||!credentialId}>{busy?'Loading…':'Load report'}</Button>
-  </form>
-  {message?<p role="alert">{message}</p>:null}
-  {data?<div aria-live="polite">
-   <p>{data.items.length} record(s){data.truncated?' — more records exist; narrow the filters or use a scoped report.':''}</p>
-   <div style={{overflowX:'auto'}}><table><caption>{definition.name}</caption>
-    <thead><tr>{data.columns.map(column=><th key={column} scope="col">{column}</th>)}</tr></thead>
-    <tbody>{data.items.map((row,index)=><tr key={String(row.id??index)}>{data.columns.map(column=><td key={column}>{display(row[column])}</td>)}</tr>)}</tbody>
-   </table></div>
-  </div>:null}
- </CardBody></Card>
+import { ConnectionSelect } from '../components/ConnectionSelect'
+import { ReportResults, type ReportData } from '../components/ReportResults'
+import { FORM_STACK, PAGE_STACK } from '../components/layout'
+
+const APP_ID = 'microsoft-entra-id'
+const TIME_RANGE_KEYS = ['from', 'to']
+const REPORT_OPTIONS = ENTRA_REPORTS.map((report) => ({ value: report.id, label: report.name }))
+
+type LoadState =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'failed'; message: string }
+  | { status: 'loaded'; data: ReportData; loadedAt: number }
+
+const isReportData = (data: unknown): data is ReportData => {
+  const candidate = data as Partial<ReportData> | undefined
+  return Array.isArray(candidate?.items) && Array.isArray(candidate?.columns)
+}
+
+/** Drops blank parameters and sends the local time range as ISO instants. */
+function requestParams(params: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(params)
+      .filter(([, value]) => value !== '')
+      .map(([key, value]) => [key, TIME_RANGE_KEYS.includes(key) ? new Date(value).toISOString() : value]),
+  )
+}
+
+export default function ReportsPage() {
+  const connections = useEntraConnections()
+  const [reportId, setReportId] = useState(ENTRA_REPORTS[0].id)
+  const [credentialId, setCredentialId] = useState('')
+  const [params, setParams] = useState<Record<string, string>>({})
+  const [load, setLoad] = useState<LoadState>({ status: 'idle' })
+  const definition = ENTRA_REPORTS.find((report) => report.id === reportId) ?? ENTRA_REPORTS[0]
+  const isLoading = load.status === 'loading'
+
+  const setParam = (key: string, value: string) => setParams((previous) => ({ ...previous, [key]: value }))
+
+  const chooseReport = (id: string) => {
+    setReportId(id)
+    setParams({})
+    setLoad({ status: 'idle' })
+  }
+
+  const loadReport = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (isLoading || !credentialId) return
+    setLoad({ status: 'loading' })
+    try {
+      const result = await runOperation(APP_ID, `report-${reportId}`, { credentialId, params: requestParams(params) })
+      if (!result.ok) setLoad({ status: 'failed', message: result.message })
+      else if (isReportData(result.data)) setLoad({ status: 'loaded', data: result.data, loadedAt: Date.now() })
+      else setLoad({ status: 'failed', message: 'The report response was incomplete.' })
+    } catch (error) {
+      setLoad({ status: 'failed', message: error instanceof Error ? error.message : 'The report failed to load.' })
+    }
+  }
+
+  return (
+    <div style={PAGE_STACK}>
+      <PageHeader
+        title="Reports"
+        description="Inspect directory objects, licenses, audit activity, identity risks, governance requests and provisioning status. Reports are read-only and return up to 200 records at a time."
+      />
+      <Card>
+        <CardBody>
+          <form onSubmit={loadReport} style={FORM_STACK} aria-label="Report options">
+            <ConnectionSelect id="report-connection" accessibleName="Report connection" source={connections} value={credentialId} onChange={setCredentialId} />
+            <Select
+              label="Report"
+              id="report-kind"
+              aria-label="Report"
+              value={reportId}
+              onChange={chooseReport}
+              options={REPORT_OPTIONS}
+              helperText={`Needs the Microsoft Graph application permission ${definition.permission}.`}
+            />
+            {(definition.parameters ?? []).map((field) => (
+              <Input key={field.key} id={`report-${field.key}`} label={field.label} required value={params[field.key] ?? ''} onChange={(event) => setParam(field.key, event.target.value)} />
+            ))}
+            {definition.timeField ? (
+              <>
+                <Input id="report-from" type="datetime-local" label="From" helperText="Your local time. Defaults to 24 hours ago." value={params.from ?? ''} onChange={(event) => setParam('from', event.target.value)} />
+                <Input id="report-to" type="datetime-local" label="To" helperText="Your local time. Defaults to now. The range can span at most 90 days." value={params.to ?? ''} onChange={(event) => setParam('to', event.target.value)} />
+              </>
+            ) : null}
+            <div>
+              <Button type="submit" isLoading={isLoading} loadingText="Loading report…" disabled={isLoading || !credentialId}>
+                Load report
+              </Button>
+            </div>
+          </form>
+        </CardBody>
+      </Card>
+      {load.status === 'failed' ? <Alert variant="danger" title="The report could not be loaded">{load.message}</Alert> : null}
+      {load.status === 'loading' || load.status === 'loaded' ? (
+        <ReportResults
+          key={load.status === 'loaded' ? load.loadedAt : 'loading'}
+          reportName={definition.name}
+          columns={definition.columns}
+          data={load.status === 'loaded' ? load.data : null}
+          isLoading={isLoading}
+        />
+      ) : null}
+    </div>
+  )
 }

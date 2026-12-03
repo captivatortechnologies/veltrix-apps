@@ -1,46 +1,121 @@
-﻿import React,{useState} from 'react'
+import React, { useState } from 'react'
 import { runOperation } from '@veltrixsecops/app-sdk/client'
-import { Button,Card,CardBody,Input,Select,Textarea } from '@veltrixsecops/app-sdk/ui'
+import { Alert, Button, Can, Card, CardBody, DescriptionList, Input, PageHeader, Select, useConfirmDialog } from '@veltrixsecops/app-sdk/ui'
 import { ENTRA_OPERATIONS } from '../../lib/operationDefinitions'
+import { operationAction, operationConfirmation, retypedTargetField, targetRetyped } from '../../lib/operationConfirmation'
+import { columnLabel } from '../../lib/reportFormat'
 import { useEntraConnections } from '../hooks/useEntraConnections'
+import { ConnectionSelect } from '../components/ConnectionSelect'
+import { OperationFieldInput } from '../components/OperationFieldInput'
+import { FORM_STACK, PAGE_STACK } from '../components/layout'
 
-export default function OperationsPage(){
- const {connections,error}=useEntraConnections()
- const [operationId,setOperationId]=useState(ENTRA_OPERATIONS[0].id)
- const [credentialId,setCredentialId]=useState('')
- const [params,setParams]=useState<Record<string,unknown>>({})
- const [confirmation,setConfirmation]=useState('')
- const [busy,setBusy]=useState(false)
- const [result,setResult]=useState<{ok:boolean;message:string;data?:Record<string,unknown>}|null>(null)
- const definition=ENTRA_OPERATIONS.find(op=>op.id===operationId)!
- const update=(key:string,value:unknown)=>setParams(previous=>({...previous,[key]:value}))
- return <Card><CardBody>
-  <h2>Entra Operations</h2>
-  <p>Run a specific administrative action using a saved connection. Changes take effect in the selected tenant;
-    some requests require approval or complete asynchronously. Use Reports to verify their outcome.</p>
-  {error?<p role="alert">{error}</p>:null}
-  {!connections.length?<p>Save a connection on Connections before running an operation.</p>:null}
-  <form onSubmit={async event=>{
-   event.preventDefault();if(busy||!credentialId||confirmation!==operationId)return
-   setBusy(true);setResult(null)
-   try{setResult(await runOperation('microsoft-entra-id',operationId,{credentialId,params:{...params,confirmation}}))}
-   catch(error){setResult({ok:false,message:error instanceof Error?error.message:'Operation failed'})}
-   finally{setBusy(false);setConfirmation('')}
-  }}>
-   <Select label="Connection" id="operation-connection" aria-label="Operation connection" value={credentialId} onChange={setCredentialId} options={connections.map(c=>({value:c.id,label:c.name}))}/>
-   <Select label="Operation" id="operation-kind" aria-label="Operation" value={operationId} onChange={value=>{setOperationId(value);setParams({});setConfirmation('');setResult(null)}} options={ENTRA_OPERATIONS.map(op=>({value:op.id,label:op.name}))}/>
-   <p>{definition.description}</p>
-   <p>Required Graph permission: <code>{definition.permission}</code>. Your app role must also permit this operation.</p>
-   {definition.fields.map(field=>{
-    const common={key:field.key,id:`operation-${field.key}`,label:field.label}
-    if(field.kind==='enum')return <Select {...common} value={String(params[field.key]??'')} onChange={value=>update(field.key,value)} options={(field.choices??[]).map(value=>({value,label:value}))}/>
-    if(field.kind==='json'||field.kind==='ids')return <Textarea {...common} required={field.required} rows={4} value={String(params[field.key]??'')} onChange={event=>update(field.key,event.target.value)} />
-    if(field.kind==='boolean')return <Input {...common} type="checkbox" checked={params[field.key]===true} onChange={event=>update(field.key,event.target.checked)}/>
-    return <Input {...common} required={field.required} value={String(params[field.key]??'')} onChange={event=>update(field.key,event.target.value)}/>
-   })}
-   <Input label={`Confirm this action by entering ${operationId}`} id="operation-confirmation" required value={confirmation} onChange={event=>setConfirmation(event.target.value)} autoComplete="off"/>
-   <Button type="submit" disabled={busy||!credentialId||confirmation!==operationId}>{busy?'Submitting…':'Run operation'}</Button>
-  </form>
-  {result?<div role={result.ok?'status':'alert'}><p>{result.message}</p>{result.data&&Object.keys(result.data).length?<dl>{Object.entries(result.data).map(([key,value])=><React.Fragment key={key}><dt>{key}</dt><dd>{String(value)}</dd></React.Fragment>)}</dl>:null}</div>:null}
- </CardBody></Card>
+const APP_ID = 'microsoft-entra-id'
+const OPERATION_OPTIONS = ENTRA_OPERATIONS.map((operation) => ({ value: operation.id, label: operation.name }))
+
+interface OperationOutcome {
+  ok: boolean
+  message: string
+  data?: Record<string, unknown>
+}
+
+export default function OperationsPage() {
+  const source = useEntraConnections()
+  const { confirm } = useConfirmDialog()
+  const [operationId, setOperationId] = useState(ENTRA_OPERATIONS[0].id)
+  const [credentialId, setCredentialId] = useState('')
+  const [params, setParams] = useState<Record<string, unknown>>({})
+  const [retyped, setRetyped] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [outcome, setOutcome] = useState<OperationOutcome | null>(null)
+
+  const definition = ENTRA_OPERATIONS.find((operation) => operation.id === operationId) ?? ENTRA_OPERATIONS[0]
+  const action = operationAction(definition)
+  const retypeField = retypedTargetField(definition)
+  const ready = !busy && credentialId !== '' && targetRetyped(definition, params, retyped)
+
+  const chooseOperation = (id: string) => {
+    setOperationId(id)
+    setParams({})
+    setRetyped('')
+    setOutcome(null)
+  }
+
+  const run = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!ready) return
+    const connectionName = source.connections.find((connection) => connection.id === credentialId)?.name ?? credentialId
+    if (!(await confirm(operationConfirmation(definition, connectionName, params)))) return
+    setBusy(true)
+    setOutcome(null)
+    try {
+      setOutcome(await runOperation(APP_ID, operationId, { credentialId, params: { ...params, confirmation: operationId } }))
+    } catch (error) {
+      setOutcome({ ok: false, message: error instanceof Error ? error.message : 'The operation failed.' })
+    } finally {
+      setBusy(false)
+      setRetyped('')
+    }
+  }
+
+  const resultItems = Object.entries(outcome?.data ?? {}).map(([key, value]) => ({ label: columnLabel(key), value: String(value) }))
+
+  return (
+    <div style={PAGE_STACK}>
+      <PageHeader
+        title="Operations"
+        description="Run one administrative action in a tenant through a saved connection. Changes take effect in that tenant; some requests need approval there or finish later. Use Reports to check the result."
+      />
+      <Card>
+        <CardBody>
+          <form onSubmit={run} style={FORM_STACK} aria-label="Operation">
+            <ConnectionSelect id="operation-connection" accessibleName="Operation connection" source={source} value={credentialId} onChange={setCredentialId} />
+            <Select
+              label="Operation"
+              id="operation-kind"
+              aria-label="Operation"
+              value={operationId}
+              onChange={chooseOperation}
+              options={OPERATION_OPTIONS}
+              helperText={`${definition.description} Needs the Microsoft Graph application permission ${definition.permission}.`}
+            />
+            {definition.fields.map((field) => (
+              <OperationFieldInput key={field.key} field={field} value={params[field.key]} onChange={(value) => setParams((previous) => ({ ...previous, [field.key]: value }))} />
+            ))}
+            <Can
+              resource={definition.resource}
+              action={action}
+              fallback={
+                <Alert variant="info" title="Read-only access">
+                  Your role cannot run this operation. It needs the {action} permission on {definition.resource}.
+                </Alert>
+              }
+            >
+              {retypeField ? (
+                <Input
+                  id="operation-retype-target"
+                  label={`Type the ${retypeField.label} again to confirm`}
+                  helperText="This operation cannot be undone or restored, so it asks for the target twice."
+                  required
+                  autoComplete="off"
+                  value={retyped}
+                  onChange={(event) => setRetyped(event.target.value)}
+                />
+              ) : null}
+              <div>
+                <Button type="submit" variant={action === 'delete' ? 'danger' : 'primary'} isLoading={busy} loadingText="Submitting…" disabled={!ready}>
+                  Run operation
+                </Button>
+              </div>
+            </Can>
+          </form>
+        </CardBody>
+      </Card>
+      {outcome ? (
+        <Alert variant={outcome.ok ? 'success' : 'danger'} title={outcome.ok ? 'Request accepted' : 'The operation failed'}>
+          <p>{outcome.message}</p>
+          {resultItems.length ? <DescriptionList items={resultItems} /> : null}
+        </Alert>
+      ) : null}
+    </div>
+  )
 }

@@ -1,14 +1,26 @@
-﻿import { useEffect,useState } from 'react'
-import { listCredentials,resolveTool } from '@veltrixsecops/app-sdk/client'
-export function useEntraConnections(){
- const [connections,setConnections]=useState<Array<{id:string;name:string}>>([])
- const [error,setError]=useState<string|null>(null)
- useEffect(()=>{
-  let active=true
-  resolveTool('Microsoft Entra ID').then(tool=>tool?listCredentials(tool.id):[])
-   .then(rows=>{if(active)setConnections(rows.map(row=>({id:row.id,name:row.name})))})
-   .catch(error=>{if(active)setError(error instanceof Error?error.message:'Unable to load connections')})
-  return ()=>{active=false}
- },[])
- return {connections,error}
+import { useAsync } from '@veltrixsecops/app-sdk/hooks'
+import { listCredentials, resolveTool } from '@veltrixsecops/app-sdk/client'
+
+export interface EntraConnection {
+  id: string
+  name: string
+}
+
+export interface EntraConnections {
+  connections: EntraConnection[]
+  error: string | null
+  isLoading: boolean
+}
+
+const NONE: EntraConnection[] = []
+
+async function loadConnections(): Promise<EntraConnection[]> {
+  const tool = await resolveTool('Microsoft Entra ID')
+  const credentials = tool ? await listCredentials(tool.id) : []
+  return credentials.map(({ id, name }) => ({ id, name }))
+}
+
+export function useEntraConnections(): EntraConnections {
+  const { data, error, isLoading } = useAsync(loadConnections)
+  return { connections: data ?? NONE, error: error?.message ?? null, isLoading }
 }

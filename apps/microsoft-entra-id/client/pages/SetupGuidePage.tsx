@@ -1,9 +1,28 @@
 import React from 'react'
-import { SetupGuide, type SetupGuideStep } from '@veltrixsecops/app-sdk/ui'
+import { DataTable, SetupGuide, type DataTableColumn, type SetupGuideStep } from '@veltrixsecops/app-sdk/ui'
 
 import { ENTRA_OPERATIONS } from '../../lib/operationDefinitions'
 import { ENTRA_REPORTS } from '../../lib/reportDefinitions'
 import { CAPABILITIES } from '../../lib/capabilities'
+
+type Capability = (typeof CAPABILITIES)[number]
+
+const PERMISSION_PROFILE_COLUMNS: DataTableColumn<Capability>[] = [
+  { key: 'name', header: 'Feature', render: cap => <strong>{cap.name}</strong> },
+  {
+    key: 'permissions',
+    header: 'Permissions',
+    render: cap => cap.appOnly ? <>
+      Read: {cap.readPermissions.join(', ')}<br />
+      Write: {cap.writePermissions.join(', ')}<br />
+      {Object.entries(cap.optionalWritePermissions ?? {}).map(([operation, permissions]) => (
+        <React.Fragment key={operation}>{operation}: {permissions.join(', ')}<br /></React.Fragment>
+      ))}
+      References: {cap.pickerPermissions.join(', ') || 'None'}<br />
+      {cap.licensing}<br />{cap.rollbackLimits.join(' ')}
+    </> : cap.unsupportedReason,
+  },
+]
 
 const STEPS: SetupGuideStep[] = [
   {
@@ -35,22 +54,8 @@ const STEPS: SetupGuideStep[] = [
         </ol>
         <p>Choose only the profiles you need. Add read permissions for referenced objects and live pickers.
           The registry covers every configuration type. Operations and Reports display the additional Graph permission for each action; grant its Veltrix resource permission separately. Check endpoint permissions for the specific operations and references you use.</p>
-        <div style={{ overflowX: 'auto' }}><table>
-          <caption>Application permission profiles by feature</caption>
-          <thead><tr><th scope="col">Feature</th><th scope="col">Permissions</th></tr></thead>
-          <tbody>{CAPABILITIES.map(cap => <tr key={cap.id}>
-            <th scope="row">{cap.name}</th>
-            <td>{cap.appOnly ? <>
-              Read: {cap.readPermissions.join(', ')}<br />
-              Write: {cap.writePermissions.join(', ')}<br />
-              {Object.entries(cap.optionalWritePermissions ?? {}).map(([operation, permissions]) => (
-                <React.Fragment key={operation}>{operation}: {permissions.join(', ')}<br /></React.Fragment>
-              ))}
-              References: {cap.pickerPermissions.join(', ') || 'None'}<br />
-              {cap.licensing}<br />{cap.rollbackLimits.join(' ')}
-            </> : cap.unsupportedReason}</td>
-          </tr>)}</tbody>
-        </table></div>
+        <p><strong>Application permission profiles by feature</strong></p>
+        <DataTable columns={PERMISSION_PROFILE_COLUMNS} data={CAPABILITIES} rowKey={cap => cap.id} />
         <p><a href="https://learn.microsoft.com/en-us/graph/permissions-reference" target="_blank" rel="noopener noreferrer">
           Microsoft Graph permission reference</a>. Do not grant every profile just to pass Test.</p>
         <p><strong>Terms of Use limitation:</strong> Graph agreement listing does not support application permissions.
