@@ -1834,3 +1834,6 @@ export function useConfirmDialog(): ConfirmationDialogContextValue {
   if (hostUseConfirmDialog) return hostUseConfirmDialog()
   return fallbackConfirmationContext
 }
+
+export { AppOverview, SetupGuide } from './app-pages'
+export type { AppOverviewProps, SetupGuideProps, SetupGuideStep, SetupMilestone } from './app-pages'

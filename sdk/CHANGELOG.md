@@ -11,6 +11,19 @@ to the Environments page. The notice is exported from the connections module
 as `EnvironmentRequiredNotice` (`subject` prop) for pages that build their own
 form, such as Access Servers.
 
+### Shared Overview and Setup Guide pages
+
+New `/ui` exports `AppOverview` and `SetupGuide`. Both are rendered by the
+platform, which knows the tenant's own state. `AppOverview` takes the app's
+description as children and shows setup progress, the pipeline at a glance and
+the configuration types as links. `SetupGuide` takes steps as data; a step can
+link to the app page where it is carried out (`action.page`) and is ticked once
+the tenant reaches the milestone it names (`completes`). The platform adds the
+list of what the app manages from the manifest.
+
+These require a platform released in 2026-12 or later: an app that imports them
+must be released after the platform.
+
 ### Host contract test
 
 `client/__tests__/host-contract.test.ts` pins every runtime export of `/hooks`
