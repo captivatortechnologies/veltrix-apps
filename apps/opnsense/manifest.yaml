@@ -1,6 +1,6 @@
 id: opnsense
 name: OPNsense
-version: "0.3.2"
+version: "0.4.0"
 vendor: Veltrix
 description: >
   Manage OPNsense open-source firewall configuration as code through the

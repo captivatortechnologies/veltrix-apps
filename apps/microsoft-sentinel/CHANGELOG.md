@@ -3,6 +3,22 @@
 All notable changes to the Microsoft Sentinel app are documented here. This
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## 1.5.0 — 2026-12-02
+
+### Changed — Overview and Setup Guide use the platform's shared pages
+
+The Overview now shows this organization's setup progress, its pipeline at a
+glance and the configuration types as links, instead of static text. The Setup
+Guide lists every step on one page, links each step to the page where it is
+done, uses the same words as the navigation, and ticks steps as they are
+completed. Requires a platform released in 2026-12 or later.
+
+### Fixed — a connection now registers its deploy target
+
+Saving a connection did not register the `sentinel-workspace` target the configuration types
+deploy to, so a deployment stayed blocked with no way to fix it from the app.
+The Connections page now registers it.
+
 ## 1.4.1 — 2026-09-16
 
 ### Fixed — drift no longer claims "in sync" from a run that could not look

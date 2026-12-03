@@ -8,6 +8,16 @@ All notable changes to this app are documented here. This project adheres to
 > changed without a matching `## <version>` heading here. Keep `package.json`
 > `version` equal to `manifest.yaml` `version`.
 
+## 0.7.0 — 2026-12-02
+
+### Changed — Overview and Setup Guide use the platform's shared pages
+
+The Overview now shows this organization's setup progress, its pipeline at a
+glance and the configuration types as links, instead of static text. The Setup
+Guide lists every step on one page, links each step to the page where it is
+done, uses the same words as the navigation, and ticks steps as they are
+completed. Requires a platform released in 2026-12 or later.
+
 ## 0.6.2 — 2026-09-16
 
 ### Fixed — an ADOM could be left locked against every other administrator

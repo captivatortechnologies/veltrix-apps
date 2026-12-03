@@ -12,6 +12,7 @@ export default function ConnectionsPage() {
     <ConnectionsManager
       appName="Microsoft Intune"
       appId="microsoft-intune"
+      componentType="intune-tenant"
       usernameLabel="Client ID"
       tokenLabel="Client secret"
       usernameOptionalForToken={false}

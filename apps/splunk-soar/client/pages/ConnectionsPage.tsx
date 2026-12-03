@@ -11,6 +11,7 @@ export default function ConnectionsPage() {
     <ConnectionsManager
       appName="Splunk SOAR"
       appId="splunk-soar"
+      componentType="soar-instance"
       tokenLabel="Automation token"
       endpointPlaceholder="e.g. https://soar.example.com"
       endpointHelper="Splunk SOAR base URL this connection reaches."

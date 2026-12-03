@@ -1,92 +1,70 @@
 import React from 'react'
-import { Badge, Card, CardBody, Tabs } from '@veltrixsecops/app-sdk/ui'
+import { SetupGuide, type SetupGuideStep } from '@veltrixsecops/app-sdk/ui'
 
-const MANAGES = [
-  'Policies & rules',
-  'Groups & rules',
-  'Network zones',
-  'Authenticators & IdPs',
-  'Authorization servers',
-  'Apps & assignments',
-  'Event & inline hooks',
-  'Log streams',
-  'ThreatInsight',
-  'Device assurance',
-  'User types',
-  'Custom admin roles & resource sets',
+const STEPS: SetupGuideStep[] = [
+  {
+    title: 'Create an API token in Okta',
+    content: (
+      <>
+        <p>
+          In the Okta Admin console, go to <strong>Security &gt; API &gt; Tokens</strong> and
+          create a token. An Okta API token inherits the permissions of the admin who created it,
+          so create it as an admin scoped to what this app manages.
+        </p>
+        <p>Copy the token value — Okta shows it once.</p>
+      </>
+    ),
+  },
+  {
+    title: 'Create an environment',
+    content: (
+      <p>
+        Every connection and deployment belongs to an environment, such as Production. Create one if
+        your organization has none yet.
+      </p>
+    ),
+    action: { label: 'Open Environments', href: '/environments' },
+    completes: 'environment',
+  },
+  {
+    title: 'Add a connection',
+    content: (
+      <>
+        <p>On the Connections page, add a connection with:</p>
+        <ul>
+          <li>
+            <strong>Endpoint</strong> — your Okta org domain (e.g. <code>dev-12345.okta.com</code> or{' '}
+            <code>acme.oktapreview.com</code>)
+          </li>
+          <li>
+            <strong>API token (SSWS)</strong> — the Okta API token. No username is required.
+          </li>
+        </ul>
+        <p>
+          The app authenticates every request with <code>Authorization: SSWS &lt;token&gt;</code>.
+          Saving the connection also registers the <strong>okta-org</strong> deploy target.
+        </p>
+      </>
+    ),
+    action: { label: 'Open Connections', page: '/connections' },
+    completes: 'connection',
+  },
+  {
+    title: 'Create and deploy a configuration',
+    content: (
+      <p>
+        Author a configuration in the Configuration Canvas and deploy it through the
+        pipeline. Note: Okta requires some objects (group rules) to be deactivated before they
+        can be changed, and it protects built-in objects (default policies, the Everyone group,
+        system network zones) — the app handles both.
+      </p>
+    ),
+    action: { label: 'Open Pipeline', page: '/pipeline' },
+    completes: 'deployment',
+  },
 ]
 
-/**
- * Step-by-step connection guide, rendered with the platform design-system
- * components from @veltrixsecops/app-sdk/ui — the same Tabs / Card / Badge the
- * built-in platform screens use, themed to the app's brand color.
- */
+/** Okta — Setup Guide, rendered by the platform's shared Setup Guide. */
 export default function SetupGuidePage() {
-  const tabs = [
-    {
-      key: 'token',
-      label: '1. API token',
-      content: (
-        <Card variant="bordered" padding="md">
-          <CardBody>
-            <p>
-              In the Okta Admin console, go to <strong>Security &gt; API &gt; Tokens</strong> and
-              create a token. An Okta API token inherits the permissions of the admin who created it,
-              so create it as an admin scoped to what this app manages:
-            </p>
-            <div>
-              {MANAGES.map((scope) => (
-                <Badge key={scope} variant="primary" size="sm">
-                  {scope}
-                </Badge>
-              ))}
-            </div>
-            <p>Copy the token value — Okta shows it once.</p>
-          </CardBody>
-        </Card>
-      ),
-    },
-    {
-      key: 'credential',
-      label: '2. Credential',
-      content: (
-        <Card variant="bordered" padding="md">
-          <CardBody>
-            <p>Store the token as a Veltrix credential:</p>
-            <ul>
-              <li>
-                <strong>API token</strong> → the Okta API token
-              </li>
-            </ul>
-            <p>
-              The app authenticates every request with <code>Authorization: SSWS &lt;token&gt;</code>.
-            </p>
-          </CardBody>
-        </Card>
-      ),
-    },
-    {
-      key: 'component',
-      label: '3. Component',
-      content: (
-        <Card variant="bordered" padding="md">
-          <CardBody>
-            <p>
-              Register an <strong>okta-org</strong> component whose hostname is your Okta org domain
-              (e.g. <code>dev-12345.okta.com</code> or <code>acme.oktapreview.com</code>) and attach
-              the credential.
-            </p>
-            <p>
-              Then author a configuration in the Configuration Canvas and deploy it through the
-              pipeline. Note: Okta requires some objects (group rules) to be deactivated before they
-              can be changed, and it protects built-in objects (default policies, the Everyone group,
-              system network zones) — the app handles both.
-            </p>
-          </CardBody>
-        </Card>
-      ),
-    },
-  ]
-
-  return <Tabs tabs={tabs} />
+  return <SetupGuide steps={STEPS} />
 }

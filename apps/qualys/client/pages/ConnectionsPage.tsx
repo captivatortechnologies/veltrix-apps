@@ -12,6 +12,7 @@ export default function ConnectionsPage() {
     <ConnectionsManager
       appName="Qualys"
       appId="qualys"
+      componentType="qualys-platform"
       usernameLabel="Qualys username"
       usernameOptionalForToken={false}
       passwordUsernamePlaceholder="Qualys account username"

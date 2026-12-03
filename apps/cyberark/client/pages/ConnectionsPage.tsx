@@ -12,6 +12,7 @@ export default function ConnectionsPage() {
     <ConnectionsManager
       appName="CyberArk Privileged Access Manager"
       appId="cyberark"
+      componentType="cyberark-pvwa"
       usernameLabel="Username"
       passwordUsernamePlaceholder="PVWA manager username"
       tokenLabel="API token (not used)"

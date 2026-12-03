@@ -1,6 +1,6 @@
 id: vectra-ai
 name: Vectra AI
-version: "0.3.2"
+version: "0.4.0"
 vendor: Veltrix
 description: >
   Manage Vectra AI (Network Detection & Response) as code. Author triage rules,

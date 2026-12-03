@@ -1,6 +1,6 @@
 id: akeyless
 name: Akeyless
-version: "0.1.1"
+version: "0.2.0"
 vendor: Veltrix
 description: >
   Manage Akeyless (secrets management / secure remote access platform)

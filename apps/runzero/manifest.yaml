@@ -1,6 +1,6 @@
 id: runzero
 name: runZero
-version: "0.3.2"
+version: "0.4.0"
 vendor: Veltrix
 description: >
   Manage runZero (asset discovery / attack-surface / network inventory) as code.

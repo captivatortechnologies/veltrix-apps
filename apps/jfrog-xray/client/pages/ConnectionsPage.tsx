@@ -11,6 +11,7 @@ export default function ConnectionsPage() {
     <ConnectionsManager
       appName="JFrog Xray"
       appId="jfrog-xray"
+      componentType="jfrog-xray-instance"
       tokenLabel="Access token"
       usernameOptionalForToken={true}
       endpointPlaceholder="e.g. mycompany.jfrog.io"

@@ -12,6 +12,7 @@ export default function ConnectionsPage() {
     <ConnectionsManager
       appName="Orca Security"
       appId="orca-security"
+      componentType="orca-tenant"
       tokenLabel="API token"
       usernameOptionalForToken={true}
       endpointPlaceholder="api.orcasecurity.io"

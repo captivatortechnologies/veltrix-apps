@@ -1,88 +1,74 @@
 import React from 'react'
-import { Badge, Card, CardBody, Tabs } from '@veltrixsecops/app-sdk/ui'
+import { SetupGuide, type SetupGuideStep } from '@veltrixsecops/app-sdk/ui'
 
-const MANAGES = [
-  'Image assurance policies',
-  'Host assurance policies',
-  'Function assurance policies',
-  'Kubernetes assurance policies',
-  'Container runtime policies',
-  'Host runtime policies',
-  'Firewall policies',
-  'Application scopes',
-  'Enforcer groups',
+const STEPS: SetupGuideStep[] = [
+  {
+    title: 'Create a dedicated user in Aqua',
+    content: (
+      <p>
+        In the Aqua Console, create a dedicated user with a Role + Permission Set granting API access
+        to the resources this app manages (Aqua's own guidance: use a dedicated "API Only" user for
+        automation rather than a personal admin account).
+      </p>
+    ),
+  },
+  {
+    title: 'Create an environment',
+    content: (
+      <p>
+        Every connection and deployment belongs to an environment, such as Production. Create one if
+        your organization has none yet.
+      </p>
+    ),
+    action: { label: 'Open Environments', href: '/environments' },
+    completes: 'environment',
+  },
+  {
+    title: 'Add a connection',
+    content: (
+      <>
+        <p>On the Connections page, add a connection with:</p>
+        <ul>
+          <li>
+            <strong>Endpoint</strong> — your Aqua <strong>Console base URL</strong> (self-hosted or
+            single-tenant Aqua-hosted Console), e.g. <code>https://aqua.example.com</code>
+          </li>
+          <li>
+            <strong>Aqua user (id/email)</strong> — the dedicated user's id/email
+          </li>
+          <li>
+            <strong>Password</strong> — that user's password
+          </li>
+        </ul>
+        <p>
+          Use <strong>Test</strong> to verify the Console is reachable and the user authenticates
+          (session login via <code>POST /api/v1/login</code>, then{' '}
+          <code>GET /api/v2/access_management/scopes/&lt;probe&gt;</code>). Saving the connection also
+          registers an Aqua Security deploy target.
+        </p>
+      </>
+    ),
+    action: { label: 'Open Connections', page: '/connections' },
+    completes: 'connection',
+  },
+  {
+    title: 'Create and deploy a configuration',
+    content: (
+      <p>
+        Open the <strong>Configuration Canvas</strong>, pick an Aqua Security configuration type, author
+        your policies, and deploy through the pipeline. Application Scopes are referenced by name from
+        assurance and runtime policies — create the scopes a policy needs before (or in the same deploy
+        as) the policy that references them. Drift detection and rollback are handled per type; turning
+        a policy <em>off</em> (where the type has an Enabled toggle) removes it from Aqua rather than
+        leaving a disabled object behind.
+      </p>
+    ),
+    action: { label: 'Open Pipeline', page: '/pipeline' },
+    completes: 'deployment',
+  },
 ]
 
-/**
- * Step-by-step connection guide for Aqua Security, rendered with the
- * platform design-system components themed to the app's brand color.
- */
+/** Aqua Security — Setup Guide, rendered by the platform's shared Setup Guide. */
 export default function SetupGuidePage() {
-  const tabs = [
-    {
-      key: 'credential',
-      label: '1. Aqua user',
-      content: (
-        <Card variant="bordered" padding="md">
-          <CardBody>
-            <p>
-              In the Aqua Console, create a dedicated user with a Role + Permission Set granting API
-              access to the resources below (Aqua's own guidance: use a dedicated "API Only" user for
-              automation rather than a personal admin account). This app manages:
-            </p>
-            <div>
-              {MANAGES.map((scope) => (
-                <Badge key={scope} variant="primary" size="sm">
-                  {scope}
-                </Badge>
-              ))}
-            </div>
-            <p>
-              Store the user's id/email as the credential <strong>username</strong> and their password as the
-              credential <strong>password</strong> on the <strong>Connections</strong> page.
-            </p>
-          </CardBody>
-        </Card>
-      ),
-    },
-    {
-      key: 'connection',
-      label: '2. Connection',
-      content: (
-        <Card variant="bordered" padding="md">
-          <CardBody>
-            <p>
-              On <strong>Connections</strong>, add a connection whose endpoint is your Aqua{' '}
-              <strong>Console base URL</strong> (self-hosted or single-tenant Aqua-hosted Console), e.g.{' '}
-              <code>https://aqua.example.com</code> — and attach the Aqua user credential. Use{' '}
-              <strong>Test</strong> to verify the Console is reachable and the credential authenticates
-              (session login via <code>POST /api/v1/login</code>, then{' '}
-              <code>GET /api/v2/access_management/scopes/&lt;probe&gt;</code>). Saving the connection also
-              registers an Aqua Security deploy target.
-            </p>
-          </CardBody>
-        </Card>
-      ),
-    },
-    {
-      key: 'author',
-      label: '3. Author & deploy',
-      content: (
-        <Card variant="bordered" padding="md">
-          <CardBody>
-            <p>
-              Open the <strong>Configuration Canvas</strong>, pick an Aqua Security configuration type, author
-              your policies, and deploy through the pipeline. Application Scopes are referenced by name from
-              assurance and runtime policies — create the scopes a policy needs before (or in the same
-              deploy as) the policy that references them. Drift detection and rollback are handled per type;
-              turning a policy <em>off</em> (where the type has an Enabled toggle) removes it from Aqua rather
-              than leaving a disabled object behind.
-            </p>
-          </CardBody>
-        </Card>
-      ),
-    },
-  ]
-
-  return <Tabs tabs={tabs} />
+  return <SetupGuide steps={STEPS} />
 }

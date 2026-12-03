@@ -3,6 +3,16 @@
 All notable changes to the Rubrik app are documented here. The app version is
 tracked in `manifest.yaml` and mirrored in `package.json`.
 
+## 0.4.0 — 2026-12-02
+
+### Changed — Overview and Setup Guide use the platform's shared pages
+
+The Overview now shows this organization's setup progress, its pipeline at a
+glance and the configuration types as links, instead of static text. The Setup
+Guide lists every step on one page, links each step to the page where it is
+done, uses the same words as the navigation, and ticks steps as they are
+completed. Requires a platform released in 2026-12 or later.
+
 ## 0.3.2 — 2026-11-11
 
 ### Added — marketplace logo

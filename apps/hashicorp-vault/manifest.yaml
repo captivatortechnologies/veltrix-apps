@@ -1,6 +1,6 @@
 id: hashicorp-vault
 name: HashiCorp Vault
-version: "1.4.0"
+version: "1.5.0"
 vendor: Veltrix
 description: >
   Manage HashiCorp Vault configuration as code through the Vault HTTP API.

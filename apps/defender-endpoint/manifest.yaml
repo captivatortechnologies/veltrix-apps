@@ -1,6 +1,6 @@
 id: defender-endpoint
 name: Microsoft Defender for Endpoint
-version: "1.4.1"
+version: "1.5.0"
 vendor: Veltrix
 description: >
   Manage Microsoft Defender for Endpoint threat intelligence and operational

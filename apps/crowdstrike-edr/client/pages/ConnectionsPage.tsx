@@ -11,6 +11,7 @@ export default function ConnectionsPage() {
     <ConnectionsManager
       appName="CrowdStrike Falcon"
       appId="crowdstrike-edr"
+      componentType="falcon-tenant"
       usernameLabel="Client ID"
       tokenLabel="Client secret"
       usernameOptionalForToken={false}

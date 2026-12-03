@@ -12,6 +12,7 @@ export default function ConnectionsPage() {
     <ConnectionsManager
       appName="Palo Alto Panorama"
       appId="palo-alto-panorama"
+      componentType="panorama"
       tokenLabel="API key"
       usernameOptionalForToken={true}
       endpointPlaceholder="e.g. panorama.example.com"

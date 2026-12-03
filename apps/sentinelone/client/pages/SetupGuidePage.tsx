@@ -1,76 +1,81 @@
 import React from 'react'
-import { Badge, Card, CardBody, Tabs } from '@veltrixsecops/app-sdk/ui'
+import { SetupGuide, type SetupGuideStep } from '@veltrixsecops/app-sdk/ui'
 
-const MANAGES = ['Exclusions', 'Blocklist', 'Allowlist', 'STAR rules', 'Agent policy', 'Groups']
+const STEPS: SetupGuideStep[] = [
+  {
+    title: 'Create an API token in SentinelOne',
+    content: (
+      <>
+        <p>
+          In the SentinelOne console, go to <strong>Settings &gt; Users</strong> and create a{' '}
+          <strong>service user</strong> (or generate an API token for a user) scoped at the level this
+          app manages. The token inherits that user's role and scope.
+        </p>
+        <p>
+          Copy the API token — it is sent as <code>Authorization: ApiToken …</code>.
+        </p>
+      </>
+    ),
+  },
+  {
+    title: 'Create an environment',
+    content: (
+      <p>
+        Every connection and deployment belongs to an environment, such as Production. Create one if
+        your organization has none yet.
+      </p>
+    ),
+    action: { label: 'Open Environments', href: '/environments' },
+    completes: 'environment',
+  },
+  {
+    title: 'Add a connection',
+    content: (
+      <>
+        <p>On the Connections page, add a connection with:</p>
+        <ul>
+          <li>
+            <strong>Endpoint</strong> — your management console URL (e.g.{' '}
+            <code>acme.sentinelone.net</code> or <code>usea1-partners.sentinelone.net</code>)
+          </li>
+          <li>
+            <strong>API token</strong> — the SentinelOne API token
+          </li>
+        </ul>
+        <p>
+          Saving the connection also registers the console as a <code>sentinelone-console</code> deploy
+          target.
+        </p>
+      </>
+    ),
+    action: { label: 'Open Connections', page: '/connections' },
+    completes: 'connection',
+  },
+  {
+    title: 'Set the scope',
+    content: (
+      <p>
+        Set the <strong>Scope</strong> app setting (<code>global</code>, <code>account</code>,{' '}
+        <code>site</code> or <code>group</code>) and the <strong>Scope ID</strong> (the matching
+        account/site/group id — not needed for <code>global</code>). Collections are filtered to this
+        scope; the agent policy is read and written at this scope.
+      </p>
+    ),
+  },
+  {
+    title: 'Create and deploy a configuration',
+    content: (
+      <p>
+        Author a configuration in the Configuration Canvas, get it approved, and deploy it to an
+        environment from the pipeline.
+      </p>
+    ),
+    action: { label: 'Open Pipeline', page: '/pipeline' },
+    completes: 'deployment',
+  },
+]
 
-/**
- * Step-by-step connection guide, rendered with the platform design-system
- * components from @veltrixsecops/app-sdk/ui — the same Tabs / Card / Badge the
- * built-in platform screens use, themed to the app's brand color.
- */
+/** SentinelOne — Setup Guide, rendered by the platform's shared Setup Guide. */
 export default function SetupGuidePage() {
-  const tabs = [
-    {
-      key: 'token',
-      label: '1. API token',
-      content: (
-        <Card variant="bordered" padding="md">
-          <CardBody>
-            <p>
-              In the SentinelOne console, go to <strong>Settings &gt; Users</strong> and create a{' '}
-              <strong>service user</strong> (or generate an API token for a user) scoped at the level
-              this app manages. The token inherits that user's role and scope:
-            </p>
-            <div>
-              {MANAGES.map((scope) => (
-                <Badge key={scope} variant="primary" size="sm">
-                  {scope}
-                </Badge>
-              ))}
-            </div>
-            <p>Copy the API token — it is sent as <code>Authorization: ApiToken …</code>.</p>
-          </CardBody>
-        </Card>
-      ),
-    },
-    {
-      key: 'credential',
-      label: '2. Credential',
-      content: (
-        <Card variant="bordered" padding="md">
-          <CardBody>
-            <p>Store the token as a Veltrix credential:</p>
-            <ul>
-              <li>
-                <strong>API token</strong> → the SentinelOne API token
-              </li>
-            </ul>
-          </CardBody>
-        </Card>
-      ),
-    },
-    {
-      key: 'component',
-      label: '3. Component & scope',
-      content: (
-        <Card variant="bordered" padding="md">
-          <CardBody>
-            <p>
-              Register a <strong>sentinelone-console</strong> component whose hostname is your
-              management console URL (e.g. <code>acme.sentinelone.net</code> or{' '}
-              <code>usea1-partners.sentinelone.net</code>) and attach the credential.
-            </p>
-            <p>
-              Set the <strong>Scope</strong> app setting (<code>global</code>, <code>account</code>,{' '}
-              <code>site</code> or <code>group</code>) and the <strong>Scope ID</strong> (the matching
-              account/site/group id — not needed for <code>global</code>). Collections are filtered to
-              this scope; the agent policy is read and written at this scope.
-            </p>
-          </CardBody>
-        </Card>
-      ),
-    },
-  ]
-
-  return <Tabs tabs={tabs} />
+  return <SetupGuide steps={STEPS} />
 }

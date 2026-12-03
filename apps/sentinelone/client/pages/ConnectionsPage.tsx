@@ -11,6 +11,7 @@ export default function ConnectionsPage() {
     <ConnectionsManager
       appName="SentinelOne"
       appId="sentinelone"
+      componentType="sentinelone-console"
       tokenLabel="API token"
       tokenUsernamePlaceholder="not required for a SentinelOne API token"
       endpointPlaceholder="e.g. https://your-console.sentinelone.net"

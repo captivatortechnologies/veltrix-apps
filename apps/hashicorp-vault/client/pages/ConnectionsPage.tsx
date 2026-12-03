@@ -10,6 +10,7 @@ export default function ConnectionsPage() {
     <ConnectionsManager
       appName="HashiCorp Vault"
       appId="hashicorp-vault"
+      componentType="vault-cluster"
       tokenLabel="Token"
       tokenUsernamePlaceholder="not required for a Vault token"
       endpointPlaceholder="e.g. https://vault.example.com:8200"

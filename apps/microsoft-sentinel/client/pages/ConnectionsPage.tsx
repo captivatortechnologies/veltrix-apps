@@ -12,6 +12,7 @@ export default function ConnectionsPage() {
     <ConnectionsManager
       appName="Microsoft Sentinel"
       appId="microsoft-sentinel"
+      componentType="sentinel-workspace"
       usernameLabel="Client ID"
       tokenLabel="Client secret"
       usernameOptionalForToken={false}

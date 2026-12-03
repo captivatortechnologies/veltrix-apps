@@ -1,6 +1,6 @@
 id: hackerone
 name: HackerOne
-version: "0.3.2"
+version: "0.4.0"
 vendor: Veltrix
 description: >
   Manage HackerOne program scope, policy and organization asset inventory as

@@ -12,6 +12,7 @@ export default function ConnectionsPage() {
     <ConnectionsManager
       appName="Proofpoint Essentials"
       appId="proofpoint"
+      componentType="proofpoint"
       usernameLabel="Admin email"
       passwordUsernamePlaceholder="e.g. admin@yourdomain.com"
       endpointPlaceholder="e.g. us1.proofpointessentials.com"

@@ -12,6 +12,7 @@ export default function ConnectionsPage() {
     <ConnectionsManager
       appName="Microsoft Defender for Endpoint"
       appId="defender-endpoint"
+      componentType="mde-tenant"
       usernameLabel="Client ID"
       tokenLabel="Client secret"
       usernameOptionalForToken={false}

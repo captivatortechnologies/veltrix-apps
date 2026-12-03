@@ -1,6 +1,6 @@
 id: wazuh
 name: Wazuh
-version: "0.5.2"
+version: "0.6.0"
 vendor: Veltrix
 description: >
   Manage Wazuh (open-source SIEM / XDR / HIDS) as code. Author CDB lists,

@@ -1,14 +1,14 @@
 import React from 'react'
-import { Card, CardBody, Tabs } from '@veltrixsecops/app-sdk/ui'
+import { SetupGuide, type SetupGuideStep } from '@veltrixsecops/app-sdk/ui'
 
 import { ENTRA_OPERATIONS } from '../../lib/operationDefinitions'
 import { ENTRA_REPORTS } from '../../lib/reportDefinitions'
 import { CAPABILITIES } from '../../lib/capabilities'
 
-export default function SetupGuidePage() {
-  const tabs = [
-    {
-      key: 'prerequisites', label: '1. Prerequisites', content: <>
+const STEPS: SetupGuideStep[] = [
+  {
+    title: 'Check the prerequisites',
+    content: <>
         <p>Start with a test tenant and choose the configuration types you intend to manage.
           You need access to app registrations, an administrator authorized to grant Graph application permissions,
           and access to Veltrix app settings and credentials.</p>
@@ -20,9 +20,10 @@ export default function SetupGuidePage() {
         <p>Allow outbound HTTPS from the Veltrix handler runtime to the selected cloud authority and Graph host. For the global cloud, these are <code>login.microsoftonline.com</code> and{' '}
           <code>graph.microsoft.com</code>. No server tunnel is required.</p>
       </>,
-    },
-    {
-      key: 'registration', label: '2. Register and consent', content: <>
+  },
+  {
+    title: 'Register an application and grant consent',
+    content: <>
         <ol>
           <li>Open the <a href="https://entra.microsoft.com" target="_blank" rel="noopener noreferrer">Entra admin center</a>.
             Find <strong>App registrations</strong>, choose <strong>New registration</strong>, and select accounts in this
@@ -59,28 +60,37 @@ export default function SetupGuidePage() {
           <a href="https://learn.microsoft.com/en-us/graph/api/termsofusecontainer-list-agreements?view=graph-rest-1.0"
             target="_blank" rel="noopener noreferrer">Microsoft agreement API requirements</a>.</p>
       </>,
-    },
-    {
-      key: 'credential', label: '3. Secret and settings', content: <>
+  },
+  {
+    title: 'Create an environment',
+    content: <p>Every connection and deployment belongs to an environment, such as Production. Create one if
+      your organization has none yet.</p>,
+    action: { label: 'Open Environments', href: '/environments' },
+    completes: 'environment',
+  },
+  {
+    title: 'Create a client secret and set the tenant',
+    content: <>
         <ol>
           <li>In <strong>Certificates &amp; secrets</strong>, create a client secret and copy its <strong>Value</strong>
             immediately. The Secret ID is not the credential.</li>
           <li>Set the Veltrix app&apos;s <strong>Tenant ID</strong> setting (<code>tenant_id</code>) to the Directory ID.
             This is the fallback tenant. To isolate connections, set Per-connection tenant overrides to a JSON object keyed by credential ID with tenantId and optional cloud. The endpoint does not override it.</li>
-          <li>Store the Application ID as the credential <strong>Username</strong> and the secret value as its
-            <strong> Password / Client secret</strong>.</li>
+          <li>Keep the Application ID and the secret value for the next step: the Application ID is the connection&apos;s
+            <strong> Username</strong> and the secret value is its <strong>Password / Client secret</strong>.</li>
           <li>Leave <strong>Request Timeout</strong> at 30 seconds initially. This is a per-request timeout,
             rather than an overall deployment deadline.</li>
         </ol>
         <p>Record the secret expiry and assign a rotation owner. Create a replacement secret, update the saved
-          credential, test the connection and a selected feature, then remove the old secret.
+          connection, test the connection and a selected feature, then remove the old secret.
           Keep secrets in the credential vault, outside canvas fields and logs.</p>
       </>,
-    },
-    {
-      key: 'connect', label: '4. Connect and verify', content: <>
+  },
+  {
+    title: 'Connect and verify',
+    content: <>
         <ol>
-          <li>On <strong>Connections</strong>, save a connection with the app-registration credential.
+          <li>On <strong>Connections</strong>, add a connection with the Application ID as its Username and the secret value as its Password / Client secret.
             Saving registers the <code>entra-tenant</code> deployment target.</li>
           <li>If an endpoint is requested, use <code>https://graph.microsoft.com</code>. It is informational;
             the app uses fixed Graph and login hosts.</li>
@@ -92,9 +102,12 @@ export default function SetupGuidePage() {
           <code>Organization.Read.All</code>. Success confirms that read operation; selected feature probes verify their read endpoints only. Write permissions,
           licensing, and unselected features remain unverified.</p>
       </>,
-    },
-    {
-      key: 'deploy', label: '5. First deployment', content: <>
+    action: { label: 'Open Connections', page: '/connections' },
+    completes: 'connection',
+  },
+  {
+    title: 'Make a first deployment',
+    content: <>
         <ol>
           <li>Create a configuration in the Configuration Canvas and explicitly select the intended <code>entra-tenant</code> target.</li>
           <li>Deploy referenced groups, locations, and custom strengths before policies that use them.
@@ -112,9 +125,28 @@ export default function SetupGuidePage() {
         <p>Review rollback limits: external identity-provider secrets are write-only and cannot be restored from Graph;
           created custom attribute sets cannot be deleted. Preserve an independent recovery path.</p>
       </>,
-    },
-    {
-      key: 'troubleshooting', label: '6. Troubleshooting', content: <dl>
+    action: { label: 'Open Pipeline', page: '/pipeline' },
+    completes: 'deployment',
+  },
+]
+
+const INTRO = <>
+      <h3>Connect using Microsoft OAuth</h3>
+      <ol>
+        <li>Open Connections and choose <strong>Integrate with Microsoft (OAuth)</strong>.</li>
+        <li>Name the connection, select its environment, then continue to Microsoft and sign in with an active Global Administrator or Privileged Role Administrator, then review and approve access.</li>
+        <li>Return to Veltrix and choose Test. Each saved connection keeps its own directory binding; no client secret or Tenant ID needs to be entered by the connecting administrator.</li>
+      </ol>
+      <p>A platform administrator first configures the Entra connector in Platform Admin &gt; Cloud Integrations &gt; Settings. If the connector is unavailable, the dialog explains that prerequisite. Choose Microsoft Entra OAuth / OpenID Connect in Connector apps and configure DirectoryRole claims on the registration. Microsoft shows the permissions configured on that connector registration; adding features can require new consent.</p>
+      <p>OpenID Connect verifies the connecting Microsoft administrator; OAuth admin consent authorizes background Graph operations. User sign-in alone does not grant Graph administration permissions. The manual setup steps below remain available for existing registrations:
+        register an application, grant feature-specific permissions, then verify your tenant and first deployment.</p>
+    </>
+
+export default function SetupGuidePage() {
+  return <SetupGuide steps={STEPS} intro={INTRO}>
+    <section>
+      <h2>Troubleshooting</h2>
+      <dl>
         <dt><strong>Missing credential or token failure</strong></dt>
         <dd>Check Tenant ID, Application ID, secret expiry and secret Value. Status 0 can indicate token or network failure;
           read the accompanying message. Check outbound HTTPS from the runtime.</dd>
@@ -129,26 +161,7 @@ export default function SetupGuidePage() {
         <dt><strong>Throttling or timeout</strong></dt>
         <dd>The client retries HTTP 429 once, waiting at most 20 seconds. Reduce concurrent work and inspect live state before
           retrying a partial deployment. Increase the request timeout only after checking connectivity.</dd>
-      </dl>,
-    },
-  ]
-
-  return <>
-    <Card variant="bordered" padding="md"><CardBody>
-      <h2>Connect Microsoft Entra ID</h2>
-      <h3>Connect using Microsoft OAuth</h3>
-      <ol>
-        <li>Open Connections and choose <strong>Integrate with Microsoft (OAuth)</strong>.</li>
-        <li>Name the connection, select its environment, then continue to Microsoft and sign in with an active Global Administrator or Privileged Role Administrator, then review and approve access.</li>
-        <li>Return to Veltrix and choose Test. Each saved connection keeps its own directory binding; no client secret or Tenant ID needs to be entered by the connecting administrator.</li>
-      </ol>
-      <p>A platform administrator first configures the Entra connector in Platform Admin &gt; Cloud Integrations &gt; Settings. If the connector is unavailable, the dialog explains that prerequisite. Choose Microsoft Entra OAuth / OpenID Connect in Connector apps and configure DirectoryRole claims on the registration. Microsoft shows the permissions configured on that connector registration; adding features can require new consent.</p>
-      <p>OpenID Connect verifies the connecting Microsoft administrator; OAuth admin consent authorizes background Graph operations. User sign-in alone does not grant Graph administration permissions. The manual setup steps below remain available for existing registrations.</p>
-      <p>Register an application, grant feature-specific permissions, then verify your tenant and first deployment.
-        Complete these steps in order.</p>
-    </CardBody></Card>
-    <Tabs tabs={tabs.map((tab) => ({ ...tab, content:
-      <Card variant="bordered" padding="md"><CardBody>{tab.content}</CardBody></Card>,
-    }))} />
-  </>
+      </dl>
+    </section>
+  </SetupGuide>
 }

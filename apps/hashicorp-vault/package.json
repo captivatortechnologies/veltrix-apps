@@ -1,7 +1,7 @@
 {
   "name": "veltrix-app-hashicorp-vault",
   "private": true,
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Veltrix app: manage HashiCorp Vault configuration as code (ACL/Sentinel policies, auth methods, secret engine mounts, PKI roles, Transit keys, audit devices, namespaces, identity, quotas) via the Vault HTTP API",
   "scripts": {
     "typecheck": "tsc --noEmit"

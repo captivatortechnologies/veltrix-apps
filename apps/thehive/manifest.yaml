@@ -1,6 +1,6 @@
 id: thehive
 name: TheHive
-version: "0.4.2"
+version: "0.5.0"
 vendor: Veltrix
 description: >
   Manage TheHive (open-source Security Incident Response Platform / SOAR) as code.

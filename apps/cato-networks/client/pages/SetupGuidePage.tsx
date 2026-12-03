@@ -1,88 +1,73 @@
 import React from 'react'
-import { Badge, Card, CardBody, Tabs } from '@veltrixsecops/app-sdk/ui'
+import { SetupGuide, type SetupGuideStep } from '@veltrixsecops/app-sdk/ui'
 
-const MANAGES = [
-  'Internet Firewall rules & sections',
-  'WAN Firewall rules & sections',
-  'Application Control rules',
-  'TLS Inspection rules',
-  'Anti-Malware file-hash rules',
-  'Custom Applications',
-  'Network Ranges',
+const STEPS: SetupGuideStep[] = [
+  {
+    title: 'Create an API key in Cato',
+    content: (
+      <>
+        <p>
+          In the Cato Management Application, go to <strong>Administration &gt; API Keys</strong> and
+          click <strong>+ New</strong>. Scope the key's role to what this app manages.
+        </p>
+        <p>Copy the generated API key - it is shown once.</p>
+      </>
+    ),
+  },
+  {
+    title: 'Create an environment',
+    content: (
+      <p>
+        Every connection and deployment belongs to an environment, such as Production. Create one if
+        your organization has none yet.
+      </p>
+    ),
+    action: { label: 'Open Environments', href: '/environments' },
+    completes: 'environment',
+  },
+  {
+    title: 'Add a connection',
+    content: (
+      <>
+        <p>On the Connections page, add a connection with:</p>
+        <ul>
+          <li>
+            <strong>Endpoint</strong> - your Cato <strong>Account ID</strong> (Cato Management
+            Application, top-right account switcher, or <strong>Administration &gt; API Keys</strong>),
+            e.g. <code>12345</code>
+          </li>
+          <li>
+            <strong>Cato API Key</strong> (the API token) - the Cato API Key. No username is used -
+            Cato authenticates with the API Key alone.
+          </li>
+        </ul>
+        <p>
+          Every request sends the key as the <code>x-api-key</code> header, alongside{' '}
+          <code>x-account-id</code> and an <code>accountId</code> GraphQL argument identifying your
+          tenant. Saving the connection also registers the account as a <code>cato-account</code>{' '}
+          deploy target.
+        </p>
+      </>
+    ),
+    action: { label: 'Open Connections', page: '/connections' },
+    completes: 'connection',
+  },
+  {
+    title: 'Create and deploy a configuration',
+    content: (
+      <p>
+        Author a configuration in the Configuration Canvas and deploy it through the pipeline.
+        Internet/WAN Firewall, Application Control and TLS Inspection rules are staged into your own
+        private draft revision and only take effect once deploy publishes it - exactly like Cato's own
+        change-management workflow.
+      </p>
+    ),
+    action: { label: 'Open Pipeline', page: '/pipeline' },
+    completes: 'deployment',
+  },
 ]
 
-/**
- * Step-by-step connection guide, rendered with the platform design-system
- * components from @veltrixsecops/app-sdk/ui - the same Tabs / Card / Badge the
- * built-in platform screens use, themed to the app's brand color.
- */
+/** Cato Networks - Setup Guide, rendered by the platform's shared Setup Guide. */
 export default function SetupGuidePage() {
-  const tabs = [
-    {
-      key: 'api-key',
-      label: '1. API Key',
-      content: (
-        <Card variant="bordered" padding="md">
-          <CardBody>
-            <p>
-              In the Cato Management Application, go to <strong>Administration &gt; API Keys</strong>{' '}
-              and click <strong>+ New</strong>. Scope the key's role to what this app manages:
-            </p>
-            <div>
-              {MANAGES.map((scope) => (
-                <Badge key={scope} variant="primary" size="sm">
-                  {scope}
-                </Badge>
-              ))}
-            </div>
-            <p>Copy the generated API key - it is shown once.</p>
-          </CardBody>
-        </Card>
-      ),
-    },
-    {
-      key: 'credential',
-      label: '2. Credential',
-      content: (
-        <Card variant="bordered" padding="md">
-          <CardBody>
-            <p>Store the API key as a Veltrix credential:</p>
-            <ul>
-              <li>
-                <strong>API token</strong> - the Cato API Key
-              </li>
-            </ul>
-            <p>
-              Every request sends it as the <code>x-api-key</code> header, alongside{' '}
-              <code>x-account-id</code> and an <code>accountId</code> GraphQL argument identifying your
-              tenant.
-            </p>
-          </CardBody>
-        </Card>
-      ),
-    },
-    {
-      key: 'component',
-      label: '3. Component',
-      content: (
-        <Card variant="bordered" padding="md">
-          <CardBody>
-            <p>
-              Register a <strong>cato-account</strong> component whose hostname is your Cato{' '}
-              <strong>Account ID</strong> (Cato Management Application, top-right account switcher, or{' '}
-              <strong>Administration &gt; API Keys</strong>), and attach the credential.
-            </p>
-            <p>
-              Then author a configuration in the Configuration Canvas and deploy it through the
-              pipeline. Internet/WAN Firewall, Application Control and TLS Inspection rules are staged
-              into your own private draft revision and only take effect once deploy publishes it -
-              exactly like Cato's own change-management workflow.
-            </p>
-          </CardBody>
-        </Card>
-      ),
-    },
-  ]
-
-  return <Tabs tabs={tabs} />
+  return <SetupGuide steps={STEPS} />
 }

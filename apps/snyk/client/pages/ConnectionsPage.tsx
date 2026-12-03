@@ -11,6 +11,7 @@ export default function ConnectionsPage() {
     <ConnectionsManager
       appName="Snyk"
       appId="snyk"
+      componentType="snyk-org"
       tokenLabel="API token"
       tokenUsernamePlaceholder="not required for a Snyk token"
       endpointPlaceholder="e.g. api.snyk.io"

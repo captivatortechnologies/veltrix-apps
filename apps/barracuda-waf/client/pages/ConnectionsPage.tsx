@@ -13,6 +13,7 @@ export default function ConnectionsPage() {
     <ConnectionsManager
       appName="Barracuda WAF-as-a-Service"
       appId="barracuda-waf"
+      componentType="barracuda-waf"
       usernameLabel="Admin email"
       passwordUsernamePlaceholder="e.g. admin@yourdomain.com"
       endpointPlaceholder="e.g. my-app.example.com"

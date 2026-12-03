@@ -38,7 +38,7 @@
 
 id: sophos-central
 name: Sophos Central
-version: "0.1.0"
+version: "0.2.0"
 vendor: Veltrix
 description: >
   Manage Sophos Central endpoint configuration as code through the Sophos

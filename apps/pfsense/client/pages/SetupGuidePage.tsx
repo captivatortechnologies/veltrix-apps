@@ -1,133 +1,121 @@
 import React from 'react'
-import { Badge, Card, CardBody, Tabs } from '@veltrixsecops/app-sdk/ui'
+import { SetupGuide, type SetupGuideStep } from '@veltrixsecops/app-sdk/ui'
 
-const MANAGES = [
-  'Firewall aliases',
-  'Firewall rules',
-  'NAT port forwards',
-  'Virtual IPs',
-  'Outbound NAT mode',
-  'Outbound NAT mappings',
-  '1:1 NAT mappings',
-  'Firewall schedules',
-  'Gateways',
-  'Static routes',
-  'DNS Resolver overrides',
-  'Local users & groups',
+const STEPS: SetupGuideStep[] = [
+  {
+    title: 'Install the REST API package on pfSense',
+    content: (
+      <>
+        <p>
+          <strong>pfSense CE and Plus do not ship a REST API.</strong> This app talks to the
+          widely-used, independently maintained third-party package{' '}
+          <strong>pfSense-pkg-RESTAPI</strong> (formerly known as{' '}
+          <code>jaredhendrickson13/pfsense-api</code>) — a real, separate install step on the firewall,
+          not something already running.
+        </p>
+        <p>
+          On the firewall's webConfigurator, go to <strong>System &gt; Package Manager &gt; Available
+          Packages</strong>, search for <strong>&quot;RESTAPI&quot;</strong> and install it. (It can
+          also be installed from the shell with <code>pkg-static add</code> against a release asset —
+          see{' '}
+          <a href="https://pfrest.org/" target="_blank" rel="noreferrer">
+            pfrest.org
+          </a>{' '}
+          for current instructions.)
+        </p>
+        <p>
+          Until the package is installed, every request this app makes will fail with an HTTP 404 —
+          that is the signal to come back and finish this step.
+        </p>
+      </>
+    ),
+  },
+  {
+    title: 'Choose an auth method in pfSense',
+    content: (
+      <>
+        <p>The REST API package supports two credential-friendly auth methods, either works:</p>
+        <ul>
+          <li>
+            <strong>API key</strong> (recommended) — in the webConfigurator, go to{' '}
+            <strong>System &gt; REST API &gt; Keys</strong> and generate a key. It carries the
+            privileges of the user that generated it.
+          </li>
+          <li>
+            <strong>Username + password</strong> — a LOCAL webConfigurator administrator account (LDAP
+            and RADIUS-backed accounts are not supported for this). This app mints a short-lived JWT
+            (default 1 hour) from that username/password on every deploy — no manual token management
+            needed.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    title: 'Create an environment',
+    content: (
+      <p>
+        Every connection and deployment belongs to an environment, such as Production. Create one if
+        your organization has none yet.
+      </p>
+    ),
+    action: { label: 'Open Environments', href: '/environments' },
+    completes: 'environment',
+  },
+  {
+    title: 'Add a connection',
+    content: (
+      <>
+        <p>On the Connections page, add a connection with:</p>
+        <ul>
+          <li>
+            <strong>Endpoint</strong> — the firewall's hostname and HTTPS port (default 443 — the REST
+            API package shares the webConfigurator's listener), e.g. <code>fw.example.com</code> or{' '}
+            <code>fw.example.com:8443</code>
+          </li>
+          <li>
+            <strong>API key</strong> — the key you generated, if you chose the API key method. No
+            username is required.
+          </li>
+          <li>
+            <strong>webConfigurator username</strong> and <strong>Password</strong> — the local
+            administrator account and its password, if you chose username + password
+          </li>
+        </ul>
+        <p>
+          Saving the connection also registers the <code>pfsense</code> deploy target used by the
+          pipeline.
+        </p>
+      </>
+    ),
+    action: { label: 'Open Connections', page: '/connections' },
+    completes: 'connection',
+  },
+  {
+    title: 'Decide on TLS verification',
+    content: (
+      <p>
+        pfSense ships a <strong>self-signed certificate</strong> on the webConfigurator by default —
+        TLS verification is off unless you turn on the app's{' '}
+        <strong>&quot;Verify TLS certificate&quot;</strong> setting (do so once a CA-signed
+        certificate is installed).
+      </p>
+    ),
+  },
+  {
+    title: 'Create and deploy a configuration',
+    content: (
+      <p>
+        Author a configuration in the Configuration Canvas, get it approved, and deploy it to an
+        environment from the pipeline.
+      </p>
+    ),
+    action: { label: 'Open Pipeline', page: '/pipeline' },
+    completes: 'deployment',
+  },
 ]
 
-/**
- * Step-by-step connection guide, rendered with the platform design-system
- * components from @veltrixsecops/app-sdk/ui — the same Tabs / Card / Badge the
- * built-in platform screens use, themed to the app's brand color.
- */
+/** pfSense — Setup Guide, rendered by the platform's shared Setup Guide. */
 export default function SetupGuidePage() {
-  const tabs = [
-    {
-      key: 'install-package',
-      label: '1. Install the REST API package',
-      content: (
-        <Card variant="bordered" padding="md">
-          <CardBody>
-            <p>
-              <strong>pfSense CE and Plus do not ship a REST API.</strong> This app talks to the
-              widely-used, independently maintained third-party package{' '}
-              <strong>pfSense-pkg-RESTAPI</strong> (formerly known as{' '}
-              <code>jaredhendrickson13/pfsense-api</code>) — a real, separate install step on the firewall,
-              not something already running.
-            </p>
-            <p>
-              On the firewall's webConfigurator, go to <strong>System &gt; Package Manager &gt; Available
-              Packages</strong>, search for <strong>&quot;RESTAPI&quot;</strong> and install it. (It can
-              also be installed from the shell with <code>pkg-static add</code> against a release asset —
-              see{' '}
-              <a href="https://pfrest.org/" target="_blank" rel="noreferrer">
-                pfrest.org
-              </a>{' '}
-              for current instructions.) This app manages:
-            </p>
-            <div>
-              {MANAGES.map((scope) => (
-                <Badge key={scope} variant="primary" size="sm">
-                  {scope}
-                </Badge>
-              ))}
-            </div>
-            <p>
-              Until the package is installed, every request this app makes will fail with an HTTP 404 —
-              that is the signal to come back and finish this step.
-            </p>
-          </CardBody>
-        </Card>
-      ),
-    },
-    {
-      key: 'auth',
-      label: '2. Choose an auth method',
-      content: (
-        <Card variant="bordered" padding="md">
-          <CardBody>
-            <p>The REST API package supports two credential-friendly auth methods, either works:</p>
-            <ul>
-              <li>
-                <strong>API key</strong> (recommended) — in the webConfigurator, go to{' '}
-                <strong>System &gt; REST API &gt; Keys</strong> and generate a key. It carries the
-                privileges of the user that generated it.
-              </li>
-              <li>
-                <strong>Username + password</strong> — a LOCAL webConfigurator administrator account (LDAP
-                and RADIUS-backed accounts are not supported for this). This app mints a short-lived JWT
-                (default 1 hour) from that username/password on every deploy — no manual token management
-                needed.
-              </li>
-            </ul>
-          </CardBody>
-        </Card>
-      ),
-    },
-    {
-      key: 'credential',
-      label: '3. Credential',
-      content: (
-        <Card variant="bordered" padding="md">
-          <CardBody>
-            <p>Store your chosen auth method as a Veltrix credential:</p>
-            <ul>
-              <li>
-                <strong>API key</strong> → the &quot;API key&quot; (token) field
-              </li>
-              <li>
-                <strong>Username + password</strong> → the webConfigurator username in &quot;Username&quot;
-                and its password in &quot;Password&quot;
-              </li>
-            </ul>
-          </CardBody>
-        </Card>
-      ),
-    },
-    {
-      key: 'connection',
-      label: '4. Connection',
-      content: (
-        <Card variant="bordered" padding="md">
-          <CardBody>
-            <p>
-              Under <strong>Connections</strong>, add the firewall's hostname and HTTPS port (default 443
-              — the REST API package shares the webConfigurator's listener), e.g.{' '}
-              <code>fw.example.com</code>, and attach the credential. Registering a connection also creates
-              the <code>pfsense</code> deploy target used by the pipeline.
-            </p>
-            <p>
-              pfSense ships a <strong>self-signed certificate</strong> on the webConfigurator by default —
-              TLS verification is off unless you turn on the app's{' '}
-              <strong>&quot;Verify TLS certificate&quot;</strong> setting (do so once a CA-signed
-              certificate is installed).
-            </p>
-          </CardBody>
-        </Card>
-      ),
-    },
-  ]
-
-  return <Tabs tabs={tabs} />
+  return <SetupGuide steps={STEPS} />
 }

@@ -3,6 +3,22 @@
 All notable changes to the Splunk SOAR app are documented here. This file
 starts at v1.2.0 — prior releases (v1.0.0–v1.1.2) predate this changelog.
 
+## 1.3.0 — 2026-12-02
+
+### Changed — Overview and Setup Guide use the platform's shared pages
+
+The Overview now shows this organization's setup progress, its pipeline at a
+glance and the configuration types as links, instead of static text. The Setup
+Guide lists every step on one page, links each step to the page where it is
+done, uses the same words as the navigation, and ticks steps as they are
+completed. Requires a platform released in 2026-12 or later.
+
+### Fixed — a connection now registers its deploy target
+
+Saving a connection did not register the `soar-instance` target the configuration types
+deploy to, so a deployment stayed blocked with no way to fix it from the app.
+The Connections page now registers it.
+
 ## 1.2.1 — 2026-11-10
 
 ### Fixed — status probe no longer denied by default

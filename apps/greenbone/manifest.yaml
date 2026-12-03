@@ -1,6 +1,6 @@
 id: greenbone
 name: Greenbone
-version: "0.4.2"
+version: "0.5.0"
 vendor: Veltrix
 description: >
   Manage Greenbone / OpenVAS vulnerability scanning as code. Author scan Targets

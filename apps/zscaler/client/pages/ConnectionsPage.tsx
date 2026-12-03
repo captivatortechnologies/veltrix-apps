@@ -12,6 +12,7 @@ export default function ConnectionsPage() {
     <ConnectionsManager
       appName="Zscaler"
       appId="zscaler"
+      componentType="zscaler-tenant"
       usernameLabel="Client ID"
       tokenLabel="Client secret"
       usernameOptionalForToken={false}

@@ -11,6 +11,7 @@ export default function ConnectionsPage() {
     <ConnectionsManager
       appName="Tenable Vulnerability Management"
       appId="tenable-vm"
+      componentType="tenable-vm-tenant"
       usernameLabel="Access key"
       tokenLabel="Secret key"
       usernameOptionalForToken={false}

@@ -53,7 +53,7 @@
 
 id: bitdefender-gravityzone
 name: Bitdefender GravityZone
-version: "0.1.0"
+version: "0.2.0"
 vendor: Veltrix
 description: >
   Manage Bitdefender GravityZone endpoint security configuration as code

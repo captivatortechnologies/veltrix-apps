@@ -1,6 +1,6 @@
 id: okta-identity
 name: Okta
-version: "1.12.2"
+version: "1.13.0"
 vendor: Veltrix
 description: >
   Manage Okta configuration as code through the Okta Management API. Covers

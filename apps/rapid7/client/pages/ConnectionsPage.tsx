@@ -12,6 +12,7 @@ export default function ConnectionsPage() {
     <ConnectionsManager
       appName="Rapid7 InsightVM"
       appId="rapid7"
+      componentType="insightvm-console"
       usernameLabel="Console username"
       passwordUsernamePlaceholder="InsightVM console username"
       tokenLabel="API token (not used)"

@@ -36,15 +36,15 @@ try {
   dom.window.eval(result.outputFiles[0].text)
   const wait=()=>new Promise(resolve=>setTimeout(resolve,30))
   await wait()
-  const tabs=[...dom.window.document.querySelectorAll('[role="tab"]')]
-  assert.equal(tabs.length,6)
-  const expected=['test tenant','Application permissions','Secret ID','Test scope','emergency-access','Graph 401']
-  for(let i=0;i<tabs.length;i++) {
-    tabs[i].click();await wait()
-    assert.equal(tabs[i].getAttribute('aria-selected'),'true')
-    assert.ok(dom.window.document.querySelector('[role="tabpanel"]').textContent.includes(expected[i]),`Step ${i+1} content missing`)
-    if(i===1)assert.equal(dom.window.document.querySelectorAll('tbody tr').length,dom.window.capabilityCount)
-  }
+  // The Setup Guide is rendered by the platform's shared <SetupGuide>; outside the
+  // platform the SDK falls back to a plain ordered list, which is what this checks.
+  const steps=[...dom.window.document.querySelectorAll('ol > li')].filter(li=>li.querySelector(':scope > h3'))
+  assert.equal(steps.length,6)
+  const expected=['test tenant','Application permissions','Production','Secret ID','Test scope','emergency-access']
+  for(let i=0;i<steps.length;i++) assert.ok(steps[i].textContent.includes(expected[i]),`Step ${i+1} content missing`)
+  assert.equal(dom.window.document.querySelectorAll('tbody tr').length,dom.window.capabilityCount)
+  assert.ok(dom.window.document.body.textContent.includes('Integrate with Microsoft (OAuth)'),'OAuth introduction missing')
+  assert.ok(dom.window.document.body.textContent.includes('Graph 401'),'Troubleshooting section missing')
   dom.window.showOverview();await wait()
   assert.ok(dom.window.document.body.textContent.includes('Unavailable with app-only authentication'))
   assert.ok(dom.window.document.body.textContent.includes('Prior write-only client secrets'))

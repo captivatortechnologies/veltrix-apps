@@ -1,6 +1,6 @@
 id: sonarqube
 name: SonarQube
-version: "0.4.2"
+version: "0.5.0"
 vendor: Veltrix
 description: >
   Manage SonarQube as code. Author quality gates, quality profiles (with per-rule

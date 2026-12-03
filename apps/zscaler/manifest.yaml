@@ -1,6 +1,6 @@
 id: zscaler
 name: Zscaler
-version: "1.4.4"
+version: "1.5.0"
 vendor: Veltrix
 description: >
   Manage Zscaler Internet Access (ZIA) and Zscaler Private Access (ZPA)

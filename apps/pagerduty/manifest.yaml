@@ -1,6 +1,6 @@
 id: pagerduty
 name: PagerDuty
-version: "0.4.2"
+version: "0.5.0"
 vendor: Veltrix
 description: >
   Manage PagerDuty incident-response configuration as code through the PagerDuty

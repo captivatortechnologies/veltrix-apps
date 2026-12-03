@@ -1,7 +1,7 @@
 {
   "name": "veltrix-app-sophos-central",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Veltrix app: manage Sophos Central endpoint configuration as code through the Sophos Central APIs (endpoint policies, endpoint groups, exclusions, allow/block lists, web control local sites, custom roles, exploit mitigation)",
   "scripts": {
     "typecheck": "tsc --noEmit"

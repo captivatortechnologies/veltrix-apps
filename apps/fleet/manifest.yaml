@@ -1,6 +1,6 @@
 id: fleet
 name: Fleet
-version: "0.5.2"
+version: "0.6.0"
 vendor: Veltrix
 description: >
   Manage Fleet (open-source osquery fleet management) as code — endpoint

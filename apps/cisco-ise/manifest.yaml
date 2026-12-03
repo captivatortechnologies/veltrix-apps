@@ -1,6 +1,6 @@
 id: cisco-ise
 name: Cisco ISE
-version: "0.3.2"
+version: "0.4.0"
 vendor: Veltrix
 description: >
   Manage Cisco Identity Services Engine (ISE) — network access control (NAC) —
