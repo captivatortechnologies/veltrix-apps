@@ -7,7 +7,8 @@
     "validate": "node scripts/validate-app.mjs",
     "catalog": "node scripts/build-catalog.mjs",
     "test": "node scripts/test-apps.mjs",
-    "check:pages": "node scripts/check-app-pages.mjs"
+    "check:pages": "node scripts/check-app-pages.mjs",
+    "check:client-ui": "node scripts/check-client-ui.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.1",

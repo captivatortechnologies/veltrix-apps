@@ -1,0 +1,18 @@
+{
+  "cloud-governance": {
+    "inlineStyles": 23,
+    "rawTables": 0
+  },
+  "microsoft-entra-id": {
+    "inlineStyles": 4,
+    "rawTables": 0
+  },
+  "splunk-cloud": {
+    "inlineStyles": 18,
+    "rawTables": 0
+  },
+  "splunk-enterprise": {
+    "inlineStyles": 48,
+    "rawTables": 2
+  }
+}

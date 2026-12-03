@@ -38,7 +38,7 @@ jobs:
           npm --prefix sdk run build
           mkdir -p node_modules/@veltrixsecops
           ln -sfn "$PWD/sdk" node_modules/@veltrixsecops/app-sdk
-          node -e "require.resolve('@veltrixsecops/app-sdk/byol'); require.resolve('@veltrixsecops/app-sdk/connections'); console.log('SDK subpaths resolve OK')"
+          node -e "require.resolve('@veltrixsecops/app-sdk/byol'); require.resolve('@veltrixsecops/app-sdk/connections'); require.resolve('@veltrixsecops/app-sdk/access-servers'); console.log('SDK subpaths resolve OK')"
 
       - name: Detect changed apps
         id: detect
@@ -152,6 +152,9 @@ jobs:
       - name: Handler test coverage must not regress
         if: steps.detect.outputs.apps != '' || steps.detect.outputs.template_changed == 'true'
         run: node scripts/handler-coverage.mjs --min 19
+
+      - name: Hand-rolled client UI must not increase
+        run: node scripts/check-client-ui.mjs
 
   secret-scan:
     name: Secret scan
