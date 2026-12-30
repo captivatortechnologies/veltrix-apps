@@ -29,6 +29,7 @@ function readBool(value: unknown, fallback: boolean): boolean {
 
 /** One client grant as returned by the Management API. */
 export interface Auth0ClientGrant {
+  subject_type?: string
   id?: string
   client_id?: string
   audience?: string
@@ -40,6 +41,7 @@ export interface Auth0ClientGrant {
 
 /** The create body — client_id + audience are only sent when creating. */
 export interface ClientGrantCreateBody {
+  subject_type: 'client'
   client_id: string
   audience: string
   scope?: string[]
@@ -71,20 +73,26 @@ export function findClientGrant(
 ): Auth0ClientGrant | null {
   if (!clientId.trim() || !audience.trim()) return null
   const key = grantKey(clientId, audience)
-  return list.find((g) => grantKey(String(g.client_id ?? ''), String(g.audience ?? '')) === key) ?? null
+  return list.find((g) => (!g.subject_type || g.subject_type === 'client') &&
+    grantKey(String(g.client_id ?? ''), String(g.audience ?? '')) === key) ?? null
 }
 
 /** Build the create body from canvas fields (client_id + audience included). */
 export function buildClientGrantCreateBody(fields: Record<string, unknown>): ClientGrantCreateBody {
   const body: ClientGrantCreateBody = {
+    subject_type: 'client',
     client_id: readString(fields.client_id),
     audience: readString(fields.audience),
   }
   const scope = readStringArray(fields.scope)
   if (scope.length > 0) body.scope = scope
   const orgUsage = readOptionalString(fields.organization_usage)
-  if (orgUsage) body.organization_usage = orgUsage
-  body.allow_any_organization = readBool(fields.allow_any_organization, false)
+  // Even false triggers the paid M2M Organizations feature on create.
+  // A new standard machine grant already defaults to deny.
+  if (orgUsage && orgUsage !== 'deny') {
+    body.organization_usage = orgUsage
+    body.allow_any_organization = readBool(fields.allow_any_organization, false)
+  }
   return body
 }
 
@@ -95,7 +103,9 @@ export function buildClientGrantUpdateBody(fields: Record<string, unknown>): Cli
   if (scope.length > 0) body.scope = scope
   const orgUsage = readOptionalString(fields.organization_usage)
   if (orgUsage) body.organization_usage = orgUsage
-  body.allow_any_organization = readBool(fields.allow_any_organization, false)
+  if (orgUsage || fields.allow_any_organization === true || fields.allow_any_organization === 'true') {
+    body.allow_any_organization = readBool(fields.allow_any_organization, false)
+  }
   return body
 }
 

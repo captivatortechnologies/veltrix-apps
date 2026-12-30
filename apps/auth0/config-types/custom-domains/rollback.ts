@@ -6,8 +6,9 @@ import {
   resolveClientCredentials,
   sendJson,
   deleteResource,
+  getJson,
 } from '../../lib/auth0Api'
-import type { CustomDomainUpdateBody } from './_shared'
+import type { Auth0CustomDomain, CustomDomainUpdateBody } from './_shared'
 
 /**
  * Undo a custom-domains deploy from rollbackData.previous (written by
@@ -37,7 +38,7 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
   try {
     const { accessToken } = await fetchManagementToken({ domain: domainHost, clientId: creds.clientId, clientSecret: creds.clientSecret })
 
-    for (const { customDomainId, prior } of previous) {
+    for (const { customDomainId, prior, domain } of previous) {
       if (!customDomainId) {
         skipped++
         continue
@@ -47,6 +48,11 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
         await sendJson('PATCH', path, accessToken, prior)
         restored++
       } else {
+        const live = await getJson<Auth0CustomDomain>(path, accessToken)
+        if (prior !== null || (live.custom_domain_id ?? live.id) !== customDomainId ||
+          live.domain !== domain || live.status !== 'pending_verification' || live.primary || live.is_default) {
+          throw new Error('Only the original pending, non-default custom domain can be removed.')
+        }
         await deleteResource(path, accessToken)
         deleted++
       }

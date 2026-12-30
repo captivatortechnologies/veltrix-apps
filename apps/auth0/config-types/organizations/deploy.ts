@@ -72,7 +72,8 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         previous.push({ name, orgId, priorOrg: snapshotOrganization(existing), priorConnections })
       } else {
         const created = await sendJson<OrganizationSummary>('POST', `${base}/organizations`, accessToken, buildOrganizationCreateBody(item.fields))
-        orgId = created?.id ?? null
+        if (!created?.id) throw new Error('Missing new organization ID. Check Auth0 before retrying.')
+        orgId = created.id
         previous.push({ name, orgId, priorOrg: null, priorConnections: [] })
       }
 

@@ -13,8 +13,7 @@ import { findCustomDomainByDomain, type Auth0CustomDomain } from './_shared'
  * Drift for Auth0 custom domains: compare the TLS policy, custom client-IP
  * header and domain metadata we declare against the live domain in Auth0
  * (matched by domain). Only the fields the operator sets are compared, so
- * unset values never raise false drift. Best-effort — an unmatched domain is
- * skipped. Read-only: mint token → GET /custom-domains (not paginated, unlike
+ * unset values never raise false drift. Read-only: mint token → GET /custom-domains (not paginated, unlike
  * every other list endpoint in this app).
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
@@ -32,7 +31,8 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     const { accessToken } = await fetchManagementToken({ domain: domainHost, clientId: creds.clientId, clientSecret: creds.clientSecret })
     const list = await getJson<Auth0CustomDomain[]>(`${base}/custom-domains`, accessToken)
-    live = Array.isArray(list) ? list : []
+    if (!Array.isArray(list)) return { hasDrift: false, diffs, checked: false }
+    live = list
   } catch {
     return { hasDrift: false, diffs, checked: false }
   }
@@ -40,7 +40,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   for (const item of items) {
     const domain = readString(item.fields.domain)
     const match = findCustomDomainByDomain(live, domain)
-    if (!match) continue
+    if (!match) {
+      diffs.push({ field: domain + '.exists', expected: true, actual: false, severity: 'warning' })
+      continue
+    }
 
     const expectedTlsPolicy = readOptionalString(item.fields.tls_policy)
     if (expectedTlsPolicy !== undefined) {

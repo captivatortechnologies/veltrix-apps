@@ -39,7 +39,7 @@ export default async function healthCheck(ctx: HealthCheckContext): Promise<Heal
   const readStarted = Date.now()
   try {
     const res = await auth0Fetch(`${base}/${BRUTE_FORCE_PROTECTION_PATH}`, { headers: bearer(accessToken), timeoutMs: 8000 })
-    const passed = res.status > 0 && res.status < 500
+    const passed = res.ok
     checks.push({
       name: 'attack_protection_readable',
       passed,

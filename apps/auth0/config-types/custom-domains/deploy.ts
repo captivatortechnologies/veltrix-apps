@@ -38,14 +38,11 @@ import {
  * paginated (Auth0 caps a tenant at a small number of custom domains), so this
  * reads the plain array with `getJson` — no `listAllPages`, no per_page/page.
  */
-interface CustomDomainSummary {
-  id?: string
-  domain?: string
-}
 
 async function listCustomDomains(base: string, token: string): Promise<Auth0CustomDomain[]> {
   const list = await getJson<Auth0CustomDomain[]>(`${base}/custom-domains`, token)
-  return Array.isArray(list) ? list : []
+  if (!Array.isArray(list)) throw new Error('Invalid custom domain list')
+  return list
 }
 
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {
@@ -72,12 +69,16 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       if (!domain) continue
 
       const existing = findCustomDomainByDomain(live, domain)
-      if (existing && existing.id) {
-        await sendJson('PATCH', `${base}/custom-domains/${encodeURIComponent(existing.id)}`, accessToken, buildCustomDomainUpdateBody(item.fields))
-        previous.push({ domain, customDomainId: existing.id, prior: snapshotCustomDomain(existing) })
+      if (existing) {
+        const id = existing.custom_domain_id ?? existing.id
+        if (!id) throw new Error('Missing custom domain ID')
+        await sendJson('PATCH', `${base}/custom-domains/${encodeURIComponent(id)}`, accessToken, buildCustomDomainUpdateBody(item.fields))
+        previous.push({ domain, customDomainId: id, prior: snapshotCustomDomain(existing) })
       } else {
-        const created = await sendJson<CustomDomainSummary>('POST', `${base}/custom-domains`, accessToken, buildCustomDomainCreateBody(item.fields))
-        previous.push({ domain, customDomainId: created?.id ?? null, prior: null })
+        const created = await sendJson<Auth0CustomDomain>('POST', `${base}/custom-domains`, accessToken, buildCustomDomainCreateBody(item.fields))
+        const id = created?.custom_domain_id ?? created?.id
+        if (!id) throw new Error('Missing new custom domain ID. Check Auth0 before retrying.')
+        previous.push({ domain, customDomainId: id, prior: null })
       }
       applied.push(domain)
     }

@@ -4,7 +4,7 @@ import {
   buildApiBase,
   fetchManagementToken,
   resolveClientCredentials,
-  getJson,
+  listAllPages,
   sendJson,
 } from '../../lib/auth0Api'
 import { readString } from '../../lib/fields'
@@ -34,18 +34,9 @@ interface RoleSummary {
   name?: string
 }
 
-/** Read every live role (paginated, best-effort) for name matching + rollback. */
+/** Read every live role (paginated) for name matching + rollback. */
 async function listRoles(base: string, token: string): Promise<Auth0Role[]> {
-  const perPage = 100
-  const all: Auth0Role[] = []
-  for (let page = 0; page < 50; page++) {
-    const url = `${base}/roles?per_page=${perPage}&page=${page}`
-    const batch = await getJson<Auth0Role[]>(url, token)
-    if (!Array.isArray(batch) || batch.length === 0) break
-    all.push(...batch)
-    if (batch.length < perPage) break
-  }
-  return all
+  return listAllPages(page => `${base}/roles?per_page=100&page=${page}`, token)
 }
 
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {
@@ -92,7 +83,8 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         })
       } else {
         const created = await sendJson<RoleSummary>('POST', `${base}/roles`, accessToken, buildRoleBody(item.fields))
-        roleId = created?.id ?? null
+        if (!created?.id) throw new Error('Missing new role ID. Check Auth0 before retrying.')
+        roleId = created.id
         previous.push({ name, roleId, priorRole: null, priorPermissions: [] })
       }
 

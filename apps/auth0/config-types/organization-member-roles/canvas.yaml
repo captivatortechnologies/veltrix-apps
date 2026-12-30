@@ -1,0 +1,37 @@
+id: auth0-organization-member-roles
+name: Organization member roles
+toolType: auth0
+entityType: organization-member-roles
+description: Assign or remove a role within one organization.
+item:
+  label: Organization member role
+  repeatable: false
+  minItems: 1
+  maxItems: 1
+  groups:
+    - name: Organization member roles
+      icon: users
+      description: Assign or remove a role within one organization.
+      fields:
+        - key: "user_id"
+          label: "User ID"
+          fieldType: "text"
+          required: true
+          helpText: "Exact ID including provider, e.g. auth0|abc123."
+        - key: "organization_id"
+          label: "Organization ID"
+          fieldType: "text"
+          required: true
+          helpText: "Enter the exact org_ ID."
+        - key: "role_id"
+          label: "Role ID"
+          fieldType: "text"
+          required: true
+          helpText: "Enter the exact rol_ ID."
+        - key: "state"
+          label: "Desired assignment"
+          fieldType: "select"
+          required: true
+          helpText: "Only this assignment is managed."
+          defaultValue: "present"
+          options: [{"value":"present","label":"Assigned"},{"value":"absent","label":"Removed"}]

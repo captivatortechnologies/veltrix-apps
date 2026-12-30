@@ -20,18 +20,21 @@ interface ActionsPage {
   total?: number
 }
 
-/** Read every action (paginated, best-effort) for name matching + rollback. */
+/** Never infer a missing action from an incomplete scan. */
 export async function listActions(base: string, token: string): Promise<Auth0Action[]> {
   const perPage = 100
   const all: Auth0Action[] = []
   for (let page = 0; page < 50; page++) {
     const batch = await getJson<ActionsPage>(`${base}/actions/actions?per_page=${perPage}&page=${page}`, token)
-    const items = batch.actions ?? []
-    if (items.length === 0) break
+    const items = batch.actions
+    if (!Array.isArray(items)) throw new Error('Invalid Auth0 Actions response')
     all.push(...items)
-    if (items.length < perPage) break
+    if (items.length < perPage) {
+      if (batch.total != null && all.length < batch.total) throw new Error('Incomplete Auth0 Actions response')
+      return all
+    }
   }
-  return all
+  throw new Error('Auth0 Actions pagination limit reached')
 }
 
 /** Publish an action's latest (draft) version so it becomes the one that executes. */
@@ -41,8 +44,13 @@ export async function deployAction(base: string, actionId: string, token: string
 
 /** Read a trigger's current ordered bindings, projected to the PATCH-body shape. */
 export async function getTriggerBindings(base: string, triggerId: string, token: string): Promise<BindingEntry[]> {
-  const res = await getJson<{ bindings?: LiveBinding[] }>(`${base}/actions/triggers/${encodeURIComponent(triggerId)}/bindings`, token)
-  return liveBindingsToEntries(res.bindings ?? [])
+  const url = `${base}/actions/triggers/${encodeURIComponent(triggerId)}/bindings`
+  const res = await getJson<{ bindings?: LiveBinding[]; total?: number }>(url + '?per_page=100&page=0', token)
+  if (!Array.isArray(res.bindings) || res.bindings.some(b => !b.action?.id) ||
+      (res.total != null ? res.total !== res.bindings.length : res.bindings.length >= 100)) {
+    throw new Error('Incomplete Auth0 trigger bindings. Refusing to replace the flow.')
+  }
+  return liveBindingsToEntries(res.bindings)
 }
 
 /** Replace a trigger's entire ordered bindings list. */

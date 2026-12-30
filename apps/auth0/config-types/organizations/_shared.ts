@@ -145,15 +145,26 @@ export function snapshotOrganization(org: Auth0Organization): OrganizationUpdate
  * assign_membership_on_login, is_signup_enabled, show_as_button; any other token
  * is ignored (validate.ts reports it).
  */
+export function connectionLines(value: unknown): string[] {
+  if (value == null) return []
+  if (typeof value === 'string') return value.split(/[\r\n]+/)
+  return Array.isArray(value) ? value.map(v => String(v ?? '')) : [String(value)]
+}
+
+export function validConnectionLine(line: string): boolean {
+  const parts = line.split('|')
+  return parts.length <= 2 && /^con_[\w-]+$/.test(parts[0].trim())
+}
+
 export function parseEnabledConnections(value: unknown): EnabledConnectionSpec[] {
-  const lines = typeof value === 'string' ? value.split(/[\r\n]+/) : Array.isArray(value) ? value.map((v) => String(v ?? '')) : []
+  const lines = connectionLines(value)
   const byId = new Map<string, EnabledConnectionSpec>()
   for (const raw of lines) {
     const trimmed = raw.trim()
     if (!trimmed) continue
     const [idPart, flagsPart] = trimmed.split('|')
     const connectionId = idPart.trim()
-    if (!connectionId) continue
+    if (!validConnectionLine(trimmed)) throw new Error('Expected an Auth0 connection ID starting with con_')
     const flags = new Set(
       (flagsPart ?? '')
         .split(',')

@@ -8,20 +8,14 @@
 //
 // Verified against the official Auth0 Management API v2 (Roles → permissions).
 
-import { getJson, sendJson } from '../../lib/auth0Api'
+import { listAllPages, sendJson } from '../../lib/auth0Api'
 import { diffPermissions, normalizePermissions, type Auth0Permission } from './_shared'
 
-/** Read every permission grant on a role (paginated, best-effort). */
+/** Do not reconcile against a partial grant list. */
 export async function getRolePermissions(base: string, roleId: string, token: string): Promise<Auth0Permission[]> {
-  const perPage = 100
-  const all: Auth0Permission[] = []
-  for (let page = 0; page < 50; page++) {
-    const url = `${base}/roles/${encodeURIComponent(roleId)}/permissions?per_page=${perPage}&page=${page}`
-    const batch = await getJson<Auth0Permission[]>(url, token)
-    if (!Array.isArray(batch) || batch.length === 0) break
-    all.push(...batch)
-    if (batch.length < perPage) break
-  }
+  const all = await listAllPages<Auth0Permission>(
+    page => `${base}/roles/${encodeURIComponent(roleId)}/permissions?per_page=100&page=${page}`, token,
+  )
   return normalizePermissions(all)
 }
 

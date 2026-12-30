@@ -1,0 +1,2 @@
+scope: tenant
+state: present

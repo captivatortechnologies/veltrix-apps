@@ -2,6 +2,32 @@
 
 All notable changes to the Auth0 app are documented here.
 
+## 0.5.0 — 2026-12-30
+
+- Added User Management with database users, user roles, direct permissions,
+  organization members, member roles and Enterprise Groups. The existing Roles page is in this group.
+- Added organization color management with a separate rollback snapshot.
+  Tenant login settings are untouched in organization mode.
+
+- Avoid rewriting a trigger when an Action's binding is unchanged. Before
+  removing a newly created unbound Action, check that it is still unbound.
+- Match machine-to-machine grants separately from user grants. Omit paid
+  organization options on standard grants.
+- Capture Auth0's `custom_domain_id`. A new domain can only be removed
+  while pending verification and neither primary nor default.
+- Retry throttled GET requests within the request timeout when Auth0
+  supplies timing information. Writes are never replayed automatically.
+
+- Read connection client assignments through the dedicated paginated endpoint
+  and apply only changed links during updates and rollback.
+- Validate organization connection IDs before deploy. Require creation IDs
+  for clients, APIs, roles, organizations and connections.
+- Report missing resources as drift after a complete scan. Treat hidden
+  connection options and incomplete reads as unchecked. Health checks now
+  fail on authorization errors and rate limits.
+- Preserve omitted MFA factors during deployment and rollback. Record the
+  prior state of completed MFA writes if a later write fails.
+
 ## 0.4.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

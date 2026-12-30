@@ -4,7 +4,7 @@ import {
   buildApiBase,
   fetchManagementToken,
   resolveClientCredentials,
-  getJson,
+  listAllPages,
 } from '../../lib/auth0Api'
 import { readOptionalString, readString } from '../../lib/fields'
 import { findRoleByName, parsePermissions, permKey, samePermissions, type Auth0Role } from './_shared'
@@ -15,7 +15,7 @@ import { getRolePermissions } from './permissions'
  * we declare against the live role in Auth0 (matched by name). The permissions
  * comparison only runs when the operator declares at least one permission, so a
  * role authored without permissions never raises drift on externally-managed grants.
- * Best-effort — an unmatched role (or a read error) is skipped. Read-only: mint
+ * Missing objects count as drift after a complete read. Read-only: mint
  * token → GET /roles (+ GET /roles/{id}/permissions).
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
@@ -33,14 +33,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   let live: Auth0Role[]
   try {
     accessToken = (await fetchManagementToken({ domain, clientId: creds.clientId, clientSecret: creds.clientSecret })).accessToken
-    const perPage = 100
-    live = []
-    for (let page = 0; page < 50; page++) {
-      const batch = await getJson<Auth0Role[]>(`${base}/roles?per_page=${perPage}&page=${page}`, accessToken)
-      if (!Array.isArray(batch) || batch.length === 0) break
-      live.push(...batch)
-      if (batch.length < perPage) break
-    }
+    live = await listAllPages(page => `${base}/roles?per_page=100&page=${page}`, accessToken)
   } catch {
     return { hasDrift: false, diffs, checked: false }
   }
@@ -48,7 +41,11 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   for (const item of items) {
     const name = readString(item.fields.name)
     const match = findRoleByName(live, name)
-    if (!match || !match.id) continue
+    if (!match) {
+      diffs.push({ field: name + '.exists', expected: true, actual: false, severity: 'warning' })
+      continue
+    }
+    if (!match.id) return { hasDrift: false, diffs: [], checked: false }
 
     const expectedDescription = readOptionalString(item.fields.description)
     if (expectedDescription !== undefined) {
@@ -71,7 +68,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
           })
         }
       } catch {
-        // best-effort: can't read this role's permissions, no drift asserted
+        return { hasDrift: false, diffs: [], checked: false }
       }
     }
   }

@@ -81,7 +81,7 @@ export interface Auth0Response {
   body: string
 }
 
-/** One HTTPS request against Auth0 with an abortable timeout. */
+/** Bounded backoff for throttled reads only. Never replay a mutation. */
 export async function auth0Fetch(
   url: string,
   init: { method?: string; headers?: Record<string, string>; body?: string; timeoutMs?: number } = {},
@@ -90,14 +90,25 @@ export async function auth0Fetch(
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const res = await fetch(url, {
-      method: init.method ?? 'GET',
-      headers: { Accept: 'application/json', ...(init.headers ?? {}) },
-      body: init.body,
-      signal: controller.signal,
-    })
-    const body = await res.text()
-    return { status: res.status, ok: res.ok, body }
+    const method = init.method ?? 'GET'
+    const deadline = Date.now() + timeoutMs
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetch(url, {
+        method,
+        headers: { Accept: 'application/json', ...(init.headers ?? {}) },
+        body: init.body,
+        signal: controller.signal,
+      })
+      const body = await res.text()
+      const result = { status: res.status, ok: res.ok, body }
+      if (method !== 'GET' || res.status !== 429 || attempt >= 2) return result
+      const retry = res.headers.get('retry-after')
+      const reset = res.headers.get('x-ratelimit-reset')
+      const delay = retry !== null ? Number(retry) * 1000 :
+        reset !== null ? Number(reset) * 1000 - Date.now() + 250 : NaN
+      if (!Number.isFinite(delay) || Date.now() + delay + 500 >= deadline) return result
+      await new Promise(resolve => setTimeout(resolve, Math.max(250, delay)))
+    }
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {
       throw new Error(`Timed out after ${timeoutMs / 1000}s connecting to ${new URL(url).host}`)
@@ -208,11 +219,11 @@ export async function listAllPages<T>(
   const all: T[] = []
   for (let page = 0; page < maxPages; page++) {
     const batch = await getJson<T[]>(buildUrl(page), accessToken, opts.timeoutMs)
-    if (!Array.isArray(batch) || batch.length === 0) break
+    if (!Array.isArray(batch)) throw new Error('Invalid Auth0 list response')
     all.push(...batch)
-    if (batch.length < perPage) break
+    if (batch.length < perPage) return all
   }
-  return all
+  throw new Error('Auth0 pagination limit reached before the list was complete')
 }
 
 /**

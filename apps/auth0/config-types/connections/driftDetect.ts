@@ -4,20 +4,21 @@ import {
   buildApiBase,
   fetchManagementToken,
   resolveClientCredentials,
-  getJson,
+  listAllPages,
 } from '../../lib/auth0Api'
 import { parseJsonObject, readOptionalString, readStringArray, readString, stringSetsEqual } from '../../lib/fields'
 import { findConnectionByName, nonSecretOptions, type Auth0Connection } from './_shared'
+import { enabledClients } from './enabledClients'
 
 /**
  * Drift for Auth0 connections: compare the display name, enabled clients and the
  * declared (non-secret) option keys we author against the live connection in Auth0
  * (matched by name). Only DECLARED option keys are compared, so server-side option
  * defaults never raise false drift; secret-bearing option keys are ignored because
- * Auth0 returns them masked. Best-effort — an unmatched connection is skipped.
+ * Auth0 returns them masked. Missing objects count as drift after a complete read.
  * Read-only: mint token → GET /connections.
  */
-const LIST_FIELDS = 'id,name,strategy,display_name,enabled_clients,options'
+const LIST_FIELDS = 'id,name,strategy,display_name,options'
 
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const { component, credential, connectivity, connectivityProvider, canvas } = ctx
@@ -31,17 +32,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const base = buildApiBase(domain)
 
   let live: Auth0Connection[]
+  let accessToken: string
   try {
-    const { accessToken } = await fetchManagementToken({ domain, clientId: creds.clientId, clientSecret: creds.clientSecret })
-    const perPage = 100
-    live = []
-    for (let page = 0; page < 50; page++) {
-      const url = `${base}/connections?per_page=${perPage}&page=${page}&include_fields=true&fields=${encodeURIComponent(LIST_FIELDS)}`
-      const batch = await getJson<Auth0Connection[]>(url, accessToken)
-      if (!Array.isArray(batch) || batch.length === 0) break
-      live.push(...batch)
-      if (batch.length < perPage) break
-    }
+    accessToken = (await fetchManagementToken({ domain, clientId: creds.clientId, clientSecret: creds.clientSecret })).accessToken
+    live = await listAllPages(page => `${base}/connections?per_page=100&page=${page}&include_fields=true&fields=${encodeURIComponent(LIST_FIELDS)}`, accessToken)
   } catch {
     return { hasDrift: false, diffs, checked: false }
   }
@@ -49,7 +43,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   for (const item of items) {
     const name = readString(item.fields.name)
     const match = findConnectionByName(live, name)
-    if (!match) continue
+    if (!match) {
+      diffs.push({ field: name + '.exists', expected: true, actual: false, severity: 'warning' })
+      continue
+    }
 
     const expectedStrategy = readString(item.fields.strategy)
     const actualStrategy = String(match.strategy ?? '').trim()
@@ -67,7 +64,13 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
 
     const expectedClients = readStringArray(item.fields.enabled_clients)
     if (expectedClients.length > 0) {
-      const actualClients = Array.isArray(match.enabled_clients) ? match.enabled_clients : []
+      if (!match.id) return { hasDrift: false, diffs: [], checked: false }
+      let actualClients: string[]
+      try {
+        actualClients = await enabledClients(base, match.id, accessToken)
+      } catch {
+        return { hasDrift: false, diffs: [], checked: false }
+      }
       if (!stringSetsEqual(expectedClients, actualClients)) {
         diffs.push({ field: `${name}.enabled_clients`, expected: expectedClients, actual: actualClients, severity: 'warning' })
       }
@@ -76,6 +79,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     const parsed = parseJsonObject(item.fields.options)
     if (parsed.ok) {
       const declared = nonSecretOptions(parsed.value)
+      // Auth0 omits the whole object without read:connections_options.
+      // An unreadable option is not evidence that its value changed.
+      if (Object.keys(declared).length && !match.options) return { hasDrift: false, diffs: [], checked: false }
       const liveOptions = (match.options ?? {}) as Record<string, unknown>
       for (const [key, value] of Object.entries(declared)) {
         const expected = JSON.stringify(value)

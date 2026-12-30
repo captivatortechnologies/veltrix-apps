@@ -44,6 +44,14 @@ export default async function validate(ctx: PipelineContext): Promise<Validation
       }
     }
 
+    if ((!orgUsage || orgUsage === 'deny') &&
+        (item.fields.allow_any_organization === true || item.fields.allow_any_organization === 'true')) {
+      errors.push({
+        field: `items[${i}].allow_any_organization`,
+        message: 'Select Allow or Require before allowing any organization.',
+        code: 'INVALID_ORGANIZATION_USAGE',
+      })
+    }
     if (!ORGANIZATION_USAGE_VALUES.has(orgUsage)) {
       errors.push({
         field: `items[${i}].organization_usage`,

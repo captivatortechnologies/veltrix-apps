@@ -44,7 +44,7 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
       }
       const path = `${base}/client-grants/${encodeURIComponent(grantId)}`
       if (prior) {
-        await sendJson('PATCH', path, accessToken, prior)
+        if (Object.keys(prior).length) await sendJson('PATCH', path, accessToken, prior)
         restored++
       } else {
         await deleteResource(path, accessToken)

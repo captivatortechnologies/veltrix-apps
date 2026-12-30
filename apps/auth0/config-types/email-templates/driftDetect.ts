@@ -36,9 +36,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     try {
       const res = await auth0Fetch(`${base}/email-templates/${encodeURIComponent(template)}`, { headers: bearer(accessToken) })
       live = res.status === 404 ? null : res.ok ? (JSON.parse(res.body || '{}') as Auth0EmailTemplate) : null
-      if (!res.ok && res.status !== 404) continue // best-effort: transient error, skip rather than false-drift
+      if (!res.ok && res.status !== 404) return { hasDrift: false, diffs: [], checked: false }
     } catch {
-      continue
+      return { hasDrift: false, diffs: [], checked: false }
     }
 
     const declaredSubject = readString(item.fields.subject)

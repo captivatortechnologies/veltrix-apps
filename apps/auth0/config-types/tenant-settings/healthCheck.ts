@@ -43,7 +43,7 @@ export default async function healthCheck(ctx: HealthCheckContext): Promise<Heal
       headers: bearer(accessToken),
       timeoutMs: 8000,
     })
-    const passed = res.status > 0 && res.status < 500
+    const passed = res.ok
     checks.push({
       name: 'tenant_settings_readable',
       passed,

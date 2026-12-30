@@ -1,12 +1,10 @@
 import type { PipelineContext, ValidationResult, ValidationError, ValidationWarning } from '@veltrixsecops/app-sdk'
 import { readString } from '../../lib/fields'
-import { POLICY_VALUES } from './_shared'
+import { POLICY_VALUES, readFactorFields } from './_shared'
 
 /**
  * Validate the Auth0 MFA (Guardian) singleton: at most one declared item and a
- * known policy value. The 8 factor fields are checkboxes with an explicit
- * default (false), so they need no further validation. Static: no target
- * access required.
+ * known policy value. Only declared factors are managed.
  */
 export default async function validate(ctx: PipelineContext): Promise<ValidationResult> {
   const errors: ValidationError[] = []
@@ -22,6 +20,11 @@ export default async function validate(ctx: PipelineContext): Promise<Validation
 
   items.forEach((item, i) => {
     const policy = readString(item.fields.policy)
+    try {
+      readFactorFields(item.fields)
+    } catch (error) {
+      errors.push({ field: `items[${i}]`, message: (error as Error).message, code: 'INVALID_FACTOR' })
+    }
     if (!POLICY_VALUES.has(policy)) {
       errors.push({
         field: `items[${i}].policy`,

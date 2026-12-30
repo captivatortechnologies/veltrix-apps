@@ -4,7 +4,7 @@ import {
   buildApiBase,
   fetchManagementToken,
   resolveClientCredentials,
-  getJson,
+  listAllPages,
   sendJson,
 } from '../../lib/auth0Api'
 import {
@@ -36,18 +36,9 @@ interface FieldSummaryClient {
 const LIST_FIELDS =
   'client_id,name,app_type,callbacks,allowed_logout_urls,web_origins,grant_types,token_endpoint_auth_method'
 
-/** Read every live client (paginated, best-effort) for name matching + rollback. */
+/** Read every live client (paginated) for name matching + rollback. */
 async function listClients(base: string, token: string): Promise<Auth0Client[]> {
-  const perPage = 100
-  const all: Auth0Client[] = []
-  for (let page = 0; page < 50; page++) {
-    const url = `${base}/clients?per_page=${perPage}&page=${page}&include_fields=true&fields=${encodeURIComponent(LIST_FIELDS)}`
-    const batch = await getJson<Auth0Client[]>(url, token)
-    if (!Array.isArray(batch) || batch.length === 0) break
-    all.push(...batch)
-    if (batch.length < perPage) break
-  }
-  return all
+  return listAllPages(page => `${base}/clients?per_page=100&page=${page}&include_fields=true&fields=${encodeURIComponent(LIST_FIELDS)}`, token)
 }
 
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {
@@ -81,7 +72,8 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         previous.push({ name, clientId: existing.client_id, prior: snapshotManagedFields(existing) })
       } else {
         const created = await sendJson<FieldSummaryClient>('POST', `${base}/clients`, accessToken, body)
-        previous.push({ name, clientId: created?.client_id ?? null, prior: null })
+        if (!created?.client_id) throw new Error('Missing new client ID. Check Auth0 before retrying.')
+        previous.push({ name, clientId: created.client_id, prior: null })
       }
       applied.push(name)
     }

@@ -51,6 +51,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
     priorDeployed: boolean
     triggerId: string
     priorBindings: BindingEntry[]
+    bindingsChanged: boolean
   }> = []
   const applied: string[] = []
 
@@ -65,7 +66,8 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       const triggerId = readString(item.fields.trigger_id)
       const existing = findActionByName(live, name)
 
-      let actionId: string | null
+      const priorBindings = await getTriggerBindings(base, triggerId, accessToken)
+      let actionId: string
       let priorAction: ActionUpdateBody | null
       let priorDeployed = false
 
@@ -76,27 +78,30 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         await sendJson('PATCH', `${base}/actions/actions/${encodeURIComponent(actionId)}`, accessToken, buildActionUpdateBody(item.fields))
       } else {
         const created = await sendJson<ActionSummary>('POST', `${base}/actions/actions`, accessToken, buildActionCreateBody(item.fields))
-        actionId = created?.id ?? null
+        if (!created?.id) throw new Error('Missing new Action ID. Check Auth0 before retrying.')
+        actionId = created.id
         priorAction = null
       }
 
+      const receipt = { name, actionId, priorAction, priorDeployed, triggerId, priorBindings, bindingsChanged: false }
+      previous.push(receipt)
       const deployAfterUpdate = item.fields.deploy_after_update === undefined || item.fields.deploy_after_update === true || item.fields.deploy_after_update === 'true'
       if (actionId && deployAfterUpdate) {
         await deployAction(base, actionId, accessToken)
       }
 
-      let priorBindings: BindingEntry[] = []
       if (actionId) {
-        priorBindings = await getTriggerBindings(base, triggerId, accessToken)
         const bindingEnabled = item.fields.trigger_binding_enabled === undefined || item.fields.trigger_binding_enabled === true || item.fields.trigger_binding_enabled === 'true'
         const displayName = readString(item.fields.binding_display_name) || name
         const nextBindings = bindingEnabled
           ? withActionBound(priorBindings, actionId, displayName)
           : withActionUnbound(priorBindings, actionId)
-        await setTriggerBindings(base, triggerId, accessToken, nextBindings)
+        if (JSON.stringify(nextBindings) !== JSON.stringify(priorBindings)) {
+          await setTriggerBindings(base, triggerId, accessToken, nextBindings)
+          receipt.bindingsChanged = true
+        }
       }
 
-      previous.push({ name, actionId, priorAction, priorDeployed, triggerId, priorBindings })
       applied.push(name)
     }
 

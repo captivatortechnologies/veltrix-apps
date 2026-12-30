@@ -93,7 +93,7 @@ item:
           label: "Enabled Clients"
           fieldType: "textarea"
           required: false
-          helpText: "Client IDs (Applications) allowed to use this connection, one per line (or comma-separated). NOTE: Auth0 marks enabled_clients on the connection object as deprecated in favour of PATCH /connections/{id}/clients; it is still accepted here for compatibility."
+          helpText: "Client IDs allowed to use this connection, one per line or comma-separated. A nonempty list replaces current assignments. Leave blank to preserve them."
 
     - name: "Options"
       icon: "settings"
@@ -103,4 +103,4 @@ item:
           label: "Options (JSON)"
           fieldType: "textarea"
           required: false
-          helpText: "Strategy-dependent options as a JSON object, e.g. {\"passwordPolicy\":\"good\"} for a database connection, or {\"client_id\":\"...\",\"client_secret\":\"...\"} for a social connection. Secret keys (client_secret, ...) are write-only: they are not compared for drift and not rewound on rollback."
+          helpText: "Enter strategy options as JSON. Drift checks require read:connections_options. Editing existing options also requires update:connections_options. Secret values cannot be compared or restored."

@@ -1,0 +1,45 @@
+id: auth0-enterprise-groups
+name: Enterprise Groups
+toolType: auth0
+entityType: enterprise-groups
+description: Assign roles to existing SCIM groups at tenant or organization level.
+item:
+  label: Enterprise group role
+  repeatable: false
+  minItems: 1
+  maxItems: 1
+  groups:
+    - name: Enterprise group roles
+      icon: users
+      description: Group membership is managed in your identity provider. This role affects all group members.
+      fields:
+        - key: group_id
+          label: Auth0 group ID
+          fieldType: text
+          required: true
+          helpText: Use the Auth0 ID for an existing SCIM group.
+        - key: scope
+          label: Role scope
+          fieldType: select
+          required: true
+          defaultValue: tenant
+          options:
+            - { label: Tenant, value: tenant }
+            - { label: Organization, value: organization }
+        - key: organization_id
+          label: Organization ID
+          fieldType: text
+          required: true
+          visibleWhen: { field: scope, equals: organization }
+        - key: "role_id"
+          label: "Role ID"
+          fieldType: "text"
+          required: true
+          helpText: "Enter the exact rol_ ID."
+        - key: "state"
+          label: "Desired assignment"
+          fieldType: "select"
+          required: true
+          helpText: "Only this assignment is managed."
+          defaultValue: "present"
+          options: [{"value":"present","label":"Assigned"},{"value":"absent","label":"Removed"}]

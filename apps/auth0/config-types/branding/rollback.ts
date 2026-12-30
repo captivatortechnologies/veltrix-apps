@@ -1,3 +1,4 @@
+import { organization, restoreColors } from './organization'
 import type { RollbackContext, RollbackResult } from '@veltrixsecops/app-sdk'
 import {
   resolveDomain,
@@ -20,11 +21,18 @@ import type { Auth0Branding, Auth0Prompts } from './_shared'
 export default async function rollback(ctx: RollbackContext): Promise<RollbackResult> {
   const { component, credential, connectivity, connectivityProvider } = ctx
   const data = (ctx.rollbackData ?? {}) as {
+    kind?: string
+    organizationId?: string
+    prior?: { primary: string; page_background: string }
     priorBranding?: Auth0Branding
     priorPrompts?: Auth0Prompts
     priorUniversalLoginHtml?: string | null
   }
-  if (!data.priorBranding && !data.priorPrompts && data.priorUniversalLoginHtml === undefined) {
+  const fields = (ctx.canvas?.items ?? ctx.canvas?.sections)?.[0]?.fields
+  const scoped = data.kind === 'organization-colors'
+  if (!scoped && (data.kind || data.organizationId || fields?.branding_scope === 'organization' || fields?.organization_id))
+    return { success: false, message: 'Missing organization color snapshot.' }
+  if (!scoped && !data.priorBranding && !data.priorPrompts && data.priorUniversalLoginHtml === undefined) {
     return { success: true, message: 'Nothing to roll back.' }
   }
 
@@ -39,6 +47,7 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
   try {
     const { accessToken } = await fetchManagementToken({ domain, clientId: creds.clientId, clientSecret: creds.clientSecret })
 
+    if (scoped) return await restoreColors(base, accessToken, data, fields && organization(fields)?.id)
     if (data.priorBranding) await sendJson('PATCH', `${base}/branding`, accessToken, data.priorBranding)
     if (data.priorPrompts) await sendJson('PATCH', `${base}/prompts`, accessToken, data.priorPrompts)
 

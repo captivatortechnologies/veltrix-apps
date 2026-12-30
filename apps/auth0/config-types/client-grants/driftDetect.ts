@@ -12,10 +12,8 @@ import { findClientGrant, type Auth0ClientGrant } from './_shared'
 /**
  * Drift for Auth0 client grants: compare the scope set, organization_usage and
  * allow_any_organization we declare against the live grant in Auth0 (matched
- * by the (client_id, audience) pair). Best-effort — an unmatched grant is
- * skipped. Read-only: mint token → GET /client-grants.
+ * by the (client_id, audience) pair). Read-only: mint token → GET /client-grants.
  */
-const LIST_FIELDS = 'id,client_id,audience,scope,organization_usage,allow_any_organization'
 
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const { component, credential, connectivity, connectivityProvider, canvas } = ctx
@@ -32,7 +30,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     const { accessToken } = await fetchManagementToken({ domain, clientId: creds.clientId, clientSecret: creds.clientSecret })
     live = await listAllPages<Auth0ClientGrant>(
-      (page) => `${base}/client-grants?per_page=100&page=${page}&include_fields=true&fields=${encodeURIComponent(LIST_FIELDS)}`,
+      (page) => `${base}/client-grants?per_page=100&page=${page}`,
       accessToken,
     )
   } catch {
@@ -45,7 +43,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     if (!clientId || !audience) continue
 
     const match = findClientGrant(live, clientId, audience)
-    if (!match) continue
+    if (!match) {
+      diffs.push({ field: clientId + ':' + audience + '.exists', expected: true, actual: false, severity: 'warning' })
+      continue
+    }
 
     const label = `${clientId}:${audience}`
 

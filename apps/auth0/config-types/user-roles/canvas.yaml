@@ -1,0 +1,32 @@
+id: auth0-user-roles
+name: User roles
+toolType: auth0
+entityType: user-roles
+description: Assign or remove one direct tenant role.
+item:
+  label: User role
+  repeatable: false
+  minItems: 1
+  maxItems: 1
+  groups:
+    - name: User roles
+      icon: users
+      description: Assign or remove one direct tenant role.
+      fields:
+        - key: "user_id"
+          label: "User ID"
+          fieldType: "text"
+          required: true
+          helpText: "Exact ID including provider, e.g. auth0|abc123."
+        - key: "role_id"
+          label: "Role ID"
+          fieldType: "text"
+          required: true
+          helpText: "Enter the exact rol_ ID."
+        - key: "state"
+          label: "Desired assignment"
+          fieldType: "select"
+          required: true
+          helpText: "Only this assignment is managed."
+          defaultValue: "present"
+          options: [{"value":"present","label":"Assigned"},{"value":"absent","label":"Removed"}]

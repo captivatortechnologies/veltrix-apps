@@ -1,0 +1,67 @@
+id: auth0-users
+name: Users
+toolType: auth0
+entityType: users
+description: Create blocked database users or update profile fields, metadata and sign-in status.
+item:
+  label: User
+  repeatable: false
+  minItems: 1
+  maxItems: 1
+  groups:
+    - name: Users
+      icon: users
+      description: Create blocked database users or update profile fields, metadata and sign-in status.
+      fields:
+        - key: "operation"
+          label: "Operation"
+          fieldType: "select"
+          required: true
+          helpText: "Create never updates an existing account."
+          defaultValue: "update"
+          options: [{"value":"update","label":"Update existing user"},{"value":"create","label":"Create blocked database user"}]
+        - key: "user_id"
+          label: "User ID"
+          fieldType: "text"
+          required: true
+          helpText: "Exact ID including provider, e.g. auth0|abc123. Use a new auth0| ID for creation."
+        - key: "connection"
+          label: "Database connection"
+          fieldType: "text"
+          required: true
+          helpText: "Choose a database connection enabled for the management client. Users start blocked."
+          visibleWhen: {"field":"operation","equals":"create"}
+        - key: "email"
+          label: "Email"
+          fieldType: "text"
+          required: true
+          helpText: "No verification email is requested. A random initial password is discarded."
+          visibleWhen: {"field":"operation","equals":"create"}
+        - key: "name"
+          label: "Full name"
+          fieldType: "text"
+          required: false
+          helpText: "Leave blank to keep the current name."
+        - key: "nickname"
+          label: "Nickname"
+          fieldType: "text"
+          required: false
+          helpText: "Leave blank to keep the current nickname."
+        - key: "access"
+          visibleWhen: { field: operation, equals: update }
+          label: "Sign-in access"
+          fieldType: "select"
+          required: false
+          helpText: "New users start blocked. Review access separately."
+          defaultValue: "keep"
+          options: [{"value":"keep","label":"Keep current status"},{"value":"block","label":"Block"},{"value":"unblock","label":"Unblock"}]
+        - key: "metadata_key"
+          label: "User metadata key"
+          fieldType: "text"
+          required: false
+          helpText: "One non-sensitive top-level key."
+        - key: "metadata_value"
+          label: "User metadata value"
+          fieldType: "text"
+          required: false
+          helpText: "Text only. Do not enter secrets."

@@ -1,3 +1,4 @@
+import { organization, readOrg } from './organization'
 import type { DriftContext, DriftResult, DriftDiff } from '@veltrixsecops/app-sdk'
 import { resolveDomain, buildApiBase, fetchManagementToken, resolveClientCredentials, getJson, getTextOrNull } from '../../lib/auth0Api'
 import { readOptionalString } from '../../lib/fields'
@@ -27,6 +28,21 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     accessToken = (await fetchManagementToken({ domain, clientId: creds.clientId, clientSecret: creds.clientSecret })).accessToken
   } catch {
     return { hasDrift: false, diffs, checked: false }
+  }
+
+  try {
+    const org = organization(item.fields)
+    if (org) {
+      const actual = (await readOrg(base, accessToken, org.id)).branding?.colors
+      for (const key of ['primary', 'page_background'] as const) {
+        if (actual?.[key] !== org.colors[key]) diffs.push({
+          field: org.id + '.colors.' + key, expected: org.colors[key], actual: actual?.[key] ?? '', severity: 'warning',
+        })
+      }
+      return { hasDrift: diffs.length > 0, diffs }
+    }
+  } catch {
+    return { checked: false, hasDrift: false, diffs }
   }
 
   try {

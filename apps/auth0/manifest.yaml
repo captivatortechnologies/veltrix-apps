@@ -1,11 +1,11 @@
 id: auth0
 name: Auth0
-version: "0.4.0"
+version: "0.5.0"
 vendor: Veltrix
 description: >
   Manage Auth0 (Okta-owned enterprise identity platform) as code across the full
   declarative Management API v2 surface — Applications, Connections, Resource
-  Servers, Roles, Client Grants, Organizations, Actions, Log Streams, Email
+  Servers, Users, Memberships, Roles, Client Grants, Organizations, Actions, Log Streams, Email
   Templates & Provider, Attack Protection, MFA (Guardian), Branding & Login
   Experience, Tenant Settings and Custom Domains — driven through the
   Security-as-Code pipeline (validate, deploy, health check, drift detection,
@@ -40,6 +40,24 @@ permissions:
     - resource: resource-servers
       actions: [read, write, delete]
       description: Manage Auth0 Resource Servers / APIs (create / edit / delete)
+    - resource: users
+      actions: [read, write, delete]
+      description: Create blocked database users or update profile fields, metadata and sign-in status.
+    - resource: enterprise-groups
+      actions: [read, write, delete]
+      description: Manage tenant and organization roles for enterprise groups.
+    - resource: user-roles
+      actions: [read, write, delete]
+      description: Assign or remove one direct tenant role.
+    - resource: user-permissions
+      actions: [read, write, delete]
+      description: Manage direct API permissions without affecting inherited permissions.
+    - resource: organization-members
+      actions: [read, write, delete]
+      description: Add or remove one user. Remove member roles first.
+    - resource: organization-member-roles
+      actions: [read, write, delete]
+      description: Assign or remove a role within one organization.
     - resource: roles
       actions: [read, write, delete]
       description: Manage Auth0 RBAC Roles and their API permissions (create / edit / delete)
@@ -133,8 +151,116 @@ pipeline:
         requiresCredential: true
         requiresConnectivity: true
 
+    - id: users
+      group: "User Management"
+      name: Users
+      description: Create blocked database users or update profile fields, metadata and sign-in status.
+      canvasTemplate: config-types/users/canvas.yaml
+      defaultConfig: config-types/users/defaults.yaml
+      handlers:
+        validate: config-types/users/validate
+        deploy: config-types/users/deploy
+        rollback: config-types/users/rollback
+        driftDetect: config-types/users/driftDetect
+        healthCheck: config-types/users/healthCheck
+        getStatus: config-types/users/getStatus
+      targets:
+        componentTypes: [auth0-tenant]
+        requiresCredential: true
+        requiresConnectivity: true
+
+    - id: enterprise-groups
+      group: "User Management"
+      name: Enterprise Groups
+      description: Manage tenant and organization role assignments for synced SCIM groups.
+      canvasTemplate: config-types/enterprise-groups/canvas.yaml
+      defaultConfig: config-types/enterprise-groups/defaults.yaml
+      handlers:
+        validate: config-types/enterprise-groups/validate
+        deploy: config-types/enterprise-groups/deploy
+        rollback: config-types/enterprise-groups/rollback
+        driftDetect: config-types/enterprise-groups/driftDetect
+        healthCheck: config-types/enterprise-groups/healthCheck
+        getStatus: config-types/enterprise-groups/getStatus
+      targets:
+        componentTypes: [auth0-tenant]
+        requiresCredential: true
+        requiresConnectivity: true
+
+    - id: user-roles
+      group: "User Management"
+      name: User roles
+      description: Assign or remove one direct tenant role.
+      canvasTemplate: config-types/user-roles/canvas.yaml
+      defaultConfig: config-types/user-roles/defaults.yaml
+      handlers:
+        validate: config-types/user-roles/validate
+        deploy: config-types/user-roles/deploy
+        rollback: config-types/user-roles/rollback
+        driftDetect: config-types/user-roles/driftDetect
+        healthCheck: config-types/user-roles/healthCheck
+        getStatus: config-types/user-roles/getStatus
+      targets:
+        componentTypes: [auth0-tenant]
+        requiresCredential: true
+        requiresConnectivity: true
+
+    - id: user-permissions
+      group: "User Management"
+      name: User permissions
+      description: Manage direct API permissions without affecting inherited permissions.
+      canvasTemplate: config-types/user-permissions/canvas.yaml
+      defaultConfig: config-types/user-permissions/defaults.yaml
+      handlers:
+        validate: config-types/user-permissions/validate
+        deploy: config-types/user-permissions/deploy
+        rollback: config-types/user-permissions/rollback
+        driftDetect: config-types/user-permissions/driftDetect
+        healthCheck: config-types/user-permissions/healthCheck
+        getStatus: config-types/user-permissions/getStatus
+      targets:
+        componentTypes: [auth0-tenant]
+        requiresCredential: true
+        requiresConnectivity: true
+
+    - id: organization-members
+      group: "User Management"
+      name: Organization members
+      description: Add or remove one user. Remove member roles first.
+      canvasTemplate: config-types/organization-members/canvas.yaml
+      defaultConfig: config-types/organization-members/defaults.yaml
+      handlers:
+        validate: config-types/organization-members/validate
+        deploy: config-types/organization-members/deploy
+        rollback: config-types/organization-members/rollback
+        driftDetect: config-types/organization-members/driftDetect
+        healthCheck: config-types/organization-members/healthCheck
+        getStatus: config-types/organization-members/getStatus
+      targets:
+        componentTypes: [auth0-tenant]
+        requiresCredential: true
+        requiresConnectivity: true
+
+    - id: organization-member-roles
+      group: "User Management"
+      name: Organization member roles
+      description: Assign or remove a role within one organization.
+      canvasTemplate: config-types/organization-member-roles/canvas.yaml
+      defaultConfig: config-types/organization-member-roles/defaults.yaml
+      handlers:
+        validate: config-types/organization-member-roles/validate
+        deploy: config-types/organization-member-roles/deploy
+        rollback: config-types/organization-member-roles/rollback
+        driftDetect: config-types/organization-member-roles/driftDetect
+        healthCheck: config-types/organization-member-roles/healthCheck
+        getStatus: config-types/organization-member-roles/getStatus
+      targets:
+        componentTypes: [auth0-tenant]
+        requiresCredential: true
+        requiresConnectivity: true
+
     - id: roles
-      group: "Authorization"
+      group: "User Management"
       name: Roles
       description: Auth0 RBAC Roles — name, description and assigned API permissions — applied over the Auth0 Management API v2 (/roles and the /roles/{id}/permissions sub-resource). Upserts by role name.
       canvasTemplate: config-types/roles/canvas.yaml
@@ -298,7 +424,7 @@ pipeline:
     - id: branding
       group: "Branding"
       name: Branding & Login Experience
-      description: Auth0 Universal Login branding (logo, colors, font), the login-experience prompt settings and an optional custom Classic Universal Login HTML page — applied over the Auth0 Management API v2 (/branding, /prompts, /branding/templates/universal-login). Tenant-wide singleton.
+      description: Manage colors for one existing organization or configure tenant-wide Universal Login branding and prompts.
       canvasTemplate: config-types/branding/canvas.yaml
       defaultConfig: config-types/branding/defaults.yaml
       handlers:

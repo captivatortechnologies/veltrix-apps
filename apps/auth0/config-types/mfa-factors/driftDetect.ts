@@ -2,7 +2,6 @@ import type { DriftContext, DriftResult, DriftDiff } from '@veltrixsecops/app-sd
 import { resolveDomain, buildApiBase, fetchManagementToken, resolveClientCredentials, getJson } from '../../lib/auth0Api'
 import { readString, stringSetsEqual } from '../../lib/fields'
 import {
-  FACTOR_FIELD_TO_NAME,
   GUARDIAN_FACTORS_PATH,
   GUARDIAN_POLICIES_PATH,
   indexFactors,
@@ -13,9 +12,8 @@ import {
 
 /**
  * Drift for Auth0 MFA: compare the declared policy array vs the live
- * /guardian/policies array, and each of the 8 factors' enabled bool vs the
- * live /guardian/factors array. Best-effort — a read error yields no drift,
- * not a failure. Read-only.
+ * /guardian/policies array and each declared factor against /guardian/factors.
+ * An incomplete read yields an unchecked result.
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const { component, credential, connectivity, connectivityProvider, canvas } = ctx
@@ -35,7 +33,8 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
 
     const livePolicyArray = await getJson<string[]>(`${base}/${GUARDIAN_POLICIES_PATH}`, accessToken)
     const desiredPolicyArray = policyToArray(readString(item.fields.policy) || 'never')
-    const actualPolicyArray = Array.isArray(livePolicyArray) ? livePolicyArray : []
+    if (!Array.isArray(livePolicyArray)) return { hasDrift: false, diffs: [], checked: false }
+    const actualPolicyArray = livePolicyArray
     if (!stringSetsEqual(desiredPolicyArray, actualPolicyArray)) {
       diffs.push({ field: 'policy', expected: desiredPolicyArray, actual: actualPolicyArray, severity: 'warning' })
     }
@@ -43,7 +42,8 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     const liveFactorsList = await getJson<Auth0GuardianFactor[]>(`${base}/${GUARDIAN_FACTORS_PATH}`, accessToken)
     const liveFactors = indexFactors(Array.isArray(liveFactorsList) ? liveFactorsList : [])
     const desiredFactors = readFactorFields(item.fields)
-    for (const factorName of Object.values(FACTOR_FIELD_TO_NAME)) {
+    for (const factorName of Object.keys(desiredFactors)) {
+      if (typeof liveFactors[factorName] !== 'boolean') return { hasDrift: false, diffs: [], checked: false }
       const expected = desiredFactors[factorName]
       const actual = liveFactors[factorName] === true
       if (expected !== actual) {

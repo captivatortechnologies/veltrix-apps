@@ -77,6 +77,15 @@ test('validate rejects an enabled_connections line with no connection id', async
   assert.ok(res.errors.some((e) => e.code === 'INVALID_ENABLED_CONNECTION'))
 })
 
+test('rejects malformed connection IDs before creating an organization', async () => {
+  for (const enabled_connections of ['[]', ['bad'], 'con_ok|show_as_button|extra', 'con_a/invalid']) {
+    const res = await validate(ctxOf([{ ...good, enabled_connections }]))
+    assert.equal(res.valid, false)
+    assert.throws(() => parseEnabledConnections(enabled_connections))
+  }
+  assert.deepEqual(parseEnabledConnections(''), [])
+})
+
 test('validate rejects an unrecognized enabled_connections flag', async () => {
   const res = await validate(ctxOf([{ ...good, enabled_connections: 'con_abc123|not_a_real_flag' }]))
   assert.equal(res.valid, false)

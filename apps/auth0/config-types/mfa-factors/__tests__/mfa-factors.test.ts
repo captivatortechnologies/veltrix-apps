@@ -64,13 +64,14 @@ test('arrayToPolicy is the inverse of policyToArray', () => {
   assert.equal(arrayToPolicy(['confidence-score']), 'confidence-score')
 })
 
-test('readFactorFields maps every canvas checkbox to its Auth0 factor name', () => {
+test('readFactorFields preserves explicit false and ignores omitted factors', () => {
   const factors = readFactorFields({ factor_sms: true, factor_otp: 'true', factor_email: false })
   assert.equal(factors.sms, true)
   assert.equal(factors.otp, true)
   assert.equal(factors.email, false)
-  assert.equal(factors['push-notification'], false)
-  assert.equal(Object.keys(factors).length, 8)
+  assert.equal(factors['push-notification'], undefined)
+  assert.equal(Object.keys(factors).length, 3)
+  assert.throws(() => readFactorFields({ factor_email: 'maybe' }))
 })
 
 test('indexFactors builds a name → enabled map from the live factors list', () => {

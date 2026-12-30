@@ -1,6 +1,6 @@
 import type { RollbackContext, RollbackResult } from '@veltrixsecops/app-sdk'
 import { resolveDomain, buildApiBase, fetchManagementToken, resolveClientCredentials, sendJson, deleteResource } from '../../lib/auth0Api'
-import { deployAction, setTriggerBindings } from './network'
+import { deployAction, getTriggerBindings, setTriggerBindings } from './network'
 import type { ActionUpdateBody, BindingEntry } from './_shared'
 
 /**
@@ -25,6 +25,7 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
       priorDeployed: boolean
       triggerId: string
       priorBindings: BindingEntry[]
+      bindingsChanged?: boolean
     }>
   }
   const previous = data.previous ?? []
@@ -51,7 +52,15 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
         continue
       }
 
-      await setTriggerBindings(base, triggerId, accessToken, priorBindings)
+      if (entry.bindingsChanged !== false) {
+        // Legacy journals always rewrote the trigger.
+        await setTriggerBindings(base, triggerId, accessToken, priorBindings)
+      } else if (priorAction === null) {
+        const current = await getTriggerBindings(base, triggerId, accessToken)
+        if (current.some(binding => binding.ref.value === actionId)) {
+          throw new Error('The Action has been bound since deployment. Review the trigger before removal.')
+        }
+      }
 
       const path = `${base}/actions/actions/${encodeURIComponent(actionId)}`
       if (priorAction) {

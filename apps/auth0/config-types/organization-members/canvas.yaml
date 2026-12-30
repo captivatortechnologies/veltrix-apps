@@ -1,0 +1,32 @@
+id: auth0-organization-members
+name: Organization members
+toolType: auth0
+entityType: organization-members
+description: Add or remove one user. Remove member roles first.
+item:
+  label: Organization member
+  repeatable: false
+  minItems: 1
+  maxItems: 1
+  groups:
+    - name: Organization members
+      icon: users
+      description: Add or remove one user. Remove member roles first.
+      fields:
+        - key: "user_id"
+          label: "User ID"
+          fieldType: "text"
+          required: true
+          helpText: "Exact ID including provider, e.g. auth0|abc123."
+        - key: "organization_id"
+          label: "Organization ID"
+          fieldType: "text"
+          required: true
+          helpText: "Enter the exact org_ ID."
+        - key: "state"
+          label: "Desired assignment"
+          fieldType: "select"
+          required: true
+          helpText: "Only this assignment is managed."
+          defaultValue: "present"
+          options: [{"value":"present","label":"Assigned"},{"value":"absent","label":"Removed"}]

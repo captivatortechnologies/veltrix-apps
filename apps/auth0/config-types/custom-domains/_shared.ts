@@ -33,6 +33,8 @@ export const TLS_POLICIES = new Set(['', 'compatible', 'recommended'])
 
 /** One custom domain as returned by the Management API. */
 export interface Auth0CustomDomain {
+  custom_domain_id?: string
+  is_default?: boolean
   id?: string
   domain?: string
   type?: string

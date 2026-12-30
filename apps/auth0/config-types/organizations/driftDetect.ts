@@ -7,7 +7,7 @@ import { getEnabledConnections } from './connections'
 /**
  * Drift for Auth0 organizations: compare display name, metadata, third-party
  * client access and enabled connections we declare against the live organization
- * in Auth0 (matched by name). Best-effort — an unmatched organization is skipped.
+ * in Auth0 (matched by name). Missing objects count as drift after a complete read.
  * Read-only: mint token → GET /organizations (+ /organizations/{id}/enabled_connections).
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
@@ -33,7 +33,11 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   for (const item of items) {
     const name = readString(item.fields.name)
     const match = findOrganizationByName(live, name)
-    if (!match || !match.id) continue
+    if (!match) {
+      diffs.push({ field: name + '.exists', expected: true, actual: false, severity: 'warning' })
+      continue
+    }
+    if (!match.id) return { hasDrift: false, diffs: [], checked: false }
 
     const expectedDisplay = readString(item.fields.display_name)
     const actualDisplay = String(match.display_name ?? '')
@@ -61,7 +65,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     try {
       liveConnections = await getEnabledConnections(base, match.id, accessToken)
     } catch {
-      continue
+      return { hasDrift: false, diffs: [], checked: false }
     }
     const desiredConnections = parseEnabledConnections(item.fields.enabled_connections)
     const liveById = new Map(liveConnections.map((c) => [c.connectionId, c]))

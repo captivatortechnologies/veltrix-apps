@@ -102,7 +102,7 @@ export function buildConnectionCreateBody(fields: Record<string, unknown>): Conn
   const displayName = readOptionalString(fields.display_name)
   if (displayName !== undefined) body.display_name = displayName
   const enabledClients = readStringArray(fields.enabled_clients)
-  if (enabledClients.length > 0) body.enabled_clients = enabledClients
+  if (enabledClients.length > 0 || Array.isArray(fields.enabled_clients)) body.enabled_clients = enabledClients
   const options = optionsFromFields(fields)
   if (Object.keys(options).length > 0) body.options = options
   return body
@@ -113,8 +113,6 @@ export function buildConnectionUpdateBody(fields: Record<string, unknown>): Conn
   const body: ConnectionUpdateBody = {}
   const displayName = readOptionalString(fields.display_name)
   if (displayName !== undefined) body.display_name = displayName
-  const enabledClients = readStringArray(fields.enabled_clients)
-  if (enabledClients.length > 0) body.enabled_clients = enabledClients
   const options = optionsFromFields(fields)
   if (Object.keys(options).length > 0) body.options = options
   return body
@@ -127,7 +125,7 @@ export function buildConnectionUpdateBody(fields: Record<string, unknown>): Conn
 export function snapshotConnection(conn: Auth0Connection): ConnectionUpdateBody {
   const body: ConnectionUpdateBody = {
     display_name: typeof conn.display_name === 'string' ? conn.display_name : '',
-    enabled_clients: Array.isArray(conn.enabled_clients) ? conn.enabled_clients : [],
+    ...(Array.isArray(conn.enabled_clients) ? { enabled_clients: conn.enabled_clients } : {}),
     options: nonSecretOptions(conn.options ?? {}),
   }
   return body

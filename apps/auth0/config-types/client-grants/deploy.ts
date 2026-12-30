@@ -35,12 +35,11 @@ interface ClientGrantSummary {
   audience?: string
 }
 
-const LIST_FIELDS = 'id,client_id,audience,scope,organization_usage,allow_any_organization'
 
 /** Read every live client grant (paginated) for (client_id, audience) matching + rollback. */
 async function listClientGrants(base: string, token: string): Promise<Auth0ClientGrant[]> {
   return listAllPages<Auth0ClientGrant>(
-    (page) => `${base}/client-grants?per_page=100&page=${page}&include_fields=true&fields=${encodeURIComponent(LIST_FIELDS)}`,
+    (page) => `${base}/client-grants?per_page=100&page=${page}`,
     token,
   )
 }
@@ -72,11 +71,23 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       const key = grantKey(clientId, audience)
       const existing = findClientGrant(live, clientId, audience)
       if (existing && existing.id) {
-        await sendJson('PATCH', `${base}/client-grants/${encodeURIComponent(existing.id)}`, accessToken, buildClientGrantUpdateBody(item.fields))
-        previous.push({ key, grantId: existing.id, prior: snapshotClientGrant(existing) })
+        const update = buildClientGrantUpdateBody(item.fields)
+        const prior = snapshotClientGrant(existing)
+        if ((!update.organization_usage || update.organization_usage === 'deny') &&
+            (!existing.organization_usage || existing.organization_usage === 'deny') && !update.allow_any_organization) {
+          delete update.organization_usage
+          delete update.allow_any_organization
+          delete prior.organization_usage
+          delete prior.allow_any_organization
+        }
+        if (Object.keys(update).length) {
+          await sendJson('PATCH', `${base}/client-grants/${encodeURIComponent(existing.id)}`, accessToken, update)
+        }
+        previous.push({ key, grantId: existing.id, prior })
       } else {
         const created = await sendJson<ClientGrantSummary>('POST', `${base}/client-grants`, accessToken, buildClientGrantCreateBody(item.fields))
-        previous.push({ key, grantId: created?.id ?? null, prior: null })
+        if (!created?.id) throw new Error('Missing new client grant ID. Check Auth0 before retrying.')
+        previous.push({ key, grantId: created.id, prior: null })
       }
       applied.push(key)
     }

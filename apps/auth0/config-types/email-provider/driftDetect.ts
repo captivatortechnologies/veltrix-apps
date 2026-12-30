@@ -5,8 +5,7 @@ import { EMAIL_PROVIDER_PATH, type Auth0EmailProvider } from './_shared'
 
 /**
  * Drift for the Auth0 Email Provider: GET /emails/provider; a 404 means no
- * provider exists yet, so there is nothing to compare against (best-effort —
- * no drift asserted, not a failure). Compares name, enabled,
+ * provider exists, which is drift for a deployed provider. Compares name, enabled,
  * default_from_address, settings (per-key JSON compare, like connections'
  * `options`) and non-secret credential keys only — secret-bearing credential
  * values are never returned by Auth0, so they are excluded from comparison
@@ -29,7 +28,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     const { accessToken } = await fetchManagementToken({ domain, clientId: creds.clientId, clientSecret: creds.clientSecret })
     const res = await auth0Fetch(`${base}/${EMAIL_PROVIDER_PATH}`, { headers: bearer(accessToken) })
-    if (res.status === 404) return { hasDrift: false, diffs }
+    if (res.status === 404) return { hasDrift: true, diffs: [{ field: 'provider.exists', expected: true, actual: false, severity: 'warning' }] }
     if (!res.ok) return { hasDrift: false, diffs, checked: false }
     live = JSON.parse(res.body || '{}') as Auth0EmailProvider
   } catch {

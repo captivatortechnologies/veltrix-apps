@@ -1,0 +1,37 @@
+id: auth0-user-permissions
+name: User permissions
+toolType: auth0
+entityType: user-permissions
+description: Manage direct API permissions without affecting inherited permissions.
+item:
+  label: User permission
+  repeatable: false
+  minItems: 1
+  maxItems: 1
+  groups:
+    - name: User permissions
+      icon: users
+      description: Manage direct API permissions without affecting inherited permissions.
+      fields:
+        - key: "user_id"
+          label: "User ID"
+          fieldType: "text"
+          required: true
+          helpText: "Exact ID including provider, e.g. auth0|abc123."
+        - key: "api_identifier"
+          label: "API identifier"
+          fieldType: "text"
+          required: true
+          helpText: "The API audience, e.g. https://orders.example.com"
+        - key: "permission_name"
+          label: "Permission"
+          fieldType: "text"
+          required: true
+          helpText: "Existing API scope, e.g. read:orders"
+        - key: "state"
+          label: "Desired assignment"
+          fieldType: "select"
+          required: true
+          helpText: "Only this assignment is managed."
+          defaultValue: "present"
+          options: [{"value":"present","label":"Assigned"},{"value":"absent","label":"Removed"}]

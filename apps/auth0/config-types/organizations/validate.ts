@@ -1,6 +1,6 @@
 import type { PipelineContext, ValidationResult, ValidationError, ValidationWarning } from '@veltrixsecops/app-sdk'
 import { parseJsonObject, readString } from '../../lib/fields'
-import { ENABLED_CONNECTION_FLAGS, THIRD_PARTY_CLIENT_ACCESS } from './_shared'
+import { connectionLines, validConnectionLine, ENABLED_CONNECTION_FLAGS, THIRD_PARTY_CLIENT_ACCESS } from './_shared'
 
 const NAME_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/
 const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/
@@ -65,13 +65,13 @@ export default async function validate(ctx: PipelineContext): Promise<Validation
     }
 
     const rawConnections = item.fields.enabled_connections
-    const lines = typeof rawConnections === 'string' ? rawConnections.split(/[\r\n]+/) : []
+    const lines = connectionLines(rawConnections)
     lines.forEach((line) => {
       const trimmed = line.trim()
       if (!trimmed) return
-      const [idPart, flagsPart] = trimmed.split('|')
-      if (!idPart.trim()) {
-        errors.push({ field: `items[${i}].enabled_connections`, message: `"${trimmed}" is missing a connection id.`, code: 'INVALID_ENABLED_CONNECTION' })
+      const [, flagsPart] = trimmed.split('|')
+      if (!validConnectionLine(trimmed)) {
+        errors.push({ field: `items[${i}].enabled_connections`, message: 'Enter one con_ connection ID per line or leave the field blank for no connections.', code: 'INVALID_ENABLED_CONNECTION' })
         return
       }
       for (const flag of (flagsPart ?? '').split(',').map((f) => f.trim()).filter(Boolean)) {

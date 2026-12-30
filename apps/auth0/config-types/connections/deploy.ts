@@ -4,10 +4,11 @@ import {
   buildApiBase,
   fetchManagementToken,
   resolveClientCredentials,
-  getJson,
+  listAllPages,
   sendJson,
 } from '../../lib/auth0Api'
-import { readString } from '../../lib/fields'
+import { readString, readStringArray } from '../../lib/fields'
+import { enabledClients, reconcileClients } from './enabledClients'
 import {
   buildConnectionCreateBody,
   buildConnectionUpdateBody,
@@ -33,20 +34,11 @@ interface ConnectionSummary {
   name?: string
 }
 
-const LIST_FIELDS = 'id,name,strategy,display_name,enabled_clients,options'
+const LIST_FIELDS = 'id,name,strategy,display_name,options'
 
-/** Read every live connection (paginated, best-effort) for name matching + rollback. */
+/** Read every live connection (paginated) for name matching + rollback. */
 async function listConnections(base: string, token: string): Promise<Auth0Connection[]> {
-  const perPage = 100
-  const all: Auth0Connection[] = []
-  for (let page = 0; page < 50; page++) {
-    const url = `${base}/connections?per_page=${perPage}&page=${page}&include_fields=true&fields=${encodeURIComponent(LIST_FIELDS)}`
-    const batch = await getJson<Auth0Connection[]>(url, token)
-    if (!Array.isArray(batch) || batch.length === 0) break
-    all.push(...batch)
-    if (batch.length < perPage) break
-  }
-  return all
+  return listAllPages(page => `${base}/connections?per_page=100&page=${page}&include_fields=true&fields=${encodeURIComponent(LIST_FIELDS)}`, token)
 }
 
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {
@@ -74,11 +66,23 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 
       const existing = findConnectionByName(live, name)
       if (existing && existing.id) {
-        await sendJson('PATCH', `${base}/connections/${encodeURIComponent(existing.id)}`, accessToken, buildConnectionUpdateBody(item.fields))
-        previous.push({ name, connectionId: existing.id, prior: snapshotConnection(existing) })
+        const desired = readStringArray(item.fields.enabled_clients)
+        const prior = snapshotConnection(existing)
+        delete prior.enabled_clients
+        if (desired.length) prior.enabled_clients = await enabledClients(base, existing.id, accessToken)
+        const update = buildConnectionUpdateBody(item.fields)
+        if (!update.options) delete prior.options
+        else if (!existing.options) throw new Error('Reading connection options for rollback requires read:connections_options')
+        if (update.display_name === undefined) delete prior.display_name
+        if (Object.keys(update).length) {
+          await sendJson('PATCH', `${base}/connections/${encodeURIComponent(existing.id)}`, accessToken, update)
+        }
+        previous.push({ name, connectionId: existing.id, prior })
+        if (prior.enabled_clients) await reconcileClients(base, existing.id, accessToken, prior.enabled_clients, desired)
       } else {
         const created = await sendJson<ConnectionSummary>('POST', `${base}/connections`, accessToken, buildConnectionCreateBody(item.fields))
-        previous.push({ name, connectionId: created?.id ?? null, prior: null })
+        if (!created?.id) throw new Error('Auth0 did not return a connection ID. Verify the new connection before retrying.')
+        previous.push({ name, connectionId: created.id, prior: null })
       }
       applied.push(name)
     }

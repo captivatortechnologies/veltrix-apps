@@ -4,7 +4,7 @@ import {
   buildApiBase,
   fetchManagementToken,
   resolveClientCredentials,
-  getJson,
+  listAllPages,
 } from '../../lib/auth0Api'
 import { readKeyValueMap, readOptionalInt, readString, stringMapsEqual } from '../../lib/fields'
 import { findResourceServerByName, scopesToMap, type Auth0ResourceServer } from './_shared'
@@ -13,7 +13,7 @@ import { findResourceServerByName, scopesToMap, type Auth0ResourceServer } from 
  * Drift for Auth0 resource servers: compare the signing algorithm, token lifetime
  * and scopes we declare against the live API in Auth0 (matched by name). Only the
  * fields the operator sets are compared, so unset values never raise false drift.
- * Best-effort — an unmatched API is skipped. Read-only: mint token → GET /resource-servers.
+ * Missing objects count as drift after a complete read. Read-only: mint token → GET /resource-servers.
  */
 const LIST_FIELDS = 'id,name,identifier,scopes,signing_alg,token_lifetime'
 
@@ -31,15 +31,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   let live: Auth0ResourceServer[]
   try {
     const { accessToken } = await fetchManagementToken({ domain, clientId: creds.clientId, clientSecret: creds.clientSecret })
-    const perPage = 100
-    live = []
-    for (let page = 0; page < 50; page++) {
-      const url = `${base}/resource-servers?per_page=${perPage}&page=${page}&include_fields=true&fields=${encodeURIComponent(LIST_FIELDS)}`
-      const batch = await getJson<Auth0ResourceServer[]>(url, accessToken)
-      if (!Array.isArray(batch) || batch.length === 0) break
-      live.push(...batch)
-      if (batch.length < perPage) break
-    }
+    live = await listAllPages(page => `${base}/resource-servers?per_page=100&page=${page}&include_fields=true&fields=${encodeURIComponent(LIST_FIELDS)}`, accessToken)
   } catch {
     return { hasDrift: false, diffs, checked: false }
   }
@@ -47,7 +39,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   for (const item of items) {
     const name = readString(item.fields.name)
     const match = findResourceServerByName(live, name)
-    if (!match) continue
+    if (!match) {
+      diffs.push({ field: name + '.exists', expected: true, actual: false, severity: 'warning' })
+      continue
+    }
 
     const expectedAlg = readString(item.fields.signing_alg)
     const actualAlg = String(match.signing_alg ?? '').trim()

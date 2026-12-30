@@ -55,11 +55,16 @@ export function arrayToPolicy(arr: string[] | undefined): string {
   return arr[0]
 }
 
-/** Read every factor checkbox field into an Auth0-factor-name → enabled map. */
+/** An explicit false disables a factor. Omitted fields are unmanaged. */
 export function readFactorFields(fields: Record<string, unknown>): Record<string, boolean> {
   const out: Record<string, boolean> = {}
   for (const [fieldKey, factorName] of Object.entries(FACTOR_FIELD_TO_NAME)) {
-    out[factorName] = fields[fieldKey] === true || fields[fieldKey] === 'true'
+    if (!Object.prototype.hasOwnProperty.call(fields, fieldKey)) continue
+    const value = fields[fieldKey]
+    if (value !== true && value !== false && value !== 'true' && value !== 'false') {
+      throw new Error('Expected a boolean for ' + fieldKey)
+    }
+    out[factorName] = value === true || value === 'true'
   }
   return out
 }
@@ -68,7 +73,7 @@ export function readFactorFields(fields: Record<string, unknown>): Record<string
 export function indexFactors(list: Auth0GuardianFactor[]): Record<string, boolean> {
   const out: Record<string, boolean> = {}
   for (const f of list) {
-    if (typeof f.name === 'string') out[f.name] = f.enabled === true
+    if (typeof f.name === 'string' && typeof f.enabled === 'boolean') out[f.name] = f.enabled
   }
   return out
 }

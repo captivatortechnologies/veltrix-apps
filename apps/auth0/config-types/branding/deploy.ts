@@ -1,3 +1,4 @@
+import { organization, deployColors } from './organization'
 import type { DeployContext, DeployResult } from '@veltrixsecops/app-sdk'
 import {
   resolveDomain,
@@ -41,6 +42,8 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   try {
     const { accessToken } = await fetchManagementToken({ domain, clientId: creds.clientId, clientSecret: creds.clientSecret })
 
+    const org = organization(item.fields)
+    if (org) return await deployColors(base, accessToken, org)
     const priorBranding = await getJson<Auth0Branding>(`${base}/branding`, accessToken)
     await sendJson('PATCH', `${base}/branding`, accessToken, buildBrandingBody(item.fields))
 

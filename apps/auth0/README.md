@@ -2,7 +2,7 @@
 
 Manage **Auth0** — the Okta-owned enterprise identity platform — as code across
 the full declarative surface of the **Auth0 Management API v2**. Author
-Applications, Connections, Resource Servers, Roles, Client Grants,
+Applications, Connections, Resource Servers, Users, Roles, Client Grants,
 Organizations, Actions, Log Streams, Email Templates & Provider, Attack
 Protection, MFA (Guardian), Branding & Login Experience, Tenant Settings and
 Custom Domains in the Configuration Canvas and drive them through the
@@ -11,14 +11,20 @@ Security-as-Code pipeline — validate → deploy → health check → drift det
 
 - **Category:** IAM
 - **Component type:** `auth0-tenant`
-- **Config types:** 15 (see the table below, or [Coverage](#coverage-v030) for the full audit)
+- **Config types:** 21
 
 | Group | Config type | What it manages |
 | --- | --- | --- |
 | Applications | `clients` | Applications (Clients) — SPA / native / regular web / M2M |
 | Authentication | `connections` | Connections (identity providers) |
 | APIs | `resource-servers` | Resource Servers (APIs) — audience, scopes, token settings |
-| Authorization | `roles` | RBAC Roles and their API permissions |
+| User Management | `users` | Provision a blocked database account, update a name, nickname, metadata key or sign-in status |
+| User Management | `enterprise-groups` | Role assignments for synced SCIM groups at tenant or organization scope |
+| User Management | `user-roles` | One tenant role assignment by user ID and role ID |
+| User Management | `user-permissions` | One direct API permission, preserving inherited access |
+| User Management | `organization-members` | One user membership in an existing organization |
+| User Management | `organization-member-roles` | One role within an existing organization membership |
+| User Management | `roles` | RBAC Roles and their API permissions |
 | Authorization | `client-grants` | Client Grants — M2M Application ↔ API authorization |
 | Organizations | `organizations` | Organizations — branding, metadata, enabled connections |
 | Extensibility | `actions` | Actions — custom Node.js code bound to a trigger |
@@ -27,7 +33,7 @@ Security-as-Code pipeline — validate → deploy → health check → drift det
 | Communications | `email-provider` | Email Provider — outbound email transport + credentials |
 | Security | `attack-protection` | Attack Protection — breached-password / brute-force / suspicious-IP |
 | Security | `mfa-factors` | MFA (Guardian) policy and per-factor toggles |
-| Branding | `branding` | Universal Login branding, login experience, custom login page |
+| Branding | `branding` | Organization colors or Universal Login branding, login experience, custom login page |
 | Tenant | `tenant-settings` | Curated tenant settings + a documented feature-flag allowlist |
 | Tenant | `custom-domains` | Custom Domains for Universal Login |
 
@@ -59,18 +65,18 @@ Create a **Machine to Machine** application in Auth0, authorized for the
 tenant domain (e.g. `acme.us.auth0.com`), **Client ID** = the M2M
 application's Client ID, **Client Secret** = its Client Secret.
 
-Grant the scopes for whichever config types you plan to use — the read scope
-alone is enough for health checks and drift detection; deploy needs the
-create/update/delete scopes too:
+Grant the read scopes for the resources you want to check. Add write scopes
+only for resources Veltrix will deploy and roll back.
 
 | Config type | Scopes |
 | --- | --- |
 | Applications (Clients) | `read:clients`, `create:clients`, `update:clients`, `delete:clients` |
 | Connections | `read:connections`, `create:connections`, `update:connections`, `delete:connections` |
+| Connection options | `read:connections_options` for drift and snapshots, `update:connections_options` to modify existing options |
 | Resource Servers (APIs) | `read:resource_servers`, `create:resource_servers`, `update:resource_servers`, `delete:resource_servers` |
 | Roles | `read:roles`, `create:roles`, `update:roles`, `delete:roles`, `create:role_permissions`, `delete:role_permissions` |
 | Client Grants | `read:client_grants`, `create:client_grants`, `update:client_grants`, `delete:client_grants` |
-| Organizations | `read:organizations`, `create:organizations`, `update:organizations`, `delete:organizations`, `read:organizations_summary`, `create:organization_connections`, `update:organization_connections`, `delete:organization_connections` |
+| Organizations | `read:organizations`, `create:organizations`, `update:organizations`, `delete:organizations`, `read:organization_connections`, `create:organization_connections`, `update:organization_connections`, `delete:organization_connections` |
 | Actions | `read:actions`, `create:actions`, `update:actions`, `delete:actions` |
 | Log Streams | `read:log_streams`, `create:log_streams`, `update:log_streams`, `delete:log_streams` |
 | Email Templates | `read:email_templates`, `create:email_templates`, `update:email_templates` |
@@ -82,6 +88,12 @@ create/update/delete scopes too:
 | Custom Domains | `read:custom_domains`, `create:custom_domains`, `update:custom_domains`, `delete:custom_domains` |
 
 ## Pipeline handlers — the shared conventions
+
+For an isolated Action draft, disable both publication and trigger binding.
+Veltrix checks the current bindings and skips unchanged flow updates.
+For client grants, use a dedicated machine client and a test API audience.
+Standard grants omit organization options. A custom domain requires separate
+ownership verification and must remain pending to use creation rollback.
 
 Every config type wires the same six handlers (`validate`, `deploy`,
 `rollback`, `healthCheck`, `driftDetect`, `getStatus`) over the shared HTTP/token
@@ -101,11 +113,13 @@ type:
   MFA Factors, Branding & Login Experience and Tenant Settings each describe
   exactly one live object per tenant — the canvas item has no identity field
   and `validate.ts` rejects a second declared item.
-- **A blank field means "don't touch it," never "clear it."** Every optional
-  field on a singleton config type is omitted from the request body when left
-  blank, so combining several singleton config types on one canvas (or
-  layering this app under another tool that also manages tenant settings)
-  never clobbers a setting nobody asked to change.
+- **Review blank fields before deployment.** An empty organization connection
+  list removes associations. An empty enabled-client text field on an existing
+  connection preserves assignments. MFA checkboxes set to false disable the
+  corresponding factors. API clients can omit factors to leave them unchanged.
+- **Connection assignments** use [Auth0's dedicated endpoints](https://auth0.com/docs/troubleshoot/product-lifecycle/deprecations-and-migrations/migrate-dedicated-connection-endpoints).
+  GET follows checkpoints. PATCH sends up to 50 changed assignments per call.
+  If Auth0 withholds declared options, Veltrix marks the check incomplete.
 - **Auth0-masked secrets are excluded from drift and never rewound by
   rollback.** Connections' `options`, Log Streams' `sink`, Email Provider's
   `credentials` and Actions' `secrets` all contain write-only fields Auth0
@@ -198,21 +212,10 @@ snapshot to restore.
   directly, or is enough of a distinct feature area (with its own rollback
   and drift semantics) to warrant a dedicated config type rather than being
   squeezed into this release. Candidates for future coverage.
-- **Organization Members and Member Roles**
-  (`/organizations/{id}/members*`, `.../roles`) — runtime membership data
-  (which end users belong to which org, with which roles), not desired-state
-  configuration. This app manages an organization's *structure*
-  (branding/metadata/enabled connections); who is actually a member is a
-  day-to-day operational action, the same category as user management.
 - **Encryption Key Manager** (`/keys/encryption`) — tenant root-of-trust key
   rotation. A one-way, irreversible operational action with no meaningful
   rollback, not a piece of desired state to declare.
-- **Device Credentials, Blacklisted Tokens, Grants, Users, User Blocks,
-  Anomaly IP Blocks** — runtime security/session data (a device's public key,
-  a revoked token, a user's active grants, the users themselves, a
-  temporarily-blocked login, an auto-blocked IP), not configuration. Managing
-  users/grants as "config" would conflate identity data with the identity
-  platform's own configuration.
+- **Device credentials, blacklisted tokens, active grants and automatic lockouts** are runtime security state. Administrative user blocking is managed separately under Users.
 - **Stats, Logs (read), Jobs, and the Custom Domain / connection `verify`
   actions** — read-only telemetry or one-shot imperative actions (send a
   verification email, kick off an import job, prove DNS ownership), not
@@ -231,3 +234,25 @@ the [Rules-to-Actions](https://auth0.com/docs/customize/actions/migrate/migrate-
 and [Hooks-to-Actions](https://auth0.com/docs/customize/actions/migrate/migrate-from-hooks-to-actions)
 migration guides, and each endpoint cited in the header comment of its
 config type's `_shared.ts` / `network.ts`.
+
+## User Management in 0.5.0
+
+Use one reviewed change per canvas. Copy the exact Auth0 ID for each target.
+New database users start blocked with an unverified email and a generated
+password that is never stored in Veltrix. No verification email is requested.
+Use a separate approved access change to unblock an account. The database
+connection must allow the management client. Avoid personal data in test
+canvases and keep credentials out of user metadata.
+
+Provision only the scopes required for each workflow. User operations use
+`read:users` and the relevant create, update and delete operations. To undo
+provisioning the connector checks for a matching creation marker, an unused,
+blocked account, and no role, permission or organization assignments. This
+requires read access to memberships, roles and permissions. Existing user
+accounts are never deleted by a profile change. Remove member roles before
+removing a membership. Enterprise Groups manages role assignments on an
+existing SCIM-provisioned group. Its source directory owns group membership.
+
+To manage only colors, select **One organization** under Branding. Supply its
+`org_` ID and both colors. Both original values must already exist. Rollback
+restores and reads back the saved pair, leaving tenant login pages unchanged.

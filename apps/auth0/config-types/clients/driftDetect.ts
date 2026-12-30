@@ -4,15 +4,14 @@ import {
   buildApiBase,
   fetchManagementToken,
   resolveClientCredentials,
-  getJson,
+  listAllPages,
 } from '../../lib/auth0Api'
 import { findClientByName, parseList, sameUrlList, type Auth0Client } from './_shared'
 
 /**
  * Drift for Auth0 clients: compare the application type, URL lists and token
  * endpoint auth method we declare against the live client in Auth0 (matched by
- * name). Best-effort — a client that can't be matched (missing / transient error)
- * is skipped rather than raising false drift. Read-only: mint token → GET /clients.
+ * name). Missing clients count as drift after a complete read. Read-only: mint token → GET /clients.
  */
 const LIST_FIELDS =
   'client_id,name,app_type,callbacks,allowed_logout_urls,web_origins,token_endpoint_auth_method'
@@ -31,15 +30,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   let live: Auth0Client[]
   try {
     const { accessToken } = await fetchManagementToken({ domain, clientId: creds.clientId, clientSecret: creds.clientSecret })
-    const perPage = 100
-    live = []
-    for (let page = 0; page < 50; page++) {
-      const url = `${base}/clients?per_page=${perPage}&page=${page}&include_fields=true&fields=${encodeURIComponent(LIST_FIELDS)}`
-      const batch = await getJson<Auth0Client[]>(url, accessToken)
-      if (!Array.isArray(batch) || batch.length === 0) break
-      live.push(...batch)
-      if (batch.length < perPage) break
-    }
+    live = await listAllPages(page => `${base}/clients?per_page=100&page=${page}&include_fields=true&fields=${encodeURIComponent(LIST_FIELDS)}`, accessToken)
   } catch {
     return { hasDrift: false, diffs, checked: false } // best-effort: can't read clients, no drift asserted
   }
@@ -47,7 +38,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   for (const item of items) {
     const name = String(item.fields.name ?? '').trim()
     const match = findClientByName(live, name)
-    if (!match) continue
+    if (!match) {
+      diffs.push({ field: name + '.exists', expected: true, actual: false, severity: 'warning' })
+      continue
+    }
 
     const expectedAppType = String(item.fields.app_type ?? '').trim()
     const actualAppType = String(match.app_type ?? '').trim()

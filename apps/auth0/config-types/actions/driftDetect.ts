@@ -9,8 +9,8 @@ import { getTriggerBindings, listActions } from './network'
  * dependencies against the live action (matched by name); compare declared
  * secret NAMES only (Auth0 never returns secret values, so a value change can
  * never be detected — only an added/removed secret NAME can be); and compare
- * whether the action is actually bound to its trigger. Best-effort — an
- * unmatched action is skipped. Read-only: mint token → GET /actions/actions
+ * whether the action is actually bound to its trigger.
+ * Read-only: mint token → GET /actions/actions
  * (+ /actions/triggers/{id}/bindings).
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
@@ -41,7 +41,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   for (const item of items) {
     const name = readString(item.fields.name)
     const match = findActionByName(live, name)
-    if (!match) continue
+    if (!match) {
+      diffs.push({ field: name + '.exists', expected: true, actual: false, severity: 'warning' })
+      continue
+    }
 
     const expectedCode = readString(item.fields.code)
     const actualCode = String(match.code ?? '')
@@ -88,7 +91,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
           diffs.push({ field: `${name}.trigger_binding_enabled`, expected: String(expectedBound), actual: String(isBound), severity: 'warning' })
         }
       } catch {
-        // best-effort — a transient bindings read failure is not asserted as drift
+        return { hasDrift: false, diffs: [], checked: false }
       }
     }
   }

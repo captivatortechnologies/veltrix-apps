@@ -4,7 +4,7 @@ import {
   buildApiBase,
   fetchManagementToken,
   resolveClientCredentials,
-  getJson,
+  listAllPages,
   sendJson,
 } from '../../lib/auth0Api'
 import { readString } from '../../lib/fields'
@@ -35,18 +35,9 @@ interface ResourceServerSummary {
 
 const LIST_FIELDS = 'id,name,identifier,scopes,signing_alg,token_lifetime'
 
-/** Read every live resource server (paginated, best-effort) for matching + rollback. */
+/** Read every live resource server (paginated) for matching + rollback. */
 async function listResourceServers(base: string, token: string): Promise<Auth0ResourceServer[]> {
-  const perPage = 100
-  const all: Auth0ResourceServer[] = []
-  for (let page = 0; page < 50; page++) {
-    const url = `${base}/resource-servers?per_page=${perPage}&page=${page}&include_fields=true&fields=${encodeURIComponent(LIST_FIELDS)}`
-    const batch = await getJson<Auth0ResourceServer[]>(url, token)
-    if (!Array.isArray(batch) || batch.length === 0) break
-    all.push(...batch)
-    if (batch.length < perPage) break
-  }
-  return all
+  return listAllPages(page => `${base}/resource-servers?per_page=100&page=${page}&include_fields=true&fields=${encodeURIComponent(LIST_FIELDS)}`, token)
 }
 
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {
@@ -78,7 +69,8 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         previous.push({ name, resourceServerId: existing.id, prior: snapshotResourceServer(existing) })
       } else {
         const created = await sendJson<ResourceServerSummary>('POST', `${base}/resource-servers`, accessToken, buildResourceServerCreateBody(item.fields))
-        previous.push({ name, resourceServerId: created?.id ?? null, prior: null })
+        if (!created?.id) throw new Error('Missing new API ID. Check Auth0 before retrying.')
+        previous.push({ name, resourceServerId: created.id, prior: null })
       }
       applied.push(name)
     }

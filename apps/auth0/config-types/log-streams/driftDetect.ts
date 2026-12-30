@@ -14,7 +14,7 @@ import { findLogStreamByName, parseJsonArray, type Auth0LogStream } from './_sha
  * sink keys we author against the live stream in Auth0 (matched by name). Only
  * DECLARED sink keys are compared, so server-side sink defaults never raise
  * false drift; secret-bearing sink keys are ignored because Auth0 returns them
- * masked. Best-effort — an unmatched stream is skipped. Read-only: mint token
+ * masked. Read-only: mint token
  * → GET /log-streams.
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
@@ -39,7 +39,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   for (const item of items) {
     const name = readString(item.fields.name)
     const match = findLogStreamByName(live, name)
-    if (!match) continue
+    if (!match) {
+      diffs.push({ field: name + '.exists', expected: true, actual: false, severity: 'warning' })
+      continue
+    }
 
     const expectedStatus = readOptionalString(item.fields.status)
     if (expectedStatus !== undefined) {

@@ -1,3 +1,4 @@
+import { organization, readOrg } from './organization'
 import type { HealthCheckContext, HealthCheckResult, HealthCheck } from '@veltrixsecops/app-sdk'
 import { resolveDomain, buildApiBase, fetchManagementToken, resolveClientCredentials, auth0Fetch, bearer } from '../../lib/auth0Api'
 
@@ -36,8 +37,16 @@ export default async function healthCheck(ctx: HealthCheckContext): Promise<Heal
 
   const readStarted = Date.now()
   try {
+    const fields = (ctx.canvas?.items ?? ctx.canvas?.sections)?.[0]?.fields
+    const org = fields && organization(fields)
+    if (org) {
+      const live = (await readOrg(base, accessToken, org.id)).branding?.colors
+      const passed = live?.primary === org.colors.primary && live.page_background === org.colors.page_background
+      checks.push({ name: 'organization_colors', passed, message: passed ? 'Both colors match.' : 'Organization colors differ.' })
+      return { healthy: passed, score: passed ? 100 : 50, checks }
+    }
     const res = await auth0Fetch(`${base}/branding`, { headers: bearer(accessToken), timeoutMs: 8000 })
-    const passed = res.status > 0 && res.status < 500
+    const passed = res.ok
     checks.push({
       name: 'branding_readable',
       passed,

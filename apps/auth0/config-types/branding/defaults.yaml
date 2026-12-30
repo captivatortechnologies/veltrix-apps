@@ -1,6 +1,6 @@
-# Defaults for the branding singleton — New Universal Login with no branding
-# overrides and no custom HTML page, so a freshly added item makes no change
-# until the operator sets specific fields.
+branding_scope: "tenant"
+# Tenant mode applies prompt defaults and uses the managed login page.
+# Organization mode never writes prompts or tenant branding.
 universal_login_experience: "new"
 identifier_first: false
 webauthn_platform_first_factor: false

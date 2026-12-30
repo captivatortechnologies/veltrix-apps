@@ -8,6 +8,7 @@ import {
   deleteResource,
 } from '../../lib/auth0Api'
 import type { ConnectionUpdateBody } from './_shared'
+import { enabledClients, reconcileClients } from './enabledClients'
 
 /**
  * Undo a connections deploy from rollbackData.previous (written by deploy()): for
@@ -45,7 +46,12 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
       }
       const path = `${base}/connections/${encodeURIComponent(connectionId)}`
       if (prior) {
-        await sendJson('PATCH', path, accessToken, prior)
+        const { enabled_clients: clients, ...body } = prior
+        if (Object.keys(body).length) await sendJson('PATCH', path, accessToken, body)
+        if (clients) {
+          const current = await enabledClients(base, connectionId, accessToken)
+          await reconcileClients(base, connectionId, accessToken, current, clients)
+        }
         restored++
       } else {
         await deleteResource(path, accessToken)

@@ -82,18 +82,30 @@ test('validate does not warn when audience differs for the same client_id', asyn
 
 // --- _shared helpers --------------------------------------------------------
 
-test('buildClientGrantCreateBody includes client_id, audience, scope, organization fields', () => {
+test('standard client grants omit paid organization options when access is denied', () => {
   const body = buildClientGrantCreateBody(good)
   assert.equal(body.client_id, 'abc123')
   assert.equal(body.audience, 'https://api.example.com')
   assert.deepEqual(body.scope, ['read:orders', 'write:orders'])
-  assert.equal(body.organization_usage, 'deny')
-  assert.equal(body.allow_any_organization, false)
+  assert.equal('organization_usage' in body, false)
+  assert.equal('allow_any_organization' in body, false)
+  const org = buildClientGrantCreateBody({ ...good, organization_usage: 'allow' })
+  assert.equal(org.organization_usage, 'allow')
+  assert.equal(org.allow_any_organization, false)
 })
 
 test('buildClientGrantCreateBody omits organization_usage when blank', () => {
   const body = buildClientGrantCreateBody({ client_id: 'x', audience: 'y', organization_usage: '' })
   assert.equal('organization_usage' in body, false)
+  assert.equal('allow_any_organization' in body, false)
+})
+
+test('organization-wide access requires an organization grant', async () => {
+  const conflicting = { ...good, organization_usage: 'deny', allow_any_organization: true }
+  assert.equal((await validate(ctxOf([conflicting]))).valid, false)
+  const body = buildClientGrantCreateBody({ ...conflicting, organization_usage: 'require' })
+  assert.equal(body.allow_any_organization, true)
+  assert.equal(body.organization_usage, 'require')
 })
 
 test('buildClientGrantUpdateBody omits client_id and audience (immutable)', () => {

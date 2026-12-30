@@ -1,3 +1,4 @@
+import { organization } from './organization'
 import type { PipelineContext, ValidationResult, ValidationError, ValidationWarning } from '@veltrixsecops/app-sdk'
 import { readString } from '../../lib/fields'
 import { UNIVERSAL_LOGIN_EXPERIENCES } from './_shared'
@@ -20,6 +21,9 @@ export default async function validate(ctx: PipelineContext): Promise<Validation
 
   const item = items[0]
   if (item) {
+    try { organization(item.fields) } catch (error) {
+      errors.push({ field: 'items[0].organization_id', message: (error as Error).message, code: 'INVALID_BRANDING_TARGET' })
+    }
     for (const key of ['colors_primary', 'colors_page_background'] as const) {
       const value = readString(item.fields[key])
       if (value && !HEX_COLOR_RE.test(value)) {

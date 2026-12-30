@@ -1,7 +1,7 @@
 import React from 'react'
 import { Badge, SetupGuide, type SetupGuideStep } from '@veltrixsecops/app-sdk/ui'
 
-const SCOPES = ['read:clients', 'create:clients', 'update:clients', 'delete:clients']
+const SCOPES = ['read:clients']
 
 const STEPS: SetupGuideStep[] = [
   {
@@ -11,7 +11,7 @@ const STEPS: SetupGuideStep[] = [
         <p>
           In Auth0, go to <strong>Applications → Applications</strong> and create a{' '}
           <strong>Machine to Machine</strong> application authorized for the{' '}
-          <strong>Auth0 Management API</strong>. Grant it the client scopes this app needs:
+          <strong>Auth0 Management API</strong>. Start with the connection test scope:
         </p>
         <div>
           {SCOPES.map((scope) => (
@@ -20,6 +20,11 @@ const STEPS: SetupGuideStep[] = [
             </Badge>
           ))}
         </div>
+        <p>
+          User Management requires the read and write scopes for each selected operation.
+          Organization colors use <code>read:organizations</code> and <code>update:organizations</code>.
+          Use the exact user, organization and role IDs in each canvas.
+        </p>
         <p>
           Copy the M2M application's <strong>Client ID</strong> and <strong>Client Secret</strong>.
         </p>
