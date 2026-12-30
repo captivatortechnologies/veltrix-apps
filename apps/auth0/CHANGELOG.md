@@ -2,6 +2,14 @@
 
 All notable changes to the Auth0 app are documented here.
 
+## 0.7.0 — 2026-12-30
+
+- Added live per-user roles, permissions, enterprise groups, organization memberships and member roles with separate access checks.
+
+## 0.6.0 — 2026-12-30
+
+- Added read-only, searchable live directory endpoints for registered Auth0 tenants on supported Veltrix hosts. Requires read:users.
+
 ## 0.5.0 — 2026-12-30
 
 - Added User Management with database users, user roles, direct permissions,

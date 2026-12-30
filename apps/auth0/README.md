@@ -65,6 +65,31 @@ Create a **Machine to Machine** application in Auth0, authorized for the
 tenant domain (e.g. `acme.us.auth0.com`), **Client ID** = the M2M
 application's Client ID, **Client Secret** = its Client Secret.
 
+### Live user directory
+
+Open **User Management > Users > Live directory**. Choose a registered Auth0 tenant
+with a saved HTTPS tenant endpoint. The directory requires the Veltrix Auth0 users
+read permission, credential read access and the Management API **read:users**
+scope. It refreshes the visible page every minute and on return to the tab.
+Sync now requests fresh results. Search uses literal name, nickname, email or ID.
+Auth0 search is eventually consistent and limits a query to 1,000 results.
+Veltrix neither imports live profiles into saved configurations nor writes changes
+to Auth0 during sync. Use the saved directory for pipeline history.
+
+Expand a profile to read tenant roles, API permissions, enterprise group memberships
+and organization memberships. The first organization loads member roles by default.
+The other organizations load their roles on demand. Access refreshes with the profile.
+Each panel enforces the corresponding Veltrix User Management read permission.
+The Auth0 client uses `read:users`, `read:roles`, `read:groups`, `read:organizations`,
+`read:organization_member_roles`, `read:user_effective_roles` and
+`read:user_effective_permissions`. Unsupported or restricted sections show an error.
+The permissions list shows direct and role assignments. To include group-derived
+permissions, use **Check effective permissions by API** and select or enter the API
+identifier. This also supports APIs for which a user only has group-derived access.
+Enterprise groups are provisioned through SCIM. Directory sync never modifies them.
+
+### Configuration permissions
+
 Grant the read scopes for the resources you want to check. Add write scopes
 only for resources Veltrix will deploy and roll back.
 
@@ -236,6 +261,13 @@ migration guides, and each endpoint cited in the header comment of its
 config type's `_shared.ts` / `network.ts`.
 
 ## User Management in 0.5.0
+
+On hosts with the directory view, open **User Management → Users → Directory**.
+Search saved profiles by name, email or user ID, filter by environment and expand a row
+to review related role, permission and organization changes. Select a change for its
+configuration and deployment history. Failed and rolled-back attempts remain visible.
+These counts describe Veltrix records and cannot confirm current tenant access.
+Return to **Configurations** to review individual attempts or start a deployment.
 
 Use one reviewed change per canvas. Copy the exact Auth0 ID for each target.
 New database users start blocked with an unverified email and a generated

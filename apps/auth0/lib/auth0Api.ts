@@ -95,6 +95,7 @@ export async function auth0Fetch(
     for (let attempt = 0; ; attempt++) {
       const res = await fetch(url, {
         method,
+        redirect: 'error',
         headers: { Accept: 'application/json', ...(init.headers ?? {}) },
         body: init.body,
         signal: controller.signal,
@@ -135,6 +136,7 @@ export async function fetchManagementToken(opts: {
   domain: string
   clientId: string
   clientSecret: string
+  scope?: string
   timeoutMs?: number
 }): Promise<ManagementToken> {
   const body = new URLSearchParams({
@@ -142,6 +144,7 @@ export async function fetchManagementToken(opts: {
     client_id: opts.clientId,
     client_secret: opts.clientSecret,
     audience: buildAudience(opts.domain),
+    ...(opts.scope ? { scope: opts.scope } : {}),
   }).toString()
 
   const res = await auth0Fetch(buildTokenUrl(opts.domain), {

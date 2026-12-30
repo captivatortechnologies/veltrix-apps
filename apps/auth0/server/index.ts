@@ -1,3 +1,4 @@
+import { registerDirectory } from './directory'
 // ========================================================================
 // Auth0 App — Server Entry Module
 //
@@ -18,6 +19,7 @@ function customerOf(request: FastifyRequest): string | null {
 
 export default async function registerRoutes(fastify: FastifyInstance, ctx: AppRouteContext) {
   const { hasPermission, db, manifest } = ctx
+  registerDirectory(fastify, ctx)
 
   fastify.get('/meta', {
     preHandler: [hasPermission('clients', 'read')],
