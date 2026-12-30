@@ -91,7 +91,16 @@ function completeFixture(ctx, template, latest, offline) {
     illumio: () => { fields.labelsJson = '[]' },
     imperva: () => Object.assign(fields,{aclId:'api.acl.blacklisted_ips',ruleId:'api.threats.sql_injection'}),
     'microsoft-entra-id': () => Object.assign(fields,{method:'fido2',licenses:'[{"skuId":"00000000-0000-0000-0000-000000000001"}]'}),
-    'okta-identity': () => Object.assign(fields,{schemaType:'user',attributesJson:'{"example":{"type":"string"}}'}),
+    'okta-identity': () => {
+      // Valid synthetic references let the link handlers reach the offline transport.
+      if (ctx.configTypeId === 'group-push')
+        return Object.assign(fields,{appId:'0oaExample',sourceGroupId:'00gExample',targetGroupId:'downstream'})
+      if (ctx.configTypeId === 'app-user-assignments')
+        return Object.assign(fields,{appId:'0oaExample',userId:'00uExample'})
+      if (ctx.configTypeId === 'app-scope-grants')
+        return Object.assign(fields,{appId:'0oaExample',scopeId:'okta.orgs.read'})
+      Object.assign(fields,{schemaType:'user',attributesJson:'{"example":{"type":"string"}}'})
+    },
     'orca-security': () => {
       if (ctx.configTypeId === 'business-units') Object.assign(fields,{filterType:'cloud_providers',filterValues:['aws']})
     },
