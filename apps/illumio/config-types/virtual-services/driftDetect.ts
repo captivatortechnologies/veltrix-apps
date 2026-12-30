@@ -57,7 +57,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       getJson<LiveVirtualService[]>(`${base}${secPolicyDraftPath(settings, 'virtual_services')}?max_results=${LIST_MAX_RESULTS}`, headers, opts),
     ])
   } catch {
-    return { hasDrift: false, diffs: [] }
+    return { hasDrift: false, diffs: [], checked: false }
   }
 
   const labelHrefByIdentity = new Map(

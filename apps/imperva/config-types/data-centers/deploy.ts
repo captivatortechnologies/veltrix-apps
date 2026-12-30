@@ -1,6 +1,7 @@
 import type { DeployContext, DeployResult } from '@veltrixsecops/app-sdk'
 import {
   buildImpervaClient,
+  validId,
   DATA_CENTER_ADD_PATH,
   DATA_CENTER_EDIT_PATH,
   DATA_CENTER_LIST_PATH,
@@ -87,11 +88,14 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       if (!fields.siteId || !fields.name || fields.servers.length === 0) continue
 
       const existing = findDataCenter(await loadDcs(fields.siteId), fields.name)
-      const entry = existing
-        ? await reconcileExisting(client, fields, existing)
-        : await createNew(client, fields)
-
-      previous.push(entry)
+      if (
+        previous.some(
+          (dc) => dc.siteId === fields.siteId && dc.name.toLowerCase() === fields.name.toLowerCase(),
+        )
+      )
+        throw new Error('Duplicate planned data center ' + fields.name)
+      if (existing) await reconcileExisting(client, fields, existing, previous)
+      else await createNew(client, fields, previous)
       applied.push(`${fields.name} (site ${fields.siteId})`)
     }
 
@@ -112,7 +116,11 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 }
 
 /** Create a new data center (with its first server) and add any remaining declared servers. */
-async function createNew(client: ImpervaClient, fields: DataCenterFields): Promise<PriorEntry> {
+async function createNew(
+  client: ImpervaClient,
+  fields: DataCenterFields,
+  previous: PriorEntry[],
+): Promise<void> {
   const [first, ...rest] = fields.servers
 
   const addRes = await client.post(DATA_CENTER_ADD_PATH, {
@@ -124,7 +132,9 @@ async function createNew(client: ImpervaClient, fields: DataCenterFields): Promi
   })
   const addJson = parseJson<{ res?: number | string; datacenter_id?: string }>(addRes.body)
   if (!addRes.ok || !isApiSuccess(addJson as ImpervaEnvelope)) {
-    throw new Error(`create data center "${fields.name}" (site ${fields.siteId}) → HTTP ${addRes.status}: ${apiMessage(addJson as ImpervaEnvelope)}`)
+    throw new Error(
+      `create data center "${fields.name}" (site ${fields.siteId}) → HTTP ${addRes.status}: ${apiMessage(addJson as ImpervaEnvelope)}`,
+    )
   }
   const dcId = addJson?.datacenter_id ?? null
 
@@ -132,26 +142,42 @@ async function createNew(client: ImpervaClient, fields: DataCenterFields): Promi
 
   // The auto-created first server's own standby/enabled state can't be set on
   // add (only the pool-level is_enabled above) — look it up, then converge it.
-  if (dcId != null) {
-    const created = findDataCenter(await listDataCenters(client, fields.siteId), fields.name)
-    const createdFirstServer = created?.servers?.find((s) => String(s.address ?? '').trim().toLowerCase() === first.address.toLowerCase())
-    const firstServerId = createdFirstServer?.id ?? null
-    if (firstServerId != null && (toBool(createdFirstServer?.isStandBy, false) !== first.isStandby || toBool(createdFirstServer?.enabled, true) !== first.isEnabled)) {
-      await editServer(client, firstServerId, first)
-    }
-    servers.push({ address: first.address, serverId: firstServerId, prior: null })
+  previous.push({ siteId: fields.siteId, name: fields.name, dcId, createdDc: true, priorDc: null, servers })
+  if (!validId(dcId)) throw new Error('Created data center returned no usable ID. Verify before retrying.')
 
-    for (const server of rest) {
-      const serverId = await addServer(client, dcId, server)
-      servers.push({ address: server.address, serverId, prior: null })
-    }
+  const created = findDataCenter(await listDataCenters(client, fields.siteId), fields.name)
+  if (String(created?.id) !== String(dcId)) throw new Error('Created data center ID could not be confirmed')
+  const createdFirstServer = created?.servers?.find(
+    (s) =>
+      String(s.address ?? '')
+        .trim()
+        .toLowerCase() === first.address.toLowerCase(),
+  )
+  const firstServerId = createdFirstServer?.id ?? null
+  if (firstServerId == null) throw new Error('Could not confirm the first origin server')
+  if (
+    toBool(createdFirstServer?.isStandBy, false) !== first.isStandby ||
+    toBool(createdFirstServer?.enabled, true) !== first.isEnabled
+  ) {
+    await editServer(client, firstServerId, first)
   }
+  servers.push({ address: first.address, serverId: firstServerId, prior: null })
 
-  return { siteId: fields.siteId, name: fields.name, dcId, createdDc: true, priorDc: null, servers }
+  for (const server of rest) {
+    const serverId = await addServer(client, dcId, server)
+    servers.push({ address: server.address, serverId, prior: null })
+    if (!validId(serverId))
+      throw new Error('Created origin server returned no usable ID. Verify before retrying.')
+  }
 }
 
 /** Edit an existing data center's pool-level fields and reconcile its servers by address. */
-async function reconcileExisting(client: ImpervaClient, fields: DataCenterFields, existing: DataCenterStatus): Promise<PriorEntry> {
+async function reconcileExisting(
+  client: ImpervaClient,
+  fields: DataCenterFields,
+  existing: DataCenterStatus,
+  previous: PriorEntry[],
+): Promise<void> {
   const dcId = existing.id ?? null
   const priorDc = {
     name: String(existing.name ?? fields.name),
@@ -167,16 +193,24 @@ async function reconcileExisting(client: ImpervaClient, fields: DataCenterFields
       is_enabled: String(fields.isEnabled),
     })
     const json = parseJson<ImpervaEnvelope>(res.body)
-    if (!res.ok || !isApiSuccess(json)) throw new Error(`edit data center "${fields.name}" (site ${fields.siteId}) → HTTP ${res.status}: ${apiMessage(json)}`)
+    if (!res.ok || !isApiSuccess(json))
+      throw new Error(
+        `edit data center "${fields.name}" (site ${fields.siteId}) → HTTP ${res.status}: ${apiMessage(json)}`,
+      )
   }
 
   const liveServers = existing.servers ?? []
   const servers: PriorServerEntry[] = []
 
+  previous.push({ siteId: fields.siteId, name: fields.name, dcId, createdDc: false, priorDc, servers })
   for (const server of fields.servers) {
     const match = findServer(liveServers, server.address)
     if (match && match.id != null) {
-      const prior = { address: String(match.address ?? server.address), isStandby: toBool(match.isStandBy, false), isEnabled: toBool(match.enabled, true) }
+      const prior = {
+        address: String(match.address ?? server.address),
+        isStandby: toBool(match.isStandBy, false),
+        isEnabled: toBool(match.enabled, true),
+      }
       if (prior.isStandby !== server.isStandby || prior.isEnabled !== server.isEnabled) {
         await editServer(client, match.id, server)
       }
@@ -184,6 +218,8 @@ async function reconcileExisting(client: ImpervaClient, fields: DataCenterFields
     } else if (dcId != null) {
       const serverId = await addServer(client, dcId, server)
       servers.push({ address: server.address, serverId, prior: null })
+      if (!validId(serverId))
+        throw new Error('Created origin server returned no usable ID. Verify before retrying.')
     }
   }
 
@@ -192,13 +228,19 @@ async function reconcileExisting(client: ImpervaClient, fields: DataCenterFields
     const address = String(live.address ?? '').trim()
     if (!address || declaredAddresses.has(address.toLowerCase()) || live.id == null) continue
     await deleteServer(client, live.id)
-    servers.push({ address, serverId: null, prior: { address, isStandby: toBool(live.isStandBy, false), isEnabled: toBool(live.enabled, true) } })
+    servers.push({
+      address,
+      serverId: null,
+      prior: { address, isStandby: toBool(live.isStandBy, false), isEnabled: toBool(live.enabled, true) },
+    })
   }
-
-  return { siteId: fields.siteId, name: fields.name, dcId, createdDc: false, priorDc, servers }
 }
 
-async function addServer(client: ImpervaClient, dcId: string | number, server: ServerFields): Promise<string | number | null> {
+async function addServer(
+  client: ImpervaClient,
+  dcId: string | number,
+  server: ServerFields,
+): Promise<string | number | null> {
   const res = await client.post(DATA_CENTER_SERVER_ADD_PATH, {
     dc_id: dcId,
     server_address: server.address,
@@ -207,12 +249,18 @@ async function addServer(client: ImpervaClient, dcId: string | number, server: S
   })
   const json = parseJson<{ res?: number | string; server_id?: string }>(res.body)
   if (!res.ok || !isApiSuccess(json as ImpervaEnvelope)) {
-    throw new Error(`add server "${server.address}" (dc ${dcId}) → HTTP ${res.status}: ${apiMessage(json as ImpervaEnvelope)}`)
+    throw new Error(
+      `add server "${server.address}" (dc ${dcId}) → HTTP ${res.status}: ${apiMessage(json as ImpervaEnvelope)}`,
+    )
   }
   return json?.server_id ?? null
 }
 
-async function editServer(client: ImpervaClient, serverId: string | number, server: ServerFields): Promise<void> {
+async function editServer(
+  client: ImpervaClient,
+  serverId: string | number,
+  server: ServerFields,
+): Promise<void> {
   const res = await client.post(DATA_CENTER_SERVER_EDIT_PATH, {
     server_id: serverId,
     server_address: server.address,
@@ -220,11 +268,15 @@ async function editServer(client: ImpervaClient, serverId: string | number, serv
     is_enabled: String(server.isEnabled), // servers/edit takes is_enabled directly (not inverted)
   })
   const json = parseJson<ImpervaEnvelope>(res.body)
-  if (!res.ok || !isApiSuccess(json)) throw new Error(`edit server "${server.address}" (id ${serverId}) → HTTP ${res.status}: ${apiMessage(json)}`)
+  if (!res.ok || !isApiSuccess(json))
+    throw new Error(
+      `edit server "${server.address}" (id ${serverId}) → HTTP ${res.status}: ${apiMessage(json)}`,
+    )
 }
 
 async function deleteServer(client: ImpervaClient, serverId: string | number): Promise<void> {
   const res = await client.post(DATA_CENTER_SERVER_DELETE_PATH, { server_id: serverId })
   const json = parseJson<ImpervaEnvelope>(res.body)
-  if (!res.ok || !isApiSuccess(json)) throw new Error(`delete server (id ${serverId}) → HTTP ${res.status}: ${apiMessage(json)}`)
+  if (!res.ok || !isApiSuccess(json))
+    throw new Error(`delete server (id ${serverId}) → HTTP ${res.status}: ${apiMessage(json)}`)
 }

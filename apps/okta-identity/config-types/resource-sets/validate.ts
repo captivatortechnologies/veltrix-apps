@@ -76,7 +76,7 @@ export function splitList(value: unknown): string[] {
 }
 
 /** Each canvas item describes one Okta resource set. */
-export function extractResourceSetSpecs(canvas: CanvasSnapshot): ResourceSetSpec[] {
+export function extractResourceSetSpecs(canvas: CanvasSnapshot, origin?: string): ResourceSetSpec[] {
   return (canvas.sections ?? []).map((section) => {
     const fields = section.fields ?? {}
     return {
@@ -84,7 +84,13 @@ export function extractResourceSetSpecs(canvas: CanvasSnapshot): ResourceSetSpec
       label: typeof fields.label === 'string' ? fields.label.trim() : '',
       description: typeof fields.description === 'string' ? fields.description.trim() : '',
       // De-dupe the resource set so reconciliation math is stable.
-      resources: [...new Set(splitList(fields.resources))],
+      resources: [
+        ...new Set(
+          splitList(fields.resources).map((ref) =>
+            origin && /^00g[a-zA-Z0-9_-]+$/.test(ref) ? origin + '/api/v1/groups/' + ref : ref,
+          ),
+        ),
+      ],
     }
   })
 }

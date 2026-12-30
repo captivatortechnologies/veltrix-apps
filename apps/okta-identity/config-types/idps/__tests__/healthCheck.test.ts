@@ -52,7 +52,7 @@ describe('idps healthCheck', () => {
   })
 
   it('probes the org with the SSWS token before checking any IdP', async () => {
-    await withFetch([ok({ companyName: 'Acme' }), ok([LIVE])], async (calls) => {
+    await withFetch([ok({ id: 'org1', companyName: 'Acme' }), ok([LIVE])], async (calls) => {
       await healthCheck(healthContext({ sections: [idp('Partner OIDC')] }))
 
       expect(calls[0].path).toBe('/org')
@@ -98,7 +98,7 @@ describe('idps healthCheck', () => {
   it('passes a check per declared IdP and scores 100 when all are present', async () => {
     const result = await withFetch(
       [
-        ok({ companyName: 'Acme' }),
+        ok({ id: 'org1', companyName: 'Acme' }),
         ok([LIVE]),
         ok([{ id: 'idp-2', name: 'Corp SAML', type: 'SAML2', status: 'ACTIVE' }]),
       ],
@@ -115,7 +115,7 @@ describe('idps healthCheck', () => {
 
   it('fails the check for a declared IdP that no longer exists in the org', async () => {
     const result = await withFetch(
-      [ok({ companyName: 'Acme' }), ok([LIVE]), EMPTY_LIST],
+      [ok({ id: 'org1', companyName: 'Acme' }), ok([LIVE]), EMPTY_LIST],
       async () =>
         healthCheck(healthContext({ sections: [idp('Partner OIDC'), idp('Corp SAML', 'SAML2')] })),
     )
@@ -130,7 +130,7 @@ describe('idps healthCheck', () => {
 
   it('turns a per-IdP lookup error into a failed check instead of throwing', async () => {
     const result = await withFetch(
-      [ok({ companyName: 'Acme' }), apiError('Insufficient permissions', 403)],
+      [ok({ id: 'org1', companyName: 'Acme' }), apiError('Insufficient permissions', 403)],
       async () => healthCheck(healthContext({ sections: [idp('Partner OIDC')] })),
     )
 
@@ -142,7 +142,7 @@ describe('idps healthCheck', () => {
 
   it('does not accept a case-variant name as the declared IdP', async () => {
     const result = await withFetch(
-      [ok({ companyName: 'Acme' }), ok([{ ...LIVE, name: 'partner oidc' }])],
+      [ok({ id: 'org1', companyName: 'Acme' }), ok([{ ...LIVE, name: 'partner oidc' }])],
       async () => healthCheck(healthContext({ sections: [idp('Partner OIDC')] })),
     )
 
@@ -150,7 +150,7 @@ describe('idps healthCheck', () => {
   })
 
   it('is healthy with just the org probe when the canvas declares no IdPs', async () => {
-    const result = await withFetch([ok({ companyName: 'Acme' })], async (calls) => {
+    const result = await withFetch([ok({ id: 'org1', companyName: 'Acme' })], async (calls) => {
       const res = await healthCheck(healthContext({ sections: [] }))
       expect(calls).toHaveLength(1)
       return res
@@ -162,7 +162,7 @@ describe('idps healthCheck', () => {
   })
 
   it('skips a section with no name or type', async () => {
-    const result = await withFetch([ok({ companyName: 'Acme' })], async (calls) => {
+    const result = await withFetch([ok({ id: 'org1', companyName: 'Acme' })], async (calls) => {
       const res = await healthCheck(
         healthContext({ sections: [{ name: 'Blank', fields: { type: '', name: '' } }] }),
       )

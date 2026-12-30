@@ -41,7 +41,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         const query = upgradeQuery({
           source: String(spec.body.source ?? ''),
           spec: String(spec.body.spec ?? ''),
-          disabled: Boolean(spec.body.disabled),
+          disabled: typeof spec.body.disabled === 'boolean' ? spec.body.disabled : undefined,
         })
         await sendJson('PATCH', `${groupResourcePath(base, group, 'packs')}/${encodeURIComponent(spec.id)}${query}`, headers)
         previous.push({ id: spec.id, group, existed: true, priorSource: existing.source ?? null, priorVersion: existing.version ?? null })

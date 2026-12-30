@@ -128,7 +128,47 @@ export function graylogRequest(
   })
 }
 
+const pagedLists = new Map([
+  ['/api/streams', 'streams'],
+  ['/api/events/definitions', 'event_definitions'],
+  ['/api/events/notifications', 'notifications'],
+  ['/api/system/grok', 'patterns'],
+])
+
+// Graylog 7 uses PageListResponse for streams and events. Grok uses
+// PaginatedResponse, which puts the count and page fields at the top level.
+async function readCollection(url: string, key: string, headers: Record<string,string>, timeoutMs?: number) {
+  const rows: unknown[] = []
+  let expected: number | undefined
+  const ids = new Set<string>()
+  for (let page = 1; page <= 10000; page++) {
+    const endpoint = url + '/paginated?page=' + page + '&per_page=100'
+    const response = await graylogRequest(endpoint, { headers, timeoutMs })
+    if (!response.ok) throw new Error('Graylog list returned HTTP ' + response.status)
+    const result = JSON.parse(response.body)
+    const items = key === 'patterns' ? result?.patterns : result?.elements
+    const meta = key === 'patterns' ? result : result?.pagination
+    const total = meta?.total
+    if (!Array.isArray(items) || !Number.isSafeInteger(total) || total < 0 || meta.page !== page ||
+      (expected !== undefined && expected !== total) || (meta.count !== undefined && meta.count !== items.length)) {
+      throw new Error('Invalid or changing Graylog pagination')
+    }
+    expected = total
+    for (const item of items) {
+      if (!item?.id || ids.has(item.id)) throw new Error('Missing or duplicate Graylog item ID')
+      ids.add(item.id)
+      rows.push(item)
+    }
+    if (rows.length === total) return { [key]: rows }
+    if (!items.length || rows.length > total) throw new Error('Incomplete Graylog collection')
+  }
+  throw new Error('Graylog collection exceeded the page limit')
+}
+
 export async function getJson<T>(url: string, headers: Record<string, string>, timeoutMs?: number): Promise<T> {
+  const target = new URL(url)
+  const key = pagedLists.get(target.pathname)
+  if (key && !target.search) return await readCollection(url, key, headers, timeoutMs) as T
   const res = await graylogRequest(url, { headers, timeoutMs })
   if (!res.ok) throw new Error(`GET ${url} → HTTP ${res.status}: ${res.body.slice(0, 300)}`)
   return JSON.parse(res.body || '{}') as T

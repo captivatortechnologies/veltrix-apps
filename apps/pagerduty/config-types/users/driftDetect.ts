@@ -18,7 +18,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const diffs: DriftDiff[] = []
 
   const built = buildPagerDutyClient(ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const specs = extractUserSpecs(ctx.deployedConfig).filter((s) => s.name && s.email)
@@ -28,7 +28,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     live = await listUsers(client)
   } catch {
-    return { hasDrift: false, diffs } // best-effort: can't read users, no drift asserted
+    return { hasDrift: false, diffs, checked: false } // best-effort: can't read users, no drift asserted
   }
 
   for (const spec of specs) {

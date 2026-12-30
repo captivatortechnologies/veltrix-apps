@@ -136,7 +136,7 @@ export async function criblLogin(base: string, username: string, password: strin
     timeoutMs,
   })
   if (!res.ok) {
-    throw new Error(`Cribl login failed (POST /api/v1/auth/login → HTTP ${res.status}): ${res.body.slice(0, 200)}`)
+    throw new Error(`Cribl login failed (POST /api/v1/auth/login → HTTP ${res.status})`)
   }
   const parsed = (res.body ? JSON.parse(res.body) : {}) as LoginResponse
   if (!parsed.token) throw new Error('Cribl login returned no token.')
@@ -172,7 +172,7 @@ export async function criblConnect(base: string, credential: CredentialRef, time
 
 export async function getJson<T>(url: string, headers: Record<string, string>, timeoutMs?: number): Promise<T> {
   const res = await criblRequest(url, { headers, timeoutMs })
-  if (!res.ok) throw new Error(`GET ${url} → HTTP ${res.status}: ${res.body.slice(0, 300)}`)
+  if (!res.ok) throw new Error(`GET ${url} → HTTP ${res.status}`)
   return JSON.parse(res.body || '{}') as T
 }
 
@@ -189,6 +189,6 @@ export async function sendJson<T>(
     body: body === undefined ? undefined : JSON.stringify(body),
     timeoutMs,
   })
-  if (!res.ok) throw new Error(`${method} ${url} → HTTP ${res.status}: ${res.body.slice(0, 300)}`)
+  if (!res.ok) throw new Error(`${method} ${url} → HTTP ${res.status}`)
   return (res.body ? JSON.parse(res.body) : {}) as T
 }

@@ -254,6 +254,13 @@ describe('extractClaimSpecs', () => {
     expect(specs[0].groupFilterType).toBe('STARTS_WITH')
   })
 
+  it('uses the effective inclusion flag for access tokens only', () => {
+    const specs = extractClaimSpecs(makeCanvas(['resource', 'IDENTITY'].map(claimType => ({
+      name: claimType, fields: { claimType, alwaysIncludeInToken: false },
+    }))))
+    expect(specs.map(spec => spec.alwaysIncludeInToken)).toEqual([true, false])
+  })
+
   it('defaults status to ACTIVE and alwaysIncludeInToken to false when unset', () => {
     const specs = extractClaimSpecs(
       makeCanvas([{ name: 'sec1', fields: { authServerId: 'default', name: 'x' } }]),

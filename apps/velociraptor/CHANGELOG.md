@@ -2,6 +2,21 @@
 
 All notable changes to the Velociraptor app are documented here.
 
+## 0.5.2 — 2026-12-28
+
+- Read nested secret grants by type and recognize user policy metadata in 0.77.6.
+- Refuse writes on a failed inventory read and report incomplete rollback of tool or secret changes.
+- Verify the deployed roles and permissions before removing a newly created account and confirm removal by reading it back.
+
+## 0.5.1 — 2026-12-28
+
+- Verify client and server monitoring after writes, including rollback. Use the flat server artifact list returned by the vendor.
+- Escape apostrophes and literal backslashes in VQL strings.
+- Correct the streaming Query protocol and bundle its schema with sandbox handlers.
+- Read back server metadata and custom artifacts after deployment and rollback. Refuse writes without a rollback baseline.
+- Remove newly created metadata keys on rollback and preserve unrelated keys.
+- Reject duplicate or mismatched artifact names to keep rollback scoped to the deployed definition.
+
 ## 0.5.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

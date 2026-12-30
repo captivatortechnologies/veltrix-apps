@@ -16,7 +16,7 @@ checked, what shipped and what was deliberately left out, with reasons.
 | Configuration type | Orca object | REST endpoints |
 | --- | --- | --- |
 | **Custom Alerts** (`custom-alerts`) | Custom Sonar rules | `POST /api/sonar/rules`, `GET/PUT/DELETE /api/sonar/rules/{id}` |
-| **Business Units** (`business-units`) | Filters | `POST /api/filters`, `GET/PUT/DELETE /api/filters/{id}` |
+| **Business Units** (`business-units`) | Filters | `POST /api/business_units`, `GET/PUT/DELETE /api/business_units/{id}` |
 | **Automations** (`automations`) | Automations | `POST /api/automations`, `GET/PUT/DELETE /api/automations/{id}`, `GET /api/automations?limit=&start_at_index=` (list) |
 | **Discovery Views** (`discovery-views`) | Saved user preferences | `POST /api/user_preferences`, `GET/PUT/DELETE /api/user_preferences/{id}` |
 | **Custom Compliance Frameworks** (`custom-compliance-frameworks`) | Compliance frameworks | `POST /api/compliance/frameworks`, `GET/PUT/DELETE /api/compliance/frameworks/{id}` |
@@ -58,15 +58,7 @@ updated.
 
 ### Business units (filters)
 
-An Orca **business unit** is a named **filter** (`/api/filters`) that scopes
-findings to a set of resources selected by **one** filter type — cloud providers,
-cloud accounts (vendor IDs), custom tags, cloud tags/labels or cloud account tags
-— plus ownership metadata (`business_criticality`, `owner_team`, `application`,
-up to two `contact_emails` and two `deployment_stages`). Orca does **not** allow
-mixing filter types in one unit, so the canvas exposes a filter-type select plus
-a value list; leave it **Org-wide** for a global unit. The server id is
-`filter_id`. (Note: the resource lives under `/api/filters`, **not**
-`/api/business_units`.)
+Orca business units use `/api/business_units`. Veltrix stores the returned `id` and sends a single `config.some` scope with `bu_type` set to `combined_filter`. Select a scope before deploying older drafts. Compound or unreadable scopes stop deployment.
 
 ### Automations
 

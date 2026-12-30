@@ -74,18 +74,31 @@ export interface RetentionBucketRef {
 }
 
 async function listJson<T>(client: QRadarClient, path: string): Promise<T[]> {
+  return await readList<T>(client, path) ?? []
+}
+
+// Drift callers must distinguish an unreadable collection from a verified empty list.
+export async function readList<T>(client: QRadarClient, path: string): Promise<T[] | null> {
   const res = await client.request('GET', path, { range: 'items=0-9999' })
-  if (!res.ok) return []
+  if (!res.ok) return null
   const parsed = parseJson<T[]>(res.body)
-  return Array.isArray(parsed) ? parsed : []
+  return Array.isArray(parsed) ? parsed : null
 }
 
-export function listLogSourceTypes(client: QRadarClient): Promise<LogSourceTypeRef[]> {
-  return listJson<LogSourceTypeRef>(client, '/config/event_sources/log_source_management/log_source_types')
+export function readLogSourceTypes(client: QRadarClient): Promise<LogSourceTypeRef[] | null> {
+  return readList<LogSourceTypeRef>(client, '/config/event_sources/log_source_management/log_source_types')
 }
 
-export function listProtocolTypes(client: QRadarClient): Promise<ProtocolTypeRef[]> {
-  return listJson<ProtocolTypeRef>(client, '/config/event_sources/log_source_management/protocol_types')
+export async function listLogSourceTypes(client: QRadarClient): Promise<LogSourceTypeRef[]> {
+  return await readLogSourceTypes(client) ?? []
+}
+
+export function readProtocolTypes(client: QRadarClient): Promise<ProtocolTypeRef[] | null> {
+  return readList<ProtocolTypeRef>(client, '/config/event_sources/log_source_management/protocol_types')
+}
+
+export async function listProtocolTypes(client: QRadarClient): Promise<ProtocolTypeRef[]> {
+  return await readProtocolTypes(client) ?? []
 }
 
 export function listTenantRefs(client: QRadarClient): Promise<TenantRef[]> {
@@ -96,16 +109,28 @@ export function listUserRoles(client: QRadarClient): Promise<UserRoleRef[]> {
   return listJson<UserRoleRef>(client, '/config/access/user_roles')
 }
 
-export function listLowLevelCategories(client: QRadarClient): Promise<LowLevelCategoryRef[]> {
-  return listJson<LowLevelCategoryRef>(client, '/data_classification/low_level_categories')
+export function readLowLevelCategories(client: QRadarClient): Promise<LowLevelCategoryRef[] | null> {
+  return readList<LowLevelCategoryRef>(client, '/data_classification/low_level_categories')
 }
 
-export function listLogSourceGroups(client: QRadarClient): Promise<LogSourceGroupRef[]> {
-  return listJson<LogSourceGroupRef>(client, '/config/event_sources/log_source_management/log_source_groups')
+export async function listLowLevelCategories(client: QRadarClient): Promise<LowLevelCategoryRef[]> {
+  return await readLowLevelCategories(client) ?? []
 }
 
-export function listTaggedFieldCategories(client: QRadarClient): Promise<TaggedFieldCategoryRef[]> {
-  return listJson<TaggedFieldCategoryRef>(client, '/ariel/taggedfieldcategories')
+export function readLogSourceGroups(client: QRadarClient): Promise<LogSourceGroupRef[] | null> {
+  return readList<LogSourceGroupRef>(client, '/config/event_sources/log_source_management/log_source_groups')
+}
+
+export async function listLogSourceGroups(client: QRadarClient): Promise<LogSourceGroupRef[]> {
+  return await readLogSourceGroups(client) ?? []
+}
+
+export function readTaggedFieldCategories(client: QRadarClient): Promise<TaggedFieldCategoryRef[] | null> {
+  return readList<TaggedFieldCategoryRef>(client, '/ariel/taggedfieldcategories')
+}
+
+export async function listTaggedFieldCategories(client: QRadarClient): Promise<TaggedFieldCategoryRef[]> {
+  return await readTaggedFieldCategories(client) ?? []
 }
 
 /** Event retention buckets are read-only here (no create endpoint); used only to

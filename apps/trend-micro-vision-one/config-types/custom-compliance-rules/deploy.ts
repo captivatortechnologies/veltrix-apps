@@ -1,34 +1,19 @@
 import type { DeployContext, DeployResult } from '@veltrixsecops/app-sdk'
-import { buildVisionOneClient, visionOneWriteError, type VisionOneClient } from '../../lib/visionOneApi'
+import { buildVisionOneClient, visionOneWriteError } from '../../lib/visionOneApi'
 import {
   CUSTOM_RULE_ENDPOINTS,
   buildCustomRuleBody,
   customRuleItemPath,
   extractCustomRuleFields,
-  findRuleByName,
   parseJsonArray,
-  ruleIdFromResponse,
-  rulesFromResponse,
   type CustomRule,
 } from './_shared'
 
-/**
- * Deploy Cloud Risk Management custom rules over the Trend Vision One BETA API,
- * reconciled BY NAME (the config-as-code identity, since the rule id is
- * server-assigned):
- *   list:   GET    beta/cloudPosture/customRules            → identity match
- *   update: PATCH  beta/cloudPosture/customRules/{id}        when found
- *   create: POST   beta/cloudPosture/customRules             when not found
- *
- * When a create response does not carry the new rule's id, this falls back to
- * re-listing and matching by name so rollback can still target it for delete.
- *
- * rollbackData.previous carries every change made (the prior full rule body for
- * rules we UPDATED, the new id for rules we CREATED) so rollback can fully undo
- * a partial deploy.
- */
+import { createdRuleId, readRule, targets } from './identity'
+import validate from './validate'
 
 export interface CustomRuleRollbackEntry {
+  itemId?: string
   name: string
   /** Prior full rule body when we UPDATED an existing rule (restore target); null when we CREATED it. */
   prior: CustomRule | null
@@ -36,26 +21,8 @@ export interface CustomRuleRollbackEntry {
   createdId: string | null
 }
 
-/** Best-effort read of the live custom-rule list for identity matching. */
-async function listRules(client: VisionOneClient): Promise<CustomRule[]> {
-  try {
-    const res = await client.getBeta(CUSTOM_RULE_ENDPOINTS.list)
-    if (!res.ok) return []
-    return rulesFromResponse(res.json)
-  } catch {
-    return []
-  }
-}
-
-/** Re-list and match by name when a create response did not carry the new id. */
-async function resolveCreatedId(client: VisionOneClient, name: string): Promise<string | null> {
-  const live = await listRules(client)
-  return findRuleByName(live, name)?.id ?? null
-}
-
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {
-  const { component, credential, settings, canvas } = ctx
-  const items = canvas.items ?? canvas.sections ?? []
+  const { component, credential, settings } = ctx
 
   if (!credential) {
     return { success: false, message: 'Missing credential for custom-rule deployment' }
@@ -71,18 +38,20 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   const applied: string[] = []
 
   try {
-    const live = await listRules(client)
-
-    for (const item of items) {
+    const validation = await validate(ctx)
+    if (!validation.valid) throw Error(validation.errors[0]?.message || 'Invalid rule.')
+    const planned = []
+    for (const { item, id } of await targets(ctx)) {
+      planned.push({ item, match: id ? await readRule(client, id) : null })
+    }
+    for (const { item, match } of planned) {
       const fields = extractCustomRuleFields(item.fields)
-      if (!fields.name) continue
 
       const { value: attributes } = parseJsonArray(fields.attributesRaw, 'Attributes')
       const { value: eventRules } = parseJsonArray(fields.eventRulesRaw, 'Event rules')
-      if (!attributes || !eventRules) continue // malformed JSON — validate() should have already caught this
+      if (!attributes || !eventRules) throw Error('Invalid custom rule JSON.')
 
       const body = buildCustomRuleBody(fields, attributes, eventRules)
-      const match = findRuleByName(live, fields.name)
 
       if (match?.id) {
         const res = await client.patchBeta(customRuleItemPath(match.id), body)
@@ -95,7 +64,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
             rollbackData: { previous },
           }
         }
-        previous.push({ name: fields.name, prior: match, createdId: null })
+        previous.push({ itemId: item.id, name: fields.name, prior: match, createdId: null })
       } else {
         const res = await client.postBeta(CUSTOM_RULE_ENDPOINTS.create, body)
         const error = visionOneWriteError(res)
@@ -107,15 +76,22 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
             rollbackData: { previous },
           }
         }
-        const createdId = ruleIdFromResponse(res.json) ?? (await resolveCreatedId(client, fields.name))
-        previous.push({ name: fields.name, prior: null, createdId })
+        const createdId = createdRuleId(res, built.baseUrl)
+        previous.push({ itemId: item.id, name: fields.name, prior: null, createdId })
+        if (!createdId)
+          throw Error('Rule created without a reliable ID. Check Vision One before retrying or rolling back.')
       }
 
       applied.push(fields.name)
     }
 
     if (applied.length === 0) {
-      return { success: true, message: 'No custom rules to apply.', artifacts: { applied: [] }, rollbackData: { previous: [] } }
+      return {
+        success: true,
+        message: 'No custom rules to apply.',
+        artifacts: { applied: [] },
+        rollbackData: { previous: [] },
+      }
     }
 
     return {

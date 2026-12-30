@@ -72,6 +72,9 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 
       // Re-parse the JSON blobs here (validated upstream) to build the API body
       // and to fail loudly rather than send malformed content.
+      if (['ACCESS_POLICY', 'PROFILE_ENROLLMENT'].includes(spec.type) && spec.groupIncludeIds.length) {
+        throw Error('Scope app and profile enrollment policies through their rules or app assignments.')
+      }
       const settings = resolveSettings(spec)
       const rules = resolveRules(spec, label)
 
@@ -109,6 +112,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         }
       } else {
         const res = await client.request('POST', '/policies', {
+          ...(spec.status === 'INACTIVE' ? { query: { activate: false } } : {}),
           body: buildPolicyBody(spec, settings),
         })
         if (!res.ok) {

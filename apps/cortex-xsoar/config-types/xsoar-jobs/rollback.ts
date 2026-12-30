@@ -20,13 +20,15 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
     return { success: false, message: 'No previous state available for rollback' }
   }
 
+  if (previousState.some(entry => entry.existed ? !entry.prior || client.publicJobs : !entry.id))
+    return { success: false, message: 'Cannot safely restore this XSOAR job snapshot. Check the job ID and gateway.' }
   const reverted: string[] = []
 
   try {
     for (const entry of [...previousState].reverse()) {
       if (!entry.existed) {
         if (entry.id) {
-          const res = await client.request('DELETE', `/jobs/${entry.id}`)
+          const res = await client.request('DELETE', `/jobs/${encodeURIComponent(entry.id)}`)
           if (res.status !== 404 && !res.ok) {
             throw new Error(`Failed to delete job "${entry.name}": ${xsoarErrorMessage(res)}`)
           }

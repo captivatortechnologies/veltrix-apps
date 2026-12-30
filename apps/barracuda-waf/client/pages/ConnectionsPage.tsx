@@ -5,7 +5,7 @@ import { ConnectionsManager } from '@veltrixsecops/app-sdk/connections'
  * Barracuda WAF-as-a-Service — Connections. Thin wrapper over the shared SDK
  * `<ConnectionsManager>`. Barracuda authenticates with a Barracuda Cloud
  * Control admin email + password (exchanged for a short-lived session token
- * via POST /api_login/); the connection's paired component's hostname is the
+ * via POST /api_login); the connection's paired component's hostname is the
  * WAF-as-a-Service Application name this connection reaches.
  */
 export default function ConnectionsPage() {

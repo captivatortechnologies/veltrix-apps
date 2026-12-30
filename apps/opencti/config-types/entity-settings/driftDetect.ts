@@ -16,8 +16,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildOpenctiUrl(component, connectivity, connectivityProvider)
   const headers = buildAuthHeader(credential)
@@ -31,6 +32,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       const data = await graphql<{ entitySettingByType?: OpenctiEntitySetting | null }>(base, headers, LOOKUP_ENTITY_SETTING_QUERY, { targetType })
       match = data?.entitySettingByType ?? null
     } catch {
+      incomplete = true
       continue // best-effort: can't read this one, no drift asserted for it
     }
     if (!match) continue
@@ -47,5 +49,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

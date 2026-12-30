@@ -1,6 +1,6 @@
 id: okta-identity
 name: Okta
-version: "1.13.0"
+version: "1.14.0"
 vendor: Veltrix
 description: >
   Manage Okta configuration as code through the Okta Management API. Covers
@@ -83,6 +83,15 @@ permissions:
     - resource: apps
       actions: [read, write, delete]
       description: Manage Okta application integrations
+    - resource: group-push
+      actions: [read, write, delete]
+      description: Stage inactive mappings to existing downstream groups. No downstream groups are created or deleted.
+    - resource: app-user-assignments
+      actions: [read, write, delete]
+      description: Assign users directly without changing group-derived access.
+    - resource: app-scope-grants
+      actions: [read, write, delete]
+      description: Grant read-only Okta scopes to an OAuth client.
     - resource: app-group-assignments
       actions: [read, write, delete]
       description: Manage Okta application group assignments
@@ -437,6 +446,63 @@ pipeline:
         requiresCredential: true
         requiresConnectivity: false
 
+    - id: group-push
+      group: "Applications"
+      name: Group Push mappings
+      description: Stage inactive mappings to existing downstream groups. No downstream groups are created or deleted.
+      canvasTemplate: config-types/group-push/canvas.yaml
+      defaultConfig: config-types/group-push/defaults.yaml
+      handlers:
+        validate: config-types/group-push/validate
+        deploy: config-types/group-push/deploy
+        rollback: config-types/group-push/rollback
+        healthCheck: config-types/group-push/healthCheck
+        driftDetect: config-types/group-push/driftDetect
+        getStatus: config-types/group-push/getStatus
+        options: config-types/group-push/options
+      targets:
+        componentTypes: [okta-org]
+        requiresCredential: true
+        requiresConnectivity: false
+
+    - id: app-user-assignments
+      group: "Applications"
+      name: Direct app assignments
+      description: Assign users directly without changing group-derived access.
+      canvasTemplate: config-types/app-user-assignments/canvas.yaml
+      defaultConfig: config-types/app-user-assignments/defaults.yaml
+      handlers:
+        validate: config-types/app-user-assignments/validate
+        deploy: config-types/app-user-assignments/deploy
+        rollback: config-types/app-user-assignments/rollback
+        healthCheck: config-types/app-user-assignments/healthCheck
+        driftDetect: config-types/app-user-assignments/driftDetect
+        getStatus: config-types/app-user-assignments/getStatus
+        options: config-types/app-user-assignments/options
+      targets:
+        componentTypes: [okta-org]
+        requiresCredential: true
+        requiresConnectivity: false
+
+    - id: app-scope-grants
+      group: "Applications"
+      name: OAuth scope grants
+      description: Grant read-only Okta scopes to an OAuth client.
+      canvasTemplate: config-types/app-scope-grants/canvas.yaml
+      defaultConfig: config-types/app-scope-grants/defaults.yaml
+      handlers:
+        validate: config-types/app-scope-grants/validate
+        deploy: config-types/app-scope-grants/deploy
+        rollback: config-types/app-scope-grants/rollback
+        healthCheck: config-types/app-scope-grants/healthCheck
+        driftDetect: config-types/app-scope-grants/driftDetect
+        getStatus: config-types/app-scope-grants/getStatus
+        options: config-types/app-scope-grants/options
+      targets:
+        componentTypes: [okta-org]
+        requiresCredential: true
+        requiresConnectivity: false
+
     - id: app-group-assignments
       group: "Applications"
       name: App Group Assignments
@@ -560,6 +626,7 @@ pipeline:
         healthCheck: config-types/resource-sets/healthCheck
         driftDetect: config-types/resource-sets/driftDetect
         getStatus: config-types/resource-sets/getStatus
+        options: config-types/resource-sets/options
       targets:
         componentTypes: [okta-org]
         requiresCredential: true
@@ -805,8 +872,7 @@ hooks:
   onInstall: hooks/onInstall
   onUninstall: hooks/onUninstall
 
-# Connection-level connectivity test: verifies a Connection's org domain + SSWS
-# API token against the Okta Management API (GET /api/v1/org).
+# Verify the org using an SSWS or OAuth credential (GET /api/v1/org).
 connectivity:
   testHandler: handlers/testConnection
 
@@ -819,10 +885,13 @@ connection:
   onboarding:
     provider: oauth2-auth-code
     label: "Connect Okta (OAuth)"
+    description: "Enter your org domain (for example, acme.okta.com). To reconnect or enable automatic renewal, use the same name and environment. Finish verification in this browser."
     params:
+      allowedHosts: ['.okta.com', '.oktapreview.com', '.okta-emea.com']
       authorizeUrl: "https://{okta_org}/oauth2/v1/authorize"
       tokenUrl: "https://{okta_org}/oauth2/v1/token"
       scopes:
+        - okta.orgs.read
         - okta.groups.manage
         - okta.users.manage
         - okta.apps.manage

@@ -3,7 +3,7 @@
 //
 // Auth is a token (fine-grained PAT, classic PAT, or GitHub App installation
 // token) sent as `Authorization: Bearer <token>`. Every request also carries the
-// version pin `X-GitHub-Api-Version: 2022-11-28` (the stable default), the
+// version pin `X-GitHub-Api-Version: 2026-03-10` on GitHub.com, the
 // `Accept: application/vnd.github+json` media type, and a `User-Agent` — GitHub
 // rejects requests without a User-Agent with 403.
 //
@@ -36,8 +36,13 @@ import type { CredentialRef } from '@veltrixsecops/app-sdk'
 
 /** GitHub.com REST base. */
 export const GITHUB_CLOUD_API = 'https://api.github.com'
-/** Stable, default X-GitHub-Api-Version (fully supported; requests without it default here). */
-export const GITHUB_API_VERSION = '2022-11-28'
+/** Versioned GitHub.com contract. Preserve compatibility with self-hosted GHES. */
+export const GITHUB_API_VERSION = '2026-03-10'
+export const GHES_API_VERSION = '2022-11-28'
+export function githubApiVersion(baseUrl: string) {
+  const origin = new URL(baseUrl).origin
+  return origin === GITHUB_CLOUD_API ? GITHUB_API_VERSION : GHES_API_VERSION
+}
 /** GitHub rejects API requests that carry no User-Agent (HTTP 403). */
 export const GITHUB_USER_AGENT = 'veltrix-github-advanced-security'
 
@@ -126,7 +131,7 @@ export class GithubClient {
         headers: {
           Authorization: `Bearer ${this.token}`,
           Accept: 'application/vnd.github+json',
-          'X-GitHub-Api-Version': GITHUB_API_VERSION,
+          'X-GitHub-Api-Version': githubApiVersion(this.baseUrl),
           'User-Agent': GITHUB_USER_AGENT,
           ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
         },

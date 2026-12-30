@@ -44,6 +44,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const headers = basicAuthHeader(cred)
   const opts = { timeoutMs: settings.timeoutMs, verifyTls: settings.verifyTls }
   const specs = extractRuleSetSpecs(ctx.deployedConfig).filter((s) => s.name && !s.scopeLabelsError && !s.rulesError)
+  let incomplete = false
   const diffs: Diffs = []
   if (specs.length === 0) return { hasDrift: false, diffs: [] }
 
@@ -59,7 +60,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       getJson<LiveRuleSet[]>(`${base}${secPolicyDraftPath(settings, 'rule_sets')}?max_results=${LIST_MAX_RESULTS}`, headers, opts),
     ])
   } catch {
-    return { hasDrift: false, diffs: [] }
+    return { hasDrift: false, diffs: [], checked: false }
   }
 
   const resolvers: Resolvers = {
@@ -99,6 +100,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     try {
       liveRules = await getJson<Array<Record<string, unknown>>>(`${base}${live.href}/sec_rules?max_results=${LIST_MAX_RESULTS}`, headers, opts)
     } catch {
+      incomplete = true
       continue
     }
     const liveSignatures = new Set(liveRules.map((r) => liveRuleSignature(r)))
@@ -116,5 +118,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

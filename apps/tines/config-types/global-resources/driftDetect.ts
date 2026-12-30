@@ -12,9 +12,10 @@ import { listGlobalResources } from './deploy'
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
   const built = buildTinesClient(ctx.component?.hostname, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const specs = extractGlobalResourceSpecs(ctx.deployedConfig).filter((s) => s.name && s.teamId)
@@ -28,6 +29,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
         live = await listGlobalResources(client, spec.teamId)
         cache.set(spec.teamId, live)
       } catch {
+        checkedAll = false
         continue
       }
     }
@@ -43,5 +45,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

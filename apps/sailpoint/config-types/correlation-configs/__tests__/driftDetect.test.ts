@@ -1,19 +1,39 @@
-// driftDetect for ISC account correlation configurations.
-//
-// The attribute list is compared as a whole, key order ignored, so re-serialisation
-// by ISC does not read as drift — a changed correlation attribute does.
-
-import { registerCollectionDriftContract } from '../../../lib/__tests__/collectionContracts'
-import driftDetect from '../driftDetect'
-import { NAME, configItem, inSyncCorrelationConfig } from './fixtures'
-
-registerCollectionDriftContract({
-  label: 'correlation-configs',
-  handler: driftDetect,
-  listPath: '/v3/correlation-config',
-  item: configItem(),
-  matchingLive: inSyncCorrelationConfig(),
-  driftedLive: inSyncCorrelationConfig({ attributes: [{ property: 'email', value: 'personalEmail' }] }),
-  driftedField: `${NAME}.attributes`,
-  absentField: NAME,
-})
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  TOKEN,
+  recordFetch,
+  vendorCalls,
+  pathOf,
+  bodyOf,
+  resource,
+  iscError,
+  ok,
+  writeCalls,
+  deployContext,
+  rollbackContext,
+  driftContext,
+  healthContext,
+  canvas,
+} from '../../../lib/__tests__/fakeIsc'
+import { configItem, inSyncCorrelationConfig, liveCorrelationConfig, PRIOR } from './fixtures'
+const path = '/v2026/sources/source-1/correlation-config'
+import drift from '../driftDetect'
+for (const [state, reply] of [
+  ['match', resource(inSyncCorrelationConfig())],
+  ['changed', resource(liveCorrelationConfig())],
+  ['unknown', iscError(403, 'denied')],
+  ['invalid', resource({})],
+] as const)
+  test('source correlation ' + state, async () => {
+    const { calls, restore } = recordFetch([TOKEN, reply])
+    try {
+      const result = await drift(driftContext([configItem()]))
+      assert.equal(result.hasDrift, state === 'changed')
+      assert.equal(result.checked, ['match', 'changed'].includes(state))
+      assert.equal(pathOf(vendorCalls(calls)[0]), path)
+      assert.equal(writeCalls(calls).length, 0)
+    } finally {
+      restore()
+    }
+  })

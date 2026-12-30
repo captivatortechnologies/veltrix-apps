@@ -10,6 +10,7 @@ import { getProfile } from '../lib/config.mjs'
 import {
   createSandbox,
   listSandboxes,
+  listTargets,
   deleteSandbox,
   runHandler,
   resolveSandboxByName,
@@ -146,7 +147,7 @@ export async function sandboxRunCommand(name, configTypeId, handler, options) {
   try {
     const sandbox = await mustResolveSandbox(profile, name)
     console.log(c.dim(`Running ${configTypeId}:${handler} in sandbox ${sandbox.name}…`))
-    const result = await runHandler(profile, sandbox.id, configTypeId, handler)
+    const result = await runHandler(profile, sandbox.id, configTypeId, handler, options.target)
     printRunResult(result, { configTypeId, handler })
     // exitCode (not process.exit) — exiting with live keep-alive sockets
     // trips a libuv assertion on Windows.
@@ -160,6 +161,24 @@ export async function sandboxRunCommand(name, configTypeId, handler, options) {
       process.exitCode = 1
       return
     }
+    failWith(error)
+  }
+}
+
+export async function sandboxTargetsCommand(name, options) {
+  const profile = requireProfile(options)
+  try {
+    const sandbox = await mustResolveSandbox(profile, name)
+    const targets = await listTargets(profile, sandbox.id)
+    if (!targets.length) {
+      console.log('No compatible targets. Tag a test component "sandbox" and try again.')
+      return
+    }
+    renderTable(
+      ['COMPONENT ID', 'TARGET', 'CONFIGURATION TYPES'],
+      targets.map(t => [t.id, t.hostname + (t.port ? ':' + t.port : ''), t.configTypeIds.join(', ')]),
+    )
+  } catch (error) {
     failWith(error)
   }
 }

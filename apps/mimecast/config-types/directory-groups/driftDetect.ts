@@ -16,11 +16,13 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
 
   const specs = extractDirectoryGroupSpecs(ctx.deployedConfig).filter((s) => s.description)
 
+  let incomplete = false
   const diffs: Diffs = []
   for (const spec of specs) {
     const resp = await client.request(FIND, { query: spec.description })
     const desc = spec.description.toLowerCase()
-    const groups = resp.ok ? extractGroups(resp.data) : []
+    if (!resp.ok) { incomplete = true; continue }
+    const groups = extractGroups(resp.data)
     const found: LiveGroup | undefined = spec.parentId
       ? groups.find((g) => (g.description ?? '').toLowerCase() === desc && g.parentId === spec.parentId)
       : groups.find((g) => (g.description ?? '').toLowerCase() === desc)
@@ -31,7 +33,8 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
 
     const membersResp = await client.request(GET_MEMBERS, { id: found.id })
-    const live = new Set(membersResp.ok ? extractMembers(membersResp.data).map(liveMemberIdentity) : [])
+    if (!membersResp.ok) { incomplete = true; continue }
+    const live = new Set(extractMembers(membersResp.data).map(liveMemberIdentity))
     const desired = spec.members.map(memberIdentity)
     const missing = desired.filter((id) => !live.has(id))
     if (missing.length) {
@@ -39,5 +42,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

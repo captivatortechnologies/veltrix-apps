@@ -5,9 +5,10 @@ import { ENTRA_OPERATIONS } from '../../lib/operationDefinitions'
 import { operationAction, operationConfirmation, retypedTargetField, targetRetyped } from '../../lib/operationConfirmation'
 import { columnLabel } from '../../lib/reportFormat'
 import { useEntraConnections } from '../hooks/useEntraConnections'
+import { DefinitionFields, DefinitionSearch } from '../components/DefinitionSearch'
 import { ConnectionSelect } from '../components/ConnectionSelect'
 import { OperationFieldInput } from '../components/OperationFieldInput'
-import { FORM_STACK, PAGE_STACK } from '../components/layout'
+import { PAGE_STACK } from '../components/layout'
 
 const APP_ID = 'microsoft-entra-id'
 const OPERATION_OPTIONS = ENTRA_OPERATIONS.map((operation) => ({ value: operation.id, label: operation.name }))
@@ -67,46 +68,49 @@ export default function OperationsPage() {
       />
       <Card>
         <CardBody>
-          <form onSubmit={run} style={FORM_STACK} aria-label="Operation">
-            <ConnectionSelect id="operation-connection" accessibleName="Operation connection" source={source} value={credentialId} onChange={setCredentialId} />
-            <Select
-              label="Operation"
-              id="operation-kind"
-              aria-label="Operation"
-              value={operationId}
-              onChange={chooseOperation}
-              options={OPERATION_OPTIONS}
-              helperText={`${definition.description} Needs the Microsoft Graph application permission ${definition.permission}.`}
-            />
-            {definition.fields.map((field) => (
-              <OperationFieldInput key={field.key} field={field} value={params[field.key]} onChange={(value) => setParams((previous) => ({ ...previous, [field.key]: value }))} />
-            ))}
-            <Can
-              resource={definition.resource}
-              action={action}
-              fallback={
-                <Alert variant="info" title="Read-only access">
-                  Your role cannot run this operation. It needs the {action} permission on {definition.resource}.
-                </Alert>
-              }
-            >
-              {retypeField ? (
-                <Input
-                  id="operation-retype-target"
-                  label={`Type the ${retypeField.label} again to confirm`}
-                  helperText="This operation cannot be undone or restored, so it asks for the target twice."
-                  required
-                  autoComplete="off"
-                  value={retyped}
-                  onChange={(event) => setRetyped(event.target.value)}
-                />
-              ) : null}
-              <div>
-                <Button type="submit" variant={action === 'delete' ? 'danger' : 'primary'} isLoading={busy} loadingText="Submitting…" disabled={!ready}>
-                  Run operation
-                </Button>
-              </div>
-            </Can>
+          <DefinitionSearch label="operations" definitions={ENTRA_OPERATIONS} disabled={busy} onChoose={chooseOperation} />
+          <form aria-busy={busy} onSubmit={run} aria-label="Operation">
+            <DefinitionFields busy={busy}>
+              <ConnectionSelect id="operation-connection" accessibleName="Operation connection" source={source} value={credentialId} onChange={(id) => { setCredentialId(id); setParams({}); setOutcome(null); setRetyped('') }} />
+              <Select
+                label="Operation"
+                id="operation-kind"
+                aria-label="Operation"
+                value={operationId}
+                onChange={chooseOperation}
+                options={OPERATION_OPTIONS}
+                helperText={`${definition.description} Needs the Microsoft Graph application permission ${definition.permission}.`}
+              />
+              {definition.fields.map((field) => (
+                <OperationFieldInput key={field.key} field={field} value={params[field.key]} onChange={(value) => setParams((previous) => ({ ...previous, [field.key]: value }))} />
+              ))}
+              <Can
+                resource={definition.resource}
+                action={action}
+                fallback={
+                  <Alert variant="info" title="Read-only access">
+                    Your role cannot run this operation. It needs the {action} permission on {definition.resource}.
+                  </Alert>
+                }
+              >
+                {retypeField ? (
+                  <Input
+                    id="operation-retype-target"
+                    label={`Type the ${retypeField.label} again to confirm`}
+                    helperText="This operation cannot be undone or restored, so it asks for the target twice."
+                    required
+                    autoComplete="off"
+                    value={retyped}
+                    onChange={(event) => setRetyped(event.target.value)}
+                  />
+                ) : null}
+                <div>
+                  <Button type="submit" variant={action === 'delete' ? 'danger' : 'primary'} isLoading={busy} loadingText="Submitting…" disabled={!ready}>
+                    Run operation
+                  </Button>
+                </div>
+              </Can>
+            </DefinitionFields>
           </form>
         </CardBody>
       </Card>

@@ -3,6 +3,12 @@
 All notable changes to the Orca Security app are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-29
+
+- Reuse IDs returned by the current target before the deployment is marked successful.
+
+- Move business units to the current scoped API. Refuse unscoped drafts, ambiguous updates and obsolete rollback snapshots.
+
 ## 0.4.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

@@ -82,7 +82,12 @@ describe('panorama lib — parsing', () => {
   })
 
   it('returns an empty array for a collection with no entries', () => {
-    expect(parseEntries(JSON.stringify({ result: {} })).value).toEqual([])
+    expect(parseEntries(JSON.stringify({ result: {'@count':'0'} })).value).toEqual([])
+    for (const bad of ['', '{}', '{"result":{}}', '{"result":{"entry":[null]}}', '{"result":{"entry":{"@name":9}}}',
+      '{"result":{"entry":[{"@name":"x"},{"@name":"X"}]}}','{"result":{"@count":-1,"entry":[]}}']) {
+      expect(parseEntries(bad).error).toBeTruthy()
+      expect(parseEntries(bad).value).toBeNull()
+    }
   })
 
   it('reports invalid JSON without throwing', () => {

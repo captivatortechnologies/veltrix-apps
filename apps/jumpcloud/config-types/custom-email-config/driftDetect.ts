@@ -12,10 +12,11 @@ const COMPARED_FIELDS = ['subject', 'title', 'header', 'body', 'button', 'nextSt
  * raising a false positive.
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
+  let incomplete = false
   const diffs: DriftDiff[] = []
 
   const built = buildJumpCloudClient(ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const specs = extractCustomEmailSpecs(ctx.deployedConfig).filter((s) => s.type)
@@ -23,8 +24,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   for (const spec of specs) {
     let live
     try {
-      live = await getCustomEmailByType(client, spec.type)
+      live = await getCustomEmailByType(client, spec.type, true)
     } catch {
+      incomplete = true
       continue // best-effort — skip what we can't read
     }
     if (!live) {
@@ -41,5 +43,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

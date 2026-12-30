@@ -18,7 +18,7 @@ const CONNECT_DENIED_REASON = "Your role can't connect accounts for this app."
 const OAUTH_UNAVAILABLE_NOTE =
   "OAuth integration isn't available for this app — connect with a username/password or API token."
 
-const noteStyle: React.CSSProperties = { margin: 0, fontSize: 12, textAlign: 'right', maxWidth: 420 }
+const noteStyle: React.CSSProperties = { margin: 0, fontSize: 12, maxWidth: 420 }
 
 /**
  * The card's entry points: Refresh, one "Connect …" button per onboarding
@@ -44,8 +44,8 @@ export function ConnectionsHeaderActions({
   const connectReasonId = readOnly ? readOnlyId : `${baseId}-connect-denied`
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, gap: 6 }}>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-start' }}>
         <Button variant="secondary" size="sm" onClick={onRefresh} isLoading={isLoading}>
           Refresh
         </Button>

@@ -28,9 +28,9 @@ export interface AgentExclusionSpec {
   /** Cloud scanner id the exclusion lives under (path segment); defaults to "1". */
   scannerId: string
   description?: string
-  /** Comma-separated string of IPs / ranges / CIDRs / FQDNs (API shape). */
+  /** Retain legacy draft values to reject unsupported member targeting. */
   members: string
-  /** false = an "Always On" exclusion (schedule collapses to {enabled:false}). */
+  /** The full schedule is required even when disabled. */
   enabled: boolean
   starttime?: string
   endtime?: string
@@ -44,7 +44,7 @@ export interface AgentExclusionSpec {
 
 /**
  * Shape of an agent exclusion returned by
- * GET /scanners/{scannerId}/agent-exclusions and .../agent-exclusions/{id}.
+ * GET /scanners/{scannerId}/agents/exclusions and .../agents/exclusions/{id}.
  */
 export interface LiveAgentExclusion {
   id?: number | string
@@ -96,7 +96,10 @@ function normalizeMembers(value: unknown): string {
     : typeof value === 'string'
       ? value.split(/[\n,]/)
       : []
-  return parts.map((p) => p.trim()).filter(Boolean).join(',')
+  return parts
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .join(',')
 }
 
 /**
@@ -110,7 +113,10 @@ function normalizeWeekdays(value: unknown): string {
     : typeof value === 'string'
       ? value.split(/[\s,]+/)
       : []
-  return parts.map((p) => p.trim().toUpperCase()).filter(Boolean).join(',')
+  return parts
+    .map((p) => p.trim().toUpperCase())
+    .filter(Boolean)
+    .join(',')
 }
 
 /** Each canvas item describes one Tenable agent scan exclusion. */
@@ -127,21 +133,13 @@ export function extractAgentExclusionSpecs(canvas: CanvasSnapshot): AgentExclusi
         ? fields.description.trim()
         : undefined
     const starttime =
-      typeof fields.starttime === 'string' && fields.starttime.trim()
-        ? fields.starttime.trim()
-        : undefined
+      typeof fields.starttime === 'string' && fields.starttime.trim() ? fields.starttime.trim() : undefined
     const endtime =
-      typeof fields.endtime === 'string' && fields.endtime.trim()
-        ? fields.endtime.trim()
-        : undefined
+      typeof fields.endtime === 'string' && fields.endtime.trim() ? fields.endtime.trim() : undefined
     const timezone =
-      typeof fields.timezone === 'string' && fields.timezone.trim()
-        ? fields.timezone.trim()
-        : undefined
+      typeof fields.timezone === 'string' && fields.timezone.trim() ? fields.timezone.trim() : undefined
     const freq =
-      typeof fields.freq === 'string' && fields.freq.trim()
-        ? fields.freq.trim().toUpperCase()
-        : undefined
+      typeof fields.freq === 'string' && fields.freq.trim() ? fields.freq.trim().toUpperCase() : undefined
     const byweekday = normalizeWeekdays(fields.byweekday) || undefined
 
     return {
@@ -167,8 +165,7 @@ export function extractAgentExclusionSpecs(canvas: CanvasSnapshot): AgentExclusi
 /**
  * Validate agent exclusion configurations against Agent Exclusions API
  * constraints: naming, member targeting, and the schedule shape (datetime
- * format, frequency enum, interval/day-of-month ranges, weekday tokens). A
- * disabled ("Always On") exclusion skips all schedule validation.
+ * format, frequency enum, interval/day-of-month ranges, weekday tokens).
  */
 export default async function validate(ctx: PipelineContext): Promise<ValidationResult> {
   const errors: ValidationResult['errors'] = []
@@ -208,20 +205,23 @@ export default async function validate(ctx: PipelineContext): Promise<Validation
       seenNames.add(key)
     }
 
-    // members — required unless the exclusion is disabled ("Always On")
-    if (spec.enabled && !spec.members) {
+    if (!/^[1-9][0-9]*$/.test(spec.scannerId)) {
       errors.push({
-        field: `${prefix}.members`,
-        message: 'At least one member (IP, range, CIDR or FQDN) is required for an enabled exclusion',
-        code: 'required',
+        field: prefix + '.scannerId',
+        message: 'Use a positive numeric scanner ID',
+        code: 'invalid_scanner_id',
+      })
+    }
+    if (spec.members) {
+      errors.push({
+        field: prefix + '.members',
+        message:
+          'Tenable agent exclusions cannot target specific members. Use scan exclusions for asset targets.',
+        code: 'unsupported_members',
       })
     }
 
-    // Schedule constraints only apply when the schedule is enabled — a disabled
-    // exclusion collapses to {enabled:false} and ignores the window/recurrence.
-    if (!spec.enabled) continue
-
-    // starttime / endtime — required and format-checked when enabled
+    // starttime / endtime — required and format-checked for every schedule
     validateDatetime(errors, `${prefix}.starttime`, 'Start time', spec.starttime)
     validateDatetime(errors, `${prefix}.endtime`, 'End time', spec.endtime)
     if (
@@ -294,6 +294,10 @@ function validateDatetime(
   if (!value) {
     errors.push({ field, message: `${label} is required when the schedule is enabled`, code: 'required' })
   } else if (!DATETIME_PATTERN.test(value)) {
-    errors.push({ field, message: `${label} must be in YYYY-MM-DD HH:MM:SS format`, code: 'invalid_datetime' })
+    errors.push({
+      field,
+      message: `${label} must be in YYYY-MM-DD HH:MM:SS format`,
+      code: 'invalid_datetime',
+    })
   }
 }

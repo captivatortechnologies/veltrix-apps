@@ -197,6 +197,15 @@ describe('profile-mappings deploy', () => {
     expect(result.message).toMatch(/Ambiguous: 2 profile mappings match/)
   })
 
+  it('rejects a different profile pair before posting a change', async () => {
+    await withFetch([ok([RESOLVED]), ok({ ...FULL_MAPPING, source: { id: 'otyOTHER' } })], async (calls) => {
+      const res = await deploy(deployContext({ sections: [mapping()] }))
+      expect(res.success).toBe(false)
+      expect(res.message).toMatch(/different source or target/)
+      expect(writeCalls(calls)).toHaveLength(0)
+    })
+  })
+
   it('fails when the resolved mapping carries no id', async () => {
     const result = await withFetch([ok([{ source: { id: '0oaHRAPP' } }])], async (calls) => {
       const res = await deploy(deployContext({ sections: [mapping()] }))

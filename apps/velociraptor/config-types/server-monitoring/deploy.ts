@@ -5,7 +5,7 @@ import {
   vqlTimeoutMs,
   readServerMonitoring,
   buildServerMonitoring,
-  setServerMonitoringVQL,
+  applyMonitoring,
   GET_SERVER_MONITORING_VQL,
   type ServerMonitoringConfig,
 } from './_shared'
@@ -16,10 +16,9 @@ import {
  *   set (idempotent):     SELECT set_server_monitoring(value=<merged>) — one write
  *
  * Singleton: the first (only) item carries the server event-artifact list. The
- * full prior ServerMonitoringTable is snapshotted into rollbackData for restore.
+ * full prior ArtifactCollectorArgs is snapshotted into rollbackData for restore.
  *
- * VERIFY against a live Velociraptor server: get_server_monitoring() /
- * set_server_monitoring() and the ServerMonitoringTable value shape (see ./_shared.ts).
+ * Tested against Velociraptor 0.77.6.
  */
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {
   const { component, credential, connectivity, canvas, settings } = ctx
@@ -41,18 +40,14 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
     return { success: false, message: `Could not connect to Velociraptor: ${error instanceof Error ? error.message : 'Unknown error'}` }
   }
 
+  let previousConfig: ServerMonitoringConfig | null = null
   try {
-    let previousConfig: ServerMonitoringConfig | null = null
-    try {
-      previousConfig = readServerMonitoring(await client.runVQL(GET_SERVER_MONITORING_VQL, { timeoutMs }))
-    } catch {
-      previousConfig = null // best-effort: without prior state, rollback has nothing to restore
-    }
-
+    previousConfig = readServerMonitoring(await client.runVQL(GET_SERVER_MONITORING_VQL, { timeoutMs }))
+    if (!previousConfig) throw new Error('Missing server monitoring rollback snapshot')
     const artifacts = splitList(item.fields.artifacts)
     const enabled = asBool(item.fields.enabled, true)
     const merged = buildServerMonitoring(previousConfig, artifacts, enabled)
-    await client.runVQL(setServerMonitoringVQL(JSON.stringify(merged)), { timeoutMs })
+    await applyMonitoring(client, merged, timeoutMs)
 
     return {
       success: true,
@@ -66,7 +61,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
     return {
       success: false,
       message: `Server-monitoring deploy failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
-      rollbackData: { previousConfig: null },
+      rollbackData: { previousConfig },
     }
   } finally {
     await client.close().catch(() => {})

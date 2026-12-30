@@ -18,17 +18,17 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const item = items[0]
-  if (!item) return { hasDrift: false, diffs }
+  if (!item) return { hasDrift: false, diffs, checked: false }
   const fields = item.fields
 
   const base = buildFleetUrl(component, connectivity, connectivityProvider)
   const headers = buildAuthHeader(credential)
 
   const live = await getFleetConfig(base, headers)
-  if (!live) return { hasDrift: false, diffs }
+  if (!live) return { hasDrift: false, diffs, checked: false }
 
   const check = (field: string, expected: unknown, actual: unknown) => {
     if (actual !== undefined && actual !== expected) diffs.push({ field, expected, actual, severity: 'warning' })

@@ -1,10 +1,6 @@
 import type { DeployContext, DeployResult } from '@veltrixsecops/app-sdk'
 import { buildOktaClient, oktaErrorMessage, parseJson, type OktaClient } from '../../lib/okta'
-import {
-  extractResourceSetSpecs,
-  type LiveResourceMembership,
-  type LiveResourceSet,
-} from './validate'
+import { extractResourceSetSpecs, type LiveResourceMembership, type LiveResourceSet } from './validate'
 
 /** One page of resource sets is read with this cap — sets per org are few. */
 export const RESOURCE_SET_LIST_LIMIT = 200
@@ -14,6 +10,7 @@ export const RESOURCE_MEMBERSHIP_LIMIT = 100
 export interface ResourceSetRollbackEntry {
   label: string
   existed: boolean
+  resources?: string[]
   /** The resource-set id Okta assigns — the rollback key (never the label). */
   id?: string
   /** Prior { label, description }, captured before an update. */
@@ -41,7 +38,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   }
   const { client, baseUrl } = built
 
-  const specs = extractResourceSetSpecs(ctx.canvas).filter(
+  const specs = extractResourceSetSpecs(ctx.canvas, baseUrl).filter(
     (s) => s.label && s.description && s.resources.length > 0,
   )
   const rollbackState: ResourceSetRollbackEntry[] = []
@@ -89,7 +86,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         if (!created?.id) {
           throw new Error(`Resource set "${spec.label}" was created but the API returned no id`)
         }
-        rollbackState.push({ label: spec.label, existed: false, id: created.id })
+        rollbackState.push({ label: spec.label, existed: false, id: created.id, resources: spec.resources })
         createdIds.push(created.id)
       }
 

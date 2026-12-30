@@ -3,6 +3,10 @@
 All notable changes to the Teleport app are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.1 — 2026-12-28
+
+Use the paginated Machine ID list endpoint, verify database registration, detect drift on managed fields and reject incomplete reads. Tested with two local Teleport 18.11.13 clusters.
+
 ## 0.2.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

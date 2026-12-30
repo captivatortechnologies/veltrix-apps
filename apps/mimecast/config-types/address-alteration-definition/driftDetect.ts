@@ -14,12 +14,19 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const specs = extractAddressAlterationDefinitionSpecs(ctx.deployedConfig).filter((s) => s.originalAddress && s.newAddress)
 
   const diffs: Diffs = []
+  let checkedAll = true
   for (const spec of specs) {
-    const live = await findDefinition(client, spec)
+    let live
+    try {
+      live = await findDefinition(client, spec, true)
+    } catch {
+      checkedAll = false
+      continue
+    }
     if (!live) {
       diffs.push({ field: `${spec.originalAddress}->${spec.newAddress}`, expected: 'present', actual: 'absent', severity: 'critical' })
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

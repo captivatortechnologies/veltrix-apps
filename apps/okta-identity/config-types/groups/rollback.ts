@@ -20,8 +20,21 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
   const { client } = built
 
   const previousState = (ctx.rollbackData as { previousState?: GroupRollbackEntry[] })?.previousState
-  if (!previousState || previousState.length === 0) {
+  if (!Array.isArray(previousState) || previousState.length === 0) {
     return { success: false, message: 'No previous state available for rollback' }
+  }
+
+  // Validate the entire journal before undoing anything. In particular, a missing
+  // "existed" flag must never be interpreted as permission to delete a group.
+  const seen = new Set<string>()
+  for (const entry of previousState) {
+    if (!entry || typeof entry.existed !== 'boolean' ||
+        typeof entry.id !== 'string' || !/^00g[A-Za-z0-9_-]+$/.test(entry.id) || seen.has(entry.id) ||
+        (entry.existed && (typeof entry.prior?.name !== 'string' || !entry.prior.name.trim() ||
+          typeof entry.prior.description !== 'string'))) {
+      return { success: false, message: 'Incomplete or duplicate group rollback data. No changes made.' }
+    }
+    seen.add(entry.id)
   }
 
   const reverted: string[] = []
@@ -76,9 +89,8 @@ async function restoreMembership(
   priorMembers: string[],
 ): Promise<void> {
   const desired = new Set(priorMembers)
-  // null = group not found (404); treat as empty so rollback still attempts to
-  // restore the prior members rather than crashing on the read.
-  const current = (await getCurrentMemberIds(client, groupId)) ?? []
+  const current = await getCurrentMemberIds(client, groupId)
+  if (!current) throw new Error('Cannot verify current group membership for rollback')
   const currentSet = new Set(current)
 
   // Re-add members that were present before the deploy.

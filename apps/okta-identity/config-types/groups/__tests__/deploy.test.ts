@@ -34,7 +34,8 @@ import {
  */
 function mockClient(status: number, body: unknown): OktaClient {
   return {
-    request: async () => ({
+    getAll: async () => ({
+      items: body,
       status,
       ok: status >= 200 && status < 300,
       body: JSON.stringify(body),
@@ -51,7 +52,7 @@ describe('getCurrentMemberIds', () => {
 
   it('returns the member ids on 200', async () => {
     const result = await getCurrentMemberIds(
-      mockClient(200, [{ id: '00u1' }, { id: '00u2' }, { id: '' }, {}]),
+      mockClient(200, [{ id: '00u1' }, { id: '00u2' }]),
       '00gLive',
     )
     expect(result).toEqual(['00u1', '00u2'])

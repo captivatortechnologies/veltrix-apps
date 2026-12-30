@@ -23,9 +23,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, settings, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
   const built = buildGithubClient(component.hostname, credential, settings ?? {})
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   for (const item of items) {
@@ -38,7 +39,8 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     const res = await client.getBranchProtection(owner, repo, desired.branch)
     if (!res.ok) {
       if (res.status === 404) diffs.push({ field: `${fullName}.exists`, expected: true, actual: false, severity: 'critical' })
-      continue // any other failure: best-effort, assert no drift
+      else checkedAll = false
+      continue
     }
     const live = parseJson<LiveBranchProtection>(res.body) ?? {}
 
@@ -93,7 +95,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     compareBool(diffs, fullName, 'allow_fork_syncing', desired.allowForkSyncing, readEnabled(live.allow_fork_syncing))
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }
 
 function compareBool(diffs: DriftDiff[], name: string, field: string, expected: boolean, actual: boolean): void {

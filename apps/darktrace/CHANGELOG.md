@@ -2,6 +2,10 @@
 
 All notable changes to the Darktrace app are documented here.
 
+## 0.3.1 — 2026-12-29
+
+- Reject incomplete inventories before writing tags or watched entries. Report unresolved tag IDs during recovery.
+
 ## 0.3.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

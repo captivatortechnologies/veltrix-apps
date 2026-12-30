@@ -1,0 +1,26 @@
+id: okta-identity-app-scope-grants
+name: OAuth scope grants
+toolType: okta-identity
+entityType: app-scope-grants
+description: Grant read-only Okta scopes to an OAuth client.
+item:
+  label: Link
+  identityField: scopeId
+  repeatable: true
+  minItems: 1
+  maxItems: 50
+  groups:
+    - name: Application access
+      icon: users
+      description: Grant read-only Okta scopes to an OAuth client. Existing links are preserved during rollback.
+      fields:
+        - key: appId
+          label: Application
+          fieldType: remote-select
+          optionsSource: oauthClients
+          required: true
+        - key: scopeId
+          label: Read-only scope
+          fieldType: text
+          placeholder: okta.groups.read
+          required: true

@@ -1,5 +1,11 @@
 import type { DeployContext, DeployResult } from '@veltrixsecops/app-sdk'
-import { buildDarktraceUrl, darktraceAuthFrom, dtGetJson, dtPostJson, type DarktraceAuth } from '../../lib/darktraceApi'
+import {
+  buildDarktraceUrl,
+  darktraceAuthFrom,
+  dtGetJson,
+  dtPostJson,
+  type DarktraceAuth,
+} from '../../lib/darktraceApi'
 import { buildCreateBody, findTag, normalizeName, tagsFromList, tidFrom, type DarktraceTag } from './_shared'
 
 /**
@@ -15,13 +21,9 @@ import { buildCreateBody, findTag, normalizeName, tagsFromList, tidFrom, type Da
  * single follow-up GET /tags. Verify against a live Darktrace.
  */
 
-/** Read every live tag (best-effort) for identity matching + rollback. */
+/** Read every live tag for identity matching + rollback. */
 async function listTags(base: string, auth: DarktraceAuth): Promise<DarktraceTag[]> {
-  try {
-    return tagsFromList(await dtGetJson<unknown>(base, '/tags', {}, auth))
-  } catch {
-    return []
-  }
+  return tagsFromList(await dtGetJson<unknown>(base, '/tags', {}, auth))
 }
 
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {
@@ -30,7 +32,10 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 
   const auth = darktraceAuthFrom(credential)
   if (!auth) {
-    return { success: false, message: 'Missing Darktrace API token pair (public + private) for tags deployment' }
+    return {
+      success: false,
+      message: 'Missing Darktrace API token pair (public + private) for tags deployment',
+    }
   }
 
   const base = buildDarktraceUrl(component, connectivity, connectivityProvider)
@@ -42,9 +47,11 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   try {
     const live = await listTags(base, auth)
 
+    const seen = new Set<string>()
     for (const item of items) {
       const name = normalizeName(item.fields.name)
-      if (!name) continue
+      if (!name || seen.has(name.toLowerCase())) continue
+      seen.add(name.toLowerCase())
 
       if (findTag(live, name)) {
         skipped++ // already present — idempotent no-op, not ours to roll back
@@ -65,6 +72,8 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       }
     }
 
+    if (created.some((c) => c.tid === null))
+      throw Error('Could not confirm created tag IDs. Verify before retrying.')
     const summary = applied.length
       ? `Created ${applied.length} tag${applied.length === 1 ? '' : 's'}: ${applied.join(', ')}`
       : 'No new tags to create (all already present).'

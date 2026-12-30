@@ -7,14 +7,14 @@
 // node:https with rejectUnauthorized:false.
 //
 // Auth is a SESSION, not a per-request header:
-//   1. POST /Auth/SignAppIn with `Authorization: PS-Auth key=<api-key>; runas=<user>;`
+//   1. POST /auth/signappin with `Authorization: PS-Auth key=<api-key>; runas=<user>;`
 //      returns 200 + a session cookie (ASP.NET_SessionId).
 //   2. Subsequent REST calls carry that cookie (Cookie header) — NOT the PS-Auth
 //      header.
 //   3. POST /Auth/Signout ends the session.
 //
 // The API key is stored as the connection credential's apiToken; the run-as user
-// is the credential's username. Base URL is `https://<host>/BeyondTrust/api/public/v3`.
+// is the credential's username. Base URL is `https://<host>/beyondtrust/api/public/v3`.
 //
 // NOTE: endpoint shapes follow the BeyondInsight/Password Safe public v3 API and
 // should be verified against a live BeyondTrust instance.
@@ -25,7 +25,7 @@ import type { ComponentRef, ConnectivityRef, CredentialRef } from '@veltrixsecop
 
 export const DEFAULT_PS_PORT = 443
 /** The fixed public API base path every BeyondInsight/Password Safe host exposes. */
-export const API_BASE_PATH = '/BeyondTrust/api/public/v3'
+export const API_BASE_PATH = '/beyondtrust/api/public/v3'
 
 type ProviderLike = { config?: Record<string, unknown> | null } | null
 
@@ -38,7 +38,7 @@ function resolveHost(component: ComponentRef, connectivity: ConnectivityRef | nu
 
 /**
  * HTTPS base for the Password Safe public API, always ending in
- * `/BeyondTrust/api/public/v3` (no trailing slash). Prefers an explicit URL; a
+ * `/beyondtrust/api/public/v3` (no trailing slash). Prefers an explicit URL; a
  * URL that already includes the API base path is not double-appended.
  */
 export function buildPasswordSafeUrl(
@@ -58,7 +58,7 @@ export function buildPasswordSafeUrl(
 }
 
 /**
- * PS-Auth authorization header for POST /Auth/SignAppIn. The API key is the
+ * PS-Auth authorization header for POST /auth/signappin. The API key is the
  * credential's apiToken; the run-as user is the credential's username. Returns an
  * empty object when no key is present — callers require a credential before
  * signing in. `pwd=` is only needed when "User Password" is enabled on the API
@@ -131,14 +131,14 @@ export function psRequest(
 }
 
 /**
- * Start a Password Safe session: POST /Auth/SignAppIn with the PS-Auth header.
+ * Start a Password Safe session: POST /auth/signappin with the PS-Auth header.
  * Returns the session cookie subsequent requests must carry. Throws on any
  * non-2xx response or a missing cookie.
  */
 export async function signAppIn(base: string, credential: CredentialRef, timeoutMs?: number): Promise<string> {
   const auth = buildPsAuthHeader(credential)
   if (!auth.Authorization) throw new Error('Missing API key (PS-Auth) for BeyondTrust sign-in')
-  const res = await psRequest(`${base}/Auth/SignAppIn`, { method: 'POST', headers: auth, timeoutMs })
+  const res = await psRequest(`${base}/auth/signappin`, { method: 'POST', headers: auth, timeoutMs })
   if (!res.ok) throw new Error(`SignAppIn → HTTP ${res.status}: ${res.body.slice(0, 300)}`)
   if (!res.cookie) throw new Error('SignAppIn succeeded but returned no session cookie')
   return res.cookie

@@ -1,6 +1,7 @@
 import type { RollbackContext, RollbackResult } from '@veltrixsecops/app-sdk'
 import {
   buildImpervaClient,
+  validId,
   DATA_CENTER_EDIT_PATH,
   DATA_CENTER_DELETE_PATH,
   DATA_CENTER_SERVER_ADD_PATH,
@@ -49,12 +50,18 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
   let deletedDcs = 0
   let restoredServers = 0
   try {
-    for (const entry of previous) {
+    let incomplete = false
+    for (const entry of [...previous].reverse()) {
+      if (!validId(entry.dcId)) {
+        incomplete = true
+        continue
+      }
       if (entry.createdDc) {
         if (entry.dcId != null) {
           const res = await client.post(DATA_CENTER_DELETE_PATH, { dc_id: entry.dcId })
           const json = parseJson<ImpervaEnvelope>(res.body)
-          if (!res.ok || !isApiSuccess(json)) throw new Error(`delete data center "${entry.name}" → HTTP ${res.status}: ${apiMessage(json)}`)
+          if (!res.ok || !isApiSuccess(json))
+            throw new Error(`delete data center "${entry.name}" → HTTP ${res.status}: ${apiMessage(json)}`)
           deletedDcs++
         }
         continue
@@ -68,15 +75,21 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
           is_enabled: String(entry.priorDc.isEnabled),
         })
         const json = parseJson<ImpervaEnvelope>(res.body)
-        if (!res.ok || !isApiSuccess(json)) throw new Error(`restore data center "${entry.name}" → HTTP ${res.status}: ${apiMessage(json)}`)
+        if (!res.ok || !isApiSuccess(json))
+          throw new Error(`restore data center "${entry.name}" → HTTP ${res.status}: ${apiMessage(json)}`)
         restoredDcs++
       }
 
-      for (const server of entry.servers) {
+      for (const server of [...entry.servers].reverse()) {
+        if (!server.prior && !validId(server.serverId)) {
+          incomplete = true
+          continue
+        }
         if (server.prior === null && server.serverId != null) {
           const res = await client.post(DATA_CENTER_SERVER_DELETE_PATH, { server_id: server.serverId })
           const json = parseJson<ImpervaEnvelope>(res.body)
-          if (!res.ok || !isApiSuccess(json)) throw new Error(`delete server "${server.address}" → HTTP ${res.status}: ${apiMessage(json)}`)
+          if (!res.ok || !isApiSuccess(json))
+            throw new Error(`delete server "${server.address}" → HTTP ${res.status}: ${apiMessage(json)}`)
         } else if (server.prior && server.serverId != null) {
           const res = await client.post(DATA_CENTER_SERVER_EDIT_PATH, {
             server_id: server.serverId,
@@ -85,7 +98,8 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
             is_enabled: String(server.prior.isEnabled),
           })
           const json = parseJson<ImpervaEnvelope>(res.body)
-          if (!res.ok || !isApiSuccess(json)) throw new Error(`restore server "${server.address}" → HTTP ${res.status}: ${apiMessage(json)}`)
+          if (!res.ok || !isApiSuccess(json))
+            throw new Error(`restore server "${server.address}" → HTTP ${res.status}: ${apiMessage(json)}`)
         } else if (server.prior && server.serverId == null && entry.dcId != null) {
           const res = await client.post(DATA_CENTER_SERVER_ADD_PATH, {
             dc_id: entry.dcId,
@@ -94,13 +108,22 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
             is_disabled: String(!server.prior.isEnabled),
           })
           const json = parseJson<ImpervaEnvelope>(res.body)
-          if (!res.ok || !isApiSuccess(json)) throw new Error(`re-add server "${server.address}" → HTTP ${res.status}: ${apiMessage(json)}`)
+          if (!res.ok || !isApiSuccess(json))
+            throw new Error(`re-add server "${server.address}" → HTTP ${res.status}: ${apiMessage(json)}`)
         }
         restoredServers++
       }
     }
-    return { success: true, message: `Rolled back data centers: ${restoredDcs} restored, ${deletedDcs} deleted, ${restoredServers} server change(s) undone.` }
+    if (incomplete)
+      return { success: false, message: 'Some resources had no usable ID. Verify them manually.' }
+    return {
+      success: true,
+      message: `Rolled back data centers: ${restoredDcs} restored, ${deletedDcs} deleted, ${restoredServers} server change(s) undone.`,
+    }
   } catch (error) {
-    return { success: false, message: `Rollback failed: ${error instanceof Error ? error.message : 'Unknown error'}` }
+    return {
+      success: false,
+      message: `Rollback failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+    }
   }
 }

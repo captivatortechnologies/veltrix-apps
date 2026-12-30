@@ -10,7 +10,7 @@ import { NAME, inSyncNonEmployeeSource, sourceItem } from './fixtures'
 registerCollectionDriftContract({
   label: 'non-employee-sources',
   handler: driftDetect,
-  listPath: '/beta/non-employee-sources',
+  listPath: '/v2026/non-employee-sources',
   item: sourceItem(),
   matchingLive: inSyncNonEmployeeSource(),
   driftedLive: inSyncNonEmployeeSource({ managementWorkgroup: 'wg-taken-over' }),

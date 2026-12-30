@@ -46,7 +46,7 @@ test('buildRegexRecord builds the full body with optional fields', () => {
   assert.equal(spec.error, null)
   assert.deepEqual(spec.body, {
     id: 'ipv4-address',
-    regex: good.regex,
+    regex: '/' + good.regex + '/',
     lib: 'custom',
     description: 'IPv4 matcher',
     sampleData: '10.0.0.1',
@@ -61,4 +61,8 @@ test('buildRegexRecord defaults lib to custom', () => {
 
 test('REGEX targets the lib/regex collection', () => {
   assert.equal(REGEX.resource, 'lib/regex')
+})
+
+test('preserves a delimited expression and flags', () => {
+  assert.equal(buildRegexRecord({ id: 'example', regex: '/test/i' }, {}).body?.regex,'/test/i')
 })

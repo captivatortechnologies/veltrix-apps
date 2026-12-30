@@ -16,7 +16,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildCybereasonUrl(component, connectivity, connectivityProvider)
   const timeoutMs = resolveTimeoutMs(settings)
@@ -24,7 +24,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     const session = await createSession(base, credential, timeoutMs)
     const listRes = await session.get(POLICY_ENDPOINTS.list)
-    if (!listRes.ok || looksLikeLoginPage(listRes.body)) return { hasDrift: false, diffs }
+    if (!listRes.ok || looksLikeLoginPage(listRes.body)) return { hasDrift: false, diffs, checked: false }
     const rows = policiesFromResponse(listRes.body)
 
     for (const item of items) {
@@ -48,7 +48,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       }
     }
   } catch {
-    return { hasDrift: false, diffs } // best-effort: can't read policies, no drift asserted
+    return { hasDrift: false, diffs, checked: false } // best-effort: can't read policies, no drift asserted
   }
 
   return { hasDrift: diffs.length > 0, diffs }

@@ -7,7 +7,7 @@ import type { CanvasSnapshot, PipelineContext, ValidationResult } from '@veltrix
  * Security (sentinel-ms-security-rules) rules live in — but kind: Fusion is a
  * per-workspace SINGLETON with a FIXED alertRuleTemplateName (the built-in
  * Fusion template GUID). Verified against learn.microsoft.com "Alert Rules -
- * Create Or Update" for the GA api-version 2024-09-01: FusionAlertRule's only
+ * Create Or Update" for the GA api-version 2025-09-01: FusionAlertRule's only
  * writable properties are `alertRuleTemplateName` and `enabled` — severity,
  * tactics and description are inherited from the built-in template and
  * returned read-only on GET, never accepted on write.

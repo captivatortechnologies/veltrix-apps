@@ -3,6 +3,10 @@
 All notable changes to the Rapid7 InsightVM app are documented here. This
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## 1.4.1 — 2026-12-29
+
+- Reject malformed and incomplete InsightIDR rule inventories. Check cursor progress before reporting successful reads.
+
 ## 1.4.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

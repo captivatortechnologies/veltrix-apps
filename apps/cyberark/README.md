@@ -14,7 +14,7 @@ rollback).
 | **CyberArk Accounts** | `/PasswordVault/API/Accounts` | (name, safe) | Privileged accounts. The **secret is write-only** (see below). Properties are updated with JSON-Patch (`op`/`path`/`value`). |
 | **CyberArk Account Groups** | `/PasswordVault/API/AccountGroups` | (safe, group name) | Group-based credential rotation. Members are declared as (account name, safe) and resolved to CyberArk's internal AccountID at deploy time. **No REST delete-group endpoint** — see Coverage. |
 | **CyberArk Platforms** | `/PasswordVault/API/Platforms/Targets` | PlatformID | Imported from a package when missing, activated/deactivated to the desired state. |
-| **CyberArk Platform Session Policy** | `/PasswordVault/API/Platforms/Targets/{id}/PrivilegedSessionManagement` | platform id (singleton) | PSM server + connector enablement for a platform — a read/replace singleton, never created or deleted. |
+| **CyberArk Platform Session Policy** | `/PasswordVault/API/Platforms/Targets/{id}/PrivilegedSessionManagement` | PlatformID resolved to numeric [ID](https://knowledgebase.paloaltonetworks.com/KCSArticleDetail?id=kA1hj0000001PUKCA2&lang=en_US) | PSM server + connector enablement for a platform — a read/replace singleton, never created or deleted. |
 | **CyberArk Onboarding Rules** | `/PasswordVault/API/AutomaticOnboardingRules` | rule name | Filters discovered accounts and onboards matches to a target Safe/platform. |
 | **CyberArk Applications** | `/PasswordVault/WebServices/PIMServices.svc/Applications` | AppID | AAM/CCP application identities + their authentication methods (path / hash / OS user / **machine address** / certificate serial number / certificate attributes). |
 | **CyberArk Directory Mappings** | `/PasswordVault/API/Configuration/LDAP/Directories/{id}/Mappings` | (directory name, mapping name) | LDAP/AD group → Vault group + authorization mappings, on an **existing** directory. |
@@ -27,14 +27,14 @@ rollback).
 CyberArk has no static API key. The app authenticates with a **manager service
 account** through the logon flow:
 
-1. `POST /PasswordVault/API/auth/{method}/Logon` with `{ username, password, concurrentSession: true }`
+1. `POST /PasswordVault/API/Auth/{method}/Logon` with `{ username, password, concurrentSession: true }`
    — `{method}` is **CyberArk** (default), **LDAP** or **RADIUS**, chosen in the
    app settings. The response body is a **bare session-token string**.
 2. That token is sent as the **raw `Authorization: <token>`** header (no `Bearer`
    prefix) on every subsequent call — the same header the classic
    `/WebServices/PIMServices.svc` Applications endpoints accept, so the
    Applications config type reuses one session across both API generations.
-3. `POST /PasswordVault/API/auth/Logoff` releases the session when the handler
+3. `POST /PasswordVault/API/Auth/Logoff` releases the session when the handler
    finishes.
 
 The client performs the logon once per handler invocation, caches the token, and

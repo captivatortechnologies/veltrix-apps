@@ -15,8 +15,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, canvas, settings } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
-  if (!resolveGrant(credential)) return { hasDrift: false, diffs }
+  if (!resolveGrant(credential)) return { hasDrift: false, diffs, checked: false }
 
   const admin = buildAdminClient({ component, connectivity, connectivityProvider, credential, settings })
 
@@ -28,13 +29,14 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     let match: KeycloakIdpMapperRep | null
     try {
       const idpRes = await admin.get(`/identity-provider/instances/${encodeURIComponent(alias)}`)
-      if (!idpRes.ok) continue // best-effort: the identity provider is missing
+      if (!idpRes.ok) { checkedAll = false; continue }
 
       const res = await admin.get(`/identity-provider/instances/${encodeURIComponent(alias)}/mappers`)
-      if (!res.ok) continue // best-effort: can't read, don't assert drift
+      if (!res.ok) { checkedAll = false; continue }
       const list = parseJson<KeycloakIdpMapperRep[]>(res.body) ?? []
       match = findMapperByName(list, name)
     } catch {
+      checkedAll = false
       continue
     }
     if (!match) continue
@@ -62,5 +64,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

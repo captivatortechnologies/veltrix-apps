@@ -9,8 +9,7 @@ import {
   diffValues,
   secretAddVQL,
   secretModifyVQL,
-  SECRETS_VQL,
-  type LiveSecret,
+  SECRETS_VQL
 } from './_shared'
 
 /** One secret's rollback record: the grant delta this deploy applied. */
@@ -59,12 +58,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   const previous: SecretRollbackEntry[] = []
   const applied: string[] = []
   try {
-    let live: LiveSecret[] = []
-    try {
-      live = readSecrets(await client.runVQL(SECRETS_VQL, { timeoutMs }))
-    } catch {
-      live = [] // best-effort: without prior state, created secrets roll back via delete
-    }
+    const live = readSecrets(await client.runVQL(SECRETS_VQL, { timeoutMs }))
 
     for (const item of items) {
       const name = String(item.fields.name ?? '').trim()
@@ -76,7 +70,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       const grantedOrgs = splitList(item.fields.grantedOrgs)
       const visibleToAllOrgs = asBool(item.fields.visibleToAllOrgs, false)
 
-      const existing = findSecret(live, name)
+      const existing = findSecret(live, name, type)
       const priorUsers = existing?.users ?? []
       const priorOrgs = existing?.orgs ?? []
 
@@ -86,17 +80,6 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       const removedUsers = diffValues(priorUsers, grantedUsers)
       const addedOrgs = diffValues(grantedOrgs, priorOrgs)
       const removedOrgs = diffValues(priorOrgs, grantedOrgs)
-
-      await client.runVQL(
-        secretModifyVQL(name, type, {
-          addUsers: addedUsers,
-          removeUsers: removedUsers,
-          addOrgs: addedOrgs,
-          removeOrgs: removedOrgs,
-          visibleToAllOrgs,
-        }),
-        { timeoutMs },
-      )
 
       previous.push({
         name,
@@ -108,6 +91,17 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         removedOrgs,
         priorVisibleToAllOrgs: existing?.visibleToAllOrgs ?? null,
       })
+      await client.runVQL(
+        secretModifyVQL(name, type, {
+          addUsers: addedUsers,
+          removeUsers: removedUsers,
+          addOrgs: addedOrgs,
+          removeOrgs: removedOrgs,
+          visibleToAllOrgs,
+        }),
+        { timeoutMs },
+      )
+
       applied.push(name)
     }
 

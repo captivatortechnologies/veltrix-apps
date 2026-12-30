@@ -14,9 +14,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, deployedConfig, settings } = ctx
   const items = deployedConfig.items ?? deployedConfig.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
   const token = resolveApiToken(credential)
-  if (!token) return { hasDrift: false, diffs }
+  if (!token) return { hasDrift: false, diffs, checked: false }
 
   const base = buildApiBase(buildAuthentikUrl(component, connectivity, connectivityProvider))
   const verifyTls = resolveVerifyTls(settings)
@@ -29,6 +30,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     try {
       live = await getJsonOrNull<AuthentikFlow>(`${base}/flows/instances/${encodeURIComponent(slug)}/`, token, { verifyTls })
     } catch {
+      incomplete = true
       continue // best-effort: can't read this item, don't assert drift
     }
 
@@ -55,5 +57,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

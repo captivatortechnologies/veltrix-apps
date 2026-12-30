@@ -129,7 +129,12 @@ export function authentikRequest(
         port: u.port || 443,
         path: `${u.pathname}${u.search}`,
         method: init.method ?? 'GET',
-        headers: { Accept: 'application/json', ...(init.headers ?? {}) },
+        // The authentik gateway needs a known byte length to pass JSON to the API.
+        headers: {
+          Accept: 'application/json',
+          ...(init.headers ?? {}),
+          ...(init.body !== undefined ? { 'Content-Length': String(Buffer.byteLength(init.body)) } : {}),
+        },
         rejectUnauthorized: init.verifyTls === true, // self-signed tolerated unless verify_tls
         timeout: timeoutMs,
       },

@@ -114,16 +114,22 @@ export function useConnectionOnboarding({
     if (!outcome) return
     if (outcome === 'ok') {
       onNotice(
-        params.get('pending') === 'manual'
+        params.get('access') === 'read-only'
+          ? params.get('autoRefresh') === 'yes'
+            ? 'Read-only connection saved. Automatic renewal is on. Deployment targets are unchanged.'
+            : params.get('renewed') === 'yes'
+            ? 'Read-only connection renewed. Deployment targets are unchanged.'
+            : 'Read-only connection created. Deployment targets are unchanged.'
+          : params.get('pending') === 'manual'
           ? 'Connection created. One manual step remains — see the connection to finish setup.'
           : 'Connection created successfully.',
       )
       const connectionId = params.get('connectionId')
-      if (connectionId) setReturnedConnection({ connectionId, provider: params.get('provider') })
+      if (connectionId && params.get('access') !== 'read-only') setReturnedConnection({ connectionId, provider: params.get('provider') })
     } else {
       onError(`Onboarding failed: ${params.get('reason') || 'unknown error'}`)
     }
-    for (const key of ['onboarded', 'pending', 'reason', 'connectionId', 'provider']) params.delete(key)
+    for (const key of ['onboarded', 'pending', 'reason', 'connectionId', 'provider', 'access', 'renewed', 'autoRefresh']) params.delete(key)
     const qs = params.toString()
     window.history.replaceState({}, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`)
   }, [onNotice, onError])
@@ -208,6 +214,7 @@ export function useConnectionOnboarding({
           componentType: type,
           toolId: tool.id,
           credentialId,
+          preserveExisting: true,
           endpoint: credential.endpoint ?? '',
           environmentId: credential.tags?.[0]?.id ?? '',
         })

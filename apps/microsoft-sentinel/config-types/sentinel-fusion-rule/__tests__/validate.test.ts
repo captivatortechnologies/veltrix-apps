@@ -110,6 +110,6 @@ describe('Sentinel Fusion Rule Validate Handler', () => {
   })
 
   it('uses the GA api-version for the alertRules collection (Fusion is not preview-only)', () => {
-    expect(SENTINEL_API_VERSION).toBe('2024-09-01')
+    expect(SENTINEL_API_VERSION).toBe('2025-09-01')
   })
 })

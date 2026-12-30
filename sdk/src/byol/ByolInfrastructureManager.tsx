@@ -392,11 +392,18 @@ export const ByolInfrastructureManager: React.FC<ByolInfrastructureManagerProps>
     { key: 'status', label: 'Status', options: statusFilterOptions, value: statusFilter, onChange: setStatusFilter },
   ]
 
+  const clearFilters = () => {
+    setSearch('')
+    setEnvironmentFilter(null)
+    setDeploymentFilter(null)
+    setStatusFilter(null)
+  }
+
   const filteredSorted = useMemo(() => {
     const term = search.trim().toLowerCase()
     const rows = infrastructure.filter((row) => {
       if (term) {
-        const haystack = `${row.name ?? ''} ${row.hosting_type ?? ''} ${row.region ?? ''}`.toLowerCase()
+        const haystack = `${row.name ?? ''} ${row.hosting_type ?? ''} ${row.region ?? ''} ${row.status ?? 'unknown'} ${row.deploymentType ?? ''} ${row.environmentType ?? ''}`.toLowerCase()
         if (!haystack.includes(term)) return false
       }
       if (environmentFilter && row.environmentType !== environmentFilter) return false
@@ -512,13 +519,14 @@ export const ByolInfrastructureManager: React.FC<ByolInfrastructureManagerProps>
       </CardHeader>
       <CardBody>
         {error ? (
-          <p style={{ color: tokens.danger }}>Failed to load BYOL infrastructure: {error}</p>
+          <p role="alert" style={{ color: tokens.danger }}>Failed to load BYOL infrastructure: {error}</p>
         ) : null}
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
           <FilterBar
             search={{ value: search, onChange: setSearch, placeholder: 'Search infrastructure…' }}
             filters={filters}
+            onClearAll={clearFilters}
           />
           <SortSelect
             options={sortOptions}
@@ -531,13 +539,26 @@ export const ByolInfrastructureManager: React.FC<ByolInfrastructureManagerProps>
           />
         </div>
 
+        {infrastructure.length > 0 && !isLoading && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+            <span role="status">{filteredSorted.length} of {infrastructure.length} deployments</span>
+            {filteredSorted.length < infrastructure.length &&
+              <Button variant="secondary" size="sm" onClick={clearFilters}>Reset filters</Button>}
+          </div>
+        )}
         <DataTable
           columns={columns}
           data={pageRows}
           rowKey={(row) => row.id}
           isLoading={isLoading}
           onRowClick={(row) => openDetail(row.id)}
-          emptyState={{
+          emptyState={error ? {
+            title: 'Infrastructure unavailable',
+            description: 'Use Refresh to try again.',
+          } : infrastructure.length ? {
+            title: 'No matching deployments',
+            description: 'Try a different name, region or status, or reset the filters.',
+          } : {
             title: 'No BYOL infrastructure yet',
             description: 'Create a BYOL deployment to manage its topology, resources and lifecycle here.',
           }}

@@ -59,7 +59,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         const res = await client.request('PUT', `/AutomaticOnboardingRules/${live.RuleId}/`, { body: buildRuleBody(spec) })
         if (!res.ok) throw new Error(`Failed to update rule "${label}": ${cyberArkErrorMessage(res)}`)
       } else {
-        const res = await client.request('POST', '/AutomaticOnboardingRules/', { body: buildRuleBody(spec) })
+        const res = await client.request('POST', '/AutomaticOnboardingRules', { body: buildRuleBody(spec) })
         if (!res.ok) throw new Error(`Failed to create rule "${label}": ${cyberArkErrorMessage(res)}`)
         // The Add response does not carry the RuleId; re-read it by name so the
         // created rule can be deleted on rollback.
@@ -94,7 +94,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 
 /** List all onboarding rules; throws on a non-OK response. */
 export async function listRules(client: CyberArkClient): Promise<LiveOnboardingRule[]> {
-  const res = await client.request('GET', '/AutomaticOnboardingRules/')
+  const res = await client.request('GET', '/AutomaticOnboardingRules')
   if (!res.ok) {
     throw new Error(`Failed to list onboarding rules: ${cyberArkErrorMessage(res)}`)
   }
@@ -111,7 +111,7 @@ export async function mapRules(client: CyberArkClient): Promise<Map<string, Live
 
 /** Find one rule by name (case-insensitive). Uses the ?name= server-side filter. */
 export async function findRuleByName(client: CyberArkClient, name: string): Promise<LiveOnboardingRule | null> {
-  const res = await client.request('GET', '/AutomaticOnboardingRules/', { query: { name } })
+  const res = await client.request('GET', '/AutomaticOnboardingRules', { query: { name } })
   if (!res.ok) return null
   const rules = parseCollectionArray<LiveOnboardingRule>(res.body, ['AutomaticOnboardingRules'])
   const wanted = name.toLowerCase()

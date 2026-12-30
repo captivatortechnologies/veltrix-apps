@@ -42,7 +42,7 @@ item:
           validation:
             maxLength: 255
             message: "A unique group name, up to 255 characters. This is the group's profile.name — the logical identity Okta is matched on. Only OKTA_GROUP groups are managed; the reserved built-in name \"Everyone\" is rejected."
-          helpText: "The group's display name (profile.name). Must be unique within the canvas — this is the identity used to find and update the group on each deploy. The built-in \"Everyone\" group and any app group are read-only and cannot be managed here."
+          helpText: "The group's display name (profile.name). Use {{environment.id}} in the name for a separate group in each Veltrix environment. Must be unique within the canvas — this is the identity used to find and update the group on each deploy. The built-in \"Everyone\" group and any app group are read-only and cannot be managed here."
 
         - key: "description"
           label: "Description"

@@ -67,6 +67,9 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         throw new Error(`Profile mapping ${mappingId} for ${label} no longer exists`)
       }
 
+      if (full.id !== mappingId || full.source?.id !== spec.sourceId || full.target?.id !== spec.targetId) {
+        throw new Error('Okta returned a different source or target profile. No changes applied to this mapping.')
+      }
       const liveProps = full.properties ?? {}
       const priorProperties: Record<string, unknown> = {}
       for (const name of Object.keys(declared)) {

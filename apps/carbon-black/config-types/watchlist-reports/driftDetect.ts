@@ -27,7 +27,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     const data = prev?.rollbackData as { entries?: RollbackEntry[] } | undefined
     prior = Array.isArray(data?.entries) ? data!.entries : []
   } catch {
-    return { hasDrift: false, diffs: [] }
+    return { hasDrift: false, diffs: [], checked: false }
   }
   const idByItem = new Map<string, string>()
   const idByTitle = new Map<string, string>()

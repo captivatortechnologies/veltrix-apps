@@ -124,6 +124,8 @@ export class VeltrixClient {
     let response: Response;
     try {
       response = await fetch(url, {
+        // Never forward a role-bound API key to a redirected destination.
+        redirect: 'error',
         method,
         headers,
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,

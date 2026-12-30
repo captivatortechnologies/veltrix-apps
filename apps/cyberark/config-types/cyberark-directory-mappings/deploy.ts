@@ -98,6 +98,8 @@ export async function listDirectories(client: CyberArkClient): Promise<LiveDirec
  * Resolve a directory name to its internal id (cached per deploy). Throws
  * when no existing directory matches — this type never creates a directory.
  */
+export class MissingDirectoryError extends Error {}
+
 export async function resolveDirectoryId(client: CyberArkClient, name: string, cache: Map<string, string>): Promise<string> {
   const cached = cache.get(name.toLowerCase())
   if (cached !== undefined) return cached
@@ -111,7 +113,7 @@ export async function resolveDirectoryId(client: CyberArkClient, name: string, c
   }
   const id = cache.get(name.toLowerCase())
   if (id === undefined) {
-    throw new Error(`LDAP directory "${name}" was not found — provision it in PVWA first (this app manages mappings only, never the directory connection itself)`)
+    throw new MissingDirectoryError(`LDAP directory "${name}" was not found — provision it in PVWA first (this app manages mappings only, never the directory connection itself)`)
   }
   return id
 }

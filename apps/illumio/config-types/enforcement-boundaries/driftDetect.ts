@@ -77,7 +77,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       getJson<LiveBoundary[]>(`${base}${secPolicyDraftPath(settings, 'enforcement_boundaries')}?max_results=${LIST_MAX_RESULTS}`, headers, opts),
     ])
   } catch {
-    return { hasDrift: false, diffs: [] }
+    return { hasDrift: false, diffs: [], checked: false }
   }
 
   const resolvers: Resolvers = {

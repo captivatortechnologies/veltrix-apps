@@ -15,6 +15,8 @@ const IN_SYNC = ok({
   ],
 })
 
+const PLATFORMS = ok({ Platforms: [{ID: 81, PlatformID:'WinServerLocal'}, {ID: 105, PlatformID:'UnixSSH'}], Total:2 })
+
 describe('CyberArk Platform Session Policy Drift Detect Handler', () => {
   it('reports no drift and calls nothing when no credential is configured', async () => {
     const fake = recordFetch([])
@@ -29,20 +31,20 @@ describe('CyberArk Platform Session Policy Drift Detect Handler', () => {
   })
 
   it('reports no drift when the live policy matches the deployed config', async () => {
-    const fake = recordFetch([LOGON, IN_SYNC])
+    const fake = recordFetch([LOGON, PLATFORMS, IN_SYNC])
     try {
       const result = await driftDetect(driftContext([POLICY]))
 
       expect(result.hasDrift).toBe(false)
       expect(result.diffs).toHaveLength(0)
-      expect(vendorCalls(fake.calls)).toHaveLength(1)
+      expect(vendorCalls(fake.calls)).toHaveLength(2)
     } finally {
       fake.restore()
     }
   })
 
   it('treats a re-pointed PSM server as critical drift — sessions would be brokered elsewhere', async () => {
-    const fake = recordFetch([LOGON, ok({ PSMServerId: 'PSMServer_ROGUE' })])
+    const fake = recordFetch([LOGON, PLATFORMS, ok({ PSMServerId: 'PSMServer_ROGUE' })])
     try {
       const result = await driftDetect(driftContext([POLICY]))
 
@@ -57,8 +59,7 @@ describe('CyberArk Platform Session Policy Drift Detect Handler', () => {
   })
 
   it('reports a connector toggled outside Veltrix as warning drift', async () => {
-    const fake = recordFetch([
-      LOGON,
+    const fake = recordFetch([LOGON, PLATFORMS,
       ok({ PSMServerId: 'PSMServer_01', PSMConnectors: [{ PSMConnectorID: 'PSM-SSH', Enabled: true }] }),
     ])
     try {
@@ -78,8 +79,7 @@ describe('CyberArk Platform Session Policy Drift Detect Handler', () => {
   })
 
   it('ignores connectors the config does not declare', async () => {
-    const fake = recordFetch([
-      LOGON,
+    const fake = recordFetch([LOGON, PLATFORMS,
       ok({
         PSMServerId: 'PSMServer_01',
         PSMConnectors: [
@@ -99,7 +99,7 @@ describe('CyberArk Platform Session Policy Drift Detect Handler', () => {
   })
 
   it('reports a platform whose policy cannot be read as critical drift, not a crash', async () => {
-    const fake = recordFetch([LOGON, pvwaError(404, 'Platform not found')])
+    const fake = recordFetch([LOGON, PLATFORMS, pvwaError(404, 'Platform not found')])
     try {
       const result = await driftDetect(driftContext([POLICY]))
 
@@ -114,7 +114,7 @@ describe('CyberArk Platform Session Policy Drift Detect Handler', () => {
 
   it('keeps checking the remaining platforms after one fails', async () => {
     const second = item('Policy 2', { platform_id: 'UnixSSH', psm_server_id: 'PSMServer_01' })
-    const fake = recordFetch([LOGON, pvwaError(500, 'PVWA is down'), ok({ PSMServerId: 'PSMServer_ROGUE' })])
+    const fake = recordFetch([LOGON, PLATFORMS, pvwaError(500, 'PVWA is down'), ok({ PSMServerId: 'PSMServer_ROGUE' })])
     try {
       const result = await driftDetect(driftContext([POLICY, second]))
 

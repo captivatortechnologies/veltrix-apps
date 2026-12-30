@@ -6,10 +6,9 @@ import {
   resolveMimecastCredential,
   MISSING_CREDENTIAL_MESSAGE,
 } from '../../lib/mimecast'
-import type { RollbackEntry } from './deploy'
+import { savePolicy, type RollbackEntry } from './deploy'
 
-const CREATE = '/api/policy/webwhiteurl/create-policy-with-targets'
-const DELETE = '/api/policy/webwhiteurl/delete-policy'
+const DELETE = '/api/policy/webwhiteurl/delete-policy-with-targets'
 
 export default async function rollback(ctx: RollbackContext): Promise<RollbackResult> {
   const settings = readMimecastSettings(ctx.settings)
@@ -24,26 +23,30 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
   let deleted = 0
 
   for (const e of entries) {
-    if (e.existed && e.prior) {
-      if (e.id) {
-        const del = await client.request(DELETE, { id: e.id })
-        if (!del.ok) {
-          failures.push(`restore ${e.name}: ${mimecastErrorMessage(del)}`)
-          continue
-        }
+    if (e.unchanged) continue
+    try {
+      if (!e.id) throw Error('Missing secure ID')
+      if (e.existed) {
+        if (!e.prior || e.prior.id !== e.id) throw Error('Missing a complete update snapshot for this policy')
+        await savePolicy(client, e.prior)
+        restored++
+      } else {
+        const del = await client.request(DELETE, { id: e.id }, { retryTransport: false })
+        const row = del.data[0] as { deleted?: boolean; id?: string } | undefined
+        if (!del.ok) throw Error(mimecastErrorMessage(del))
+        if (!row?.deleted || row.id !== e.id) throw Error('Policy deletion not confirmed')
+        deleted++
       }
-      const resp = await client.request(CREATE, e.prior)
-      if (!resp.ok) failures.push(`restore ${e.name}: ${mimecastErrorMessage(resp)}`)
-      else restored++
-    } else if (!e.existed && e.id) {
-      const del = await client.request(DELETE, { id: e.id })
-      if (!del.ok) failures.push(`delete ${e.name}: ${mimecastErrorMessage(del)}`)
-      else deleted++
+    } catch (err) {
+      failures.push(e.name + ' ' + (err instanceof Error ? err.message : 'rollback failed'))
     }
   }
 
   if (failures.length) {
     return { success: false, message: `Rollback had errors: ${failures.join('; ')}` }
   }
-  return { success: true, message: `Rolled back web security policies: ${deleted} deleted, ${restored} restored` }
+  return {
+    success: true,
+    message: `Rolled back web security policies: ${deleted} deleted, ${restored} restored`,
+  }
 }

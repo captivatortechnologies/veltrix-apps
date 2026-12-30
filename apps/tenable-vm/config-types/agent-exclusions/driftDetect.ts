@@ -7,7 +7,7 @@ import { extractAgentExclusionSpecs, type AgentExclusionSpec, type LiveAgentExcl
 /**
  * Detect drift between the deployed agent exclusion configuration and the live
  * tenant state. Looks up each declared exclusion by name in its cloud scanner
- * and diffs the managed fields (members + the normalized schedule). A disabled
+ * and diffs the managed fields (description and schedule). A disabled
  * exclusion collapses the schedule shape, so enabled state is compared before
  * any window fields.
  */
@@ -17,7 +17,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const built = buildTenableClient(ctx.component.hostname, ctx.credential, ctx.settings)
   if ('error' in built) {
     // Without credentials there is nothing to compare against.
-    return { hasDrift: false, diffs: [] }
+    return { hasDrift: false, diffs: [], checked: false }
   }
   const { client } = built
 
@@ -35,19 +35,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
         continue
       }
 
-      // members decides which assets are shielded from scanning — order is not
-      // significant, so normalize before comparing.
-      const desiredMembers = normalizeMembers(spec.members)
-      const liveMembers = normalizeMembers(live.members ?? '')
-      if (desiredMembers !== liveMembers) {
-        diffs.push({
-          field: `${spec.name}.members`,
-          expected: desiredMembers || 'none',
-          actual: liveMembers || 'none',
-          severity: 'warning',
-        })
-      }
-
+      if (spec.members) return { hasDrift: false, diffs: [], checked: false }
       diffSchedule(diffs, spec, live)
 
       const liveDescription = (live.description ?? '').trim()
@@ -108,7 +96,12 @@ function diffSchedule(diffs: DriftDiff[], spec: AgentExclusionSpec, live: LiveAg
   )
 
   const rrules = schedule.rrules ?? {}
-  compare(diffs, `${spec.name}.schedule.freq`, spec.freq ?? 'ONETIME', (rrules.freq ?? 'ONETIME').toUpperCase())
+  compare(
+    diffs,
+    `${spec.name}.schedule.freq`,
+    spec.freq ?? 'ONETIME',
+    (rrules.freq ?? 'ONETIME').toUpperCase(),
+  )
   compare(diffs, `${spec.name}.schedule.interval`, spec.interval ?? 1, rrules.interval ?? 1)
 
   // byweekday only meaningful for WEEKLY; bymonthday only for MONTHLY.
@@ -127,16 +120,6 @@ function compare(diffs: DriftDiff[], field: string, expected: unknown, actual: u
   if (expected !== actual) {
     diffs.push({ field, expected, actual, severity: 'warning' })
   }
-}
-
-/** Normalize a members string to a comparable, order-independent form. */
-function normalizeMembers(value: string): string {
-  return value
-    .split(',')
-    .map((m) => m.trim())
-    .filter(Boolean)
-    .sort()
-    .join(',')
 }
 
 /** Normalize a byweekday string to a comparable, order-independent form. */

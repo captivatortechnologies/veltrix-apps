@@ -8,6 +8,10 @@ All notable changes to this app are documented here. This project adheres to
 > changed without a matching `## <version>` heading here. Keep `package.json`
 > `version` equal to `manifest.yaml` `version`.
 
+## 0.4.1 — 2026-12-28
+
+Prevent assignment removal when the prior receipt lacks an origin or policy identifier, or the desired assignments failed.
+
 ## 0.4.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

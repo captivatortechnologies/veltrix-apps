@@ -8,14 +8,14 @@
 # An agent exclusion's identity in Tenable is its name (names are NOT guaranteed
 # unique by the API — deploy keys create-vs-update on the name in the live
 # list and keys rollback on the returned numeric id). Agent exclusions live
-# under a cloud scanner: GET/POST /scanners/{scannerId}/agent-exclusions.
+# under a cloud scanner: GET/POST /scanners/{scannerId}/agents/exclusions.
 # =============================================================================
 
 id: "tenable-vm-agent-exclusions"
 name: "Agent Exclusion Configuration"
 toolType: "tenable-vm"
 entityType: "agent-exclusions"
-description: "Define Tenable agent scan exclusions / blackout windows (targets + a recurring schedule) as code via the Tenable VM Agent Exclusions API"
+description: "Define Tenable agent scan exclusions / blackout windows (scanner-wide scheduled windows) as code via the Tenable VM Agent Exclusions API"
 
 item:
   label: "Agent Exclusion"
@@ -47,29 +47,16 @@ item:
           fieldType: "textarea"
           helpText: "What this agent exclusion is for — shown in the Tenable console"
 
-    - name: "Targets"
-      icon: "target"
-      description: "Assets excluded from scanning"
-      fields:
-        - key: "members"
-          label: "Members"
-          fieldType: "textarea"
-          helpText: >
-            Assets to exclude, one per line or comma-separated: IPv4 addresses,
-            IP ranges (10.0.0.1-10.0.0.50), CIDR blocks (10.0.0.0/8) and/or
-            FQDNs. Required unless the exclusion is disabled (Always On off).
-
     - name: "Schedule"
       icon: "calendar"
-      description: "When scanning is suppressed. Turn Enabled off for an always-on exclusion."
+      description: "This window applies across the scanner."
       fields:
         - key: "enabled"
           label: "Schedule Enabled"
           fieldType: "checkbox"
           defaultValue: true
           helpText: >
-            On: the exclusion applies only during the window below. Off: an
-            "Always On" exclusion — the window/recurrence fields are ignored.
+            Schedule details are required even when scheduling is off.
 
         - key: "starttime"
           label: "Start Time"
@@ -77,7 +64,7 @@ item:
           validation:
             pattern: "^$|^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$"
             message: "Must be YYYY-MM-DD HH:MM:SS (e.g. 2026-01-01 08:00:00)"
-          helpText: "Window start, in the timezone below: YYYY-MM-DD HH:MM:SS. Required when the schedule is enabled."
+          helpText: "Window start, in the timezone below: YYYY-MM-DD HH:MM:SS. Required."
 
         - key: "endtime"
           label: "End Time"

@@ -21,9 +21,10 @@ import {
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
   const built = buildMerakiClient(ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const specs = extractGroupPolicySpecs(ctx.deployedConfig).filter((s) => s.networkId && s.name)
@@ -45,7 +46,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   for (const spec of specs) {
     const label = `${spec.networkId}/${spec.name}`
     const live = await loadNetwork(spec.networkId)
-    if (live === null) continue
+    if (live === null) { checkedAll = false; continue }
 
     const match = live.find((p) => p.name && groupPolicyKey(p.name) === groupPolicyKey(spec.name))
     if (!match) {
@@ -64,5 +65,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

@@ -149,10 +149,10 @@ test('validate accepts well-formed parameters:', async () => {
   assert.equal(res.errors.some((e) => e.code === 'INVALID_DEFINITION'), false)
 })
 
-test('validate warns on a name/definition mismatch', async () => {
+test('validate rejects a name/definition mismatch', async () => {
   const res = await validate(ctxOf([{ ...good, name: 'Custom.Other.Name' }]))
-  assert.equal(res.valid, true)
-  assert.ok(res.warnings.some((w) => w.code === 'NAME_MISMATCH'))
+  assert.equal(res.valid, false)
+  assert.ok(res.errors.some((w) => w.code === 'NAME_MISMATCH'))
 })
 
 test('validate warns on a type mismatch', async () => {
@@ -161,10 +161,10 @@ test('validate warns on a type mismatch', async () => {
   assert.ok(res.warnings.some((w) => w.code === 'TYPE_MISMATCH'))
 })
 
-test('validate warns on a duplicate name', async () => {
+test('validate rejects a duplicate name', async () => {
   const res = await validate(ctxOf([good, { ...good, description: 'copy' }]))
-  assert.equal(res.valid, true)
-  assert.ok(res.warnings.some((w) => w.code === 'DUPLICATE_NAME'))
+  assert.equal(res.valid, false)
+  assert.ok(res.errors.some((w) => w.code === 'DUPLICATE_NAME'))
 })
 
 test('validate accepts a good artifact for each type', async () => {
@@ -290,7 +290,7 @@ test('isApiClientConfigComplete is false when material is missing', () => {
 // --- VQL builders -------------------------------------------------------------
 
 test('vqlQuote escapes single quotes', () => {
-  assert.equal(vqlQuote("it's"), "'it''s'")
+  assert.equal(vqlQuote("it's"), "'it\\'s'")
 })
 
 test('artifactSetVQL embeds the definition YAML', () => {

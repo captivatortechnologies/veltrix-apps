@@ -12,9 +12,10 @@ import { normalizeEnabled, readSystemAlert } from './_shared'
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const items = ctx.canvas.items ?? ctx.canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
   const built = buildOrcaClient(ctx.component.hostname, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   for (const item of items) {
@@ -22,7 +23,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     if (!ruleId) continue
 
     const live = await readSystemAlert(client, ruleId)
-    if (!live) continue
+    if (!live) { incomplete = true; continue }
 
     const expected = normalizeEnabled(item.fields.enabled, true)
     const actual = normalizeEnabled(live.enabled, true)
@@ -31,5 +32,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

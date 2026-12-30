@@ -44,7 +44,7 @@ export function getWatchlist(client: SentinelClient, alias: string): Promise<Sen
 /**
  * Deploy watchlists via ARM. Reconciliation is by the watchlist alias: GET to
  * learn whether it exists (and capture prior metadata for rollback), then PUT
- * (upsert). Watchlist PUT is asynchronous at api-version 2024-09-01, so each PUT
+ * (upsert). Watchlist PUT is asynchronous at api-version 2025-09-01, so each PUT
  * is followed by a bounded provisioning-state poll. Watchlists not declared here
  * are left untouched.
  */

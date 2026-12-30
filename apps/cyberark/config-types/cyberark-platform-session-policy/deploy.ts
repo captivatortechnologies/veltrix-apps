@@ -1,10 +1,12 @@
 import type { DeployContext, DeployResult } from '@veltrixsecops/app-sdk'
-import { cyberArkErrorMessage, parseJson, buildCyberArkClient, type CyberArkClient } from '../../lib/cyberark'
-import { extractSessionPolicySpecs, type LiveSessionPolicy, type SessionPolicySpec } from './validate'
+import { cyberArkErrorMessage, buildCyberArkClient } from '../../lib/cyberark'
+import { platformResolver, policyPath, getSessionPolicy } from './policy'
+import validate, { extractSessionPolicySpecs, type LiveSessionPolicy, type SessionPolicySpec } from './validate'
 
 /** Rollback state for one platform's policy — the full prior GET response body. */
 export interface SessionPolicyRollbackEntry {
   platformId: string
+  targetId?: string
   prior: LiveSessionPolicy
 }
 
@@ -26,16 +28,20 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   }
   const { client, pvwaUrl } = built
 
-  const specs = extractSessionPolicySpecs(ctx.canvas).filter((s) => s.platformId && s.psmServerId)
+  const validation = await validate(ctx)
+  if (!validation.valid) return {success: false, message: validation.errors[0].message}
+  const specs = extractSessionPolicySpecs(ctx.canvas)
+  const resolve = platformResolver(client)
   const rollbackState: SessionPolicyRollbackEntry[] = []
   const deployed: string[] = []
 
   try {
     for (const spec of specs) {
-      const prior = await getSessionPolicy(client, spec.platformId)
-      rollbackState.push({ platformId: spec.platformId, prior })
+      const targetId = await resolve(spec.platformId)
+      const prior = await getSessionPolicy(client, targetId)
+      rollbackState.push({ platformId: spec.platformId, targetId, prior })
 
-      const res = await client.request('PUT', `/Platforms/Targets/${encodeURIComponent(spec.platformId)}/PrivilegedSessionManagement/`, {
+      const res = await client.request('PUT', policyPath(targetId), {
         body: buildPolicyBody(spec),
       })
       if (!res.ok) throw new Error(`Failed to update session policy for platform "${spec.platformId}": ${cyberArkErrorMessage(res)}`)
@@ -63,13 +69,6 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 }
 
 // --- Helpers ---
-
-/** GET a platform's session policy; throws on a non-OK response (e.g. an unknown platform id). */
-export async function getSessionPolicy(client: CyberArkClient, platformId: string): Promise<LiveSessionPolicy> {
-  const res = await client.request('GET', `/Platforms/Targets/${encodeURIComponent(platformId)}/PrivilegedSessionManagement/`)
-  if (!res.ok) throw new Error(`Failed to read session policy for platform "${platformId}": ${cyberArkErrorMessage(res)}`)
-  return parseJson<LiveSessionPolicy>(res.body) ?? {}
-}
 
 /** Build the PUT body. PSMConnectors is included only when the spec declares at least one. */
 export function buildPolicyBody(spec: SessionPolicySpec): Record<string, unknown> {

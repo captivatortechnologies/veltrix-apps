@@ -23,12 +23,12 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const item = items[0]
   const diffs: DriftDiff[] = []
 
-  if (!item || !resolveGrant(credential)) return { hasDrift: false, diffs }
+  if (!item || !resolveGrant(credential)) return { hasDrift: false, diffs, checked: false }
 
   const admin = buildAdminClient({ component, connectivity, connectivityProvider, credential, settings })
 
   const resolved = await resolveDefaultRoleId(admin)
-  if ('error' in resolved) return { hasDrift: false, diffs }
+  if ('error' in resolved) return { hasDrift: false, diffs, checked: false }
 
   const expected = projectFromFields(item.fields)
 
@@ -37,7 +37,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     const composites = await fetchComposites(admin, resolved.id)
     actual = await projectLiveComposites(admin, composites)
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   if (!stringSetsEqual(expected.realmRoles, actual.realmRoles)) {

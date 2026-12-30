@@ -54,7 +54,7 @@ describe('authenticators healthCheck', () => {
   })
 
   it('probes the org with the SSWS token before checking any authenticator', async () => {
-    await withFetch([ok({ companyName: 'Acme' }), ok([LIVE_EMAIL])], async (calls) => {
+    await withFetch([ok({ id: 'org1', companyName: 'Acme' }), ok([LIVE_EMAIL])], async (calls) => {
       await healthCheck(healthContext({ sections: [authenticator('okta_email')] }))
 
       expect(calls[0].path).toBe('/org')
@@ -100,7 +100,7 @@ describe('authenticators healthCheck', () => {
   it('passes a check per declared authenticator and reports its live status', async () => {
     const result = await withFetch(
       [
-        ok({ companyName: 'Acme' }),
+        ok({ id: 'org1', companyName: 'Acme' }),
         ok([LIVE_EMAIL]),
         ok([{ id: 'aut-2', key: 'okta_verify', status: 'INACTIVE' }]),
       ],
@@ -121,7 +121,7 @@ describe('authenticators healthCheck', () => {
 
   it('fails the check for a declared authenticator that no longer exists', async () => {
     const result = await withFetch(
-      [ok({ companyName: 'Acme' }), ok([LIVE_EMAIL]), EMPTY_LIST],
+      [ok({ id: 'org1', companyName: 'Acme' }), ok([LIVE_EMAIL]), EMPTY_LIST],
       async () =>
         healthCheck(
           healthContext({ sections: [authenticator('okta_email'), authenticator('okta_verify')] }),
@@ -139,7 +139,7 @@ describe('authenticators healthCheck', () => {
   it('checks a multi-instance authenticator by its (key, name) identity', async () => {
     const result = await withFetch(
       [
-        ok({ companyName: 'Acme' }),
+        ok({ id: 'org1', companyName: 'Acme' }),
         ok([{ id: 'aut-a', key: 'custom_app', name: 'Acme Push', status: 'ACTIVE' }]),
       ],
       async () =>
@@ -152,7 +152,7 @@ describe('authenticators healthCheck', () => {
 
   it('turns a per-authenticator lookup error into a failed check instead of throwing', async () => {
     const result = await withFetch(
-      [ok({ companyName: 'Acme' }), apiError('Insufficient permissions', 403)],
+      [ok({ id: 'org1', companyName: 'Acme' }), apiError('Insufficient permissions', 403)],
       async () => healthCheck(healthContext({ sections: [authenticator('okta_email')] })),
     )
 
@@ -163,7 +163,7 @@ describe('authenticators healthCheck', () => {
   })
 
   it('is healthy with just the org probe when the canvas declares no authenticators', async () => {
-    const result = await withFetch([ok({ companyName: 'Acme' })], async (calls) => {
+    const result = await withFetch([ok({ id: 'org1', companyName: 'Acme' })], async (calls) => {
       const res = await healthCheck(healthContext({ sections: [] }))
       expect(calls).toHaveLength(1)
       return res
@@ -175,7 +175,7 @@ describe('authenticators healthCheck', () => {
   })
 
   it('skips a section with no key rather than checking a keyless authenticator', async () => {
-    const result = await withFetch([ok({ companyName: 'Acme' })], async (calls) => {
+    const result = await withFetch([ok({ id: 'org1', companyName: 'Acme' })], async (calls) => {
       const res = await healthCheck(healthContext({ sections: [{ name: 'Blank', fields: { key: '' } }] }))
       expect(calls).toHaveLength(1)
       return res

@@ -43,6 +43,7 @@ export async function getSecretsForScope(
   base: string,
   headers: Record<string, string>,
   teamId: number | undefined,
+  strict = false,
 ): Promise<string[]> {
   try {
     if (teamId === undefined) {
@@ -57,7 +58,8 @@ export async function getSecretsForScope(
       headers,
     )
     return (res.secrets ?? []).map((s) => s.secret)
-  } catch {
+  } catch (error) {
+    if (strict) throw error
     return []
   }
 }

@@ -25,7 +25,9 @@ export async function getGithubConnector(client: TeleportClient, name: string): 
   if (!res.ok) {
     throw new Error(`Failed to read GitHub connector "${name}": ${teleportErrorMessage(res)}`)
   }
-  return parseJson<ConnectorResourceItem>(res.body)
+  const resource = parseJson<ConnectorResourceItem>(res.body)
+  if (!resource?.content?.trim()) throw new Error('Incomplete Teleport snapshot')
+  return resource
 }
 
 /**

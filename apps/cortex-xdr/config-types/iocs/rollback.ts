@@ -1,6 +1,6 @@
 import type { RollbackContext, RollbackResult } from '@veltrixsecops/app-sdk'
 import { buildCortexClient, cortexWriteError } from '../../lib/cortexXdrApi'
-import { IOC_ENDPOINTS, type CortexIoc } from './_shared'
+import { IOC_ENDPOINTS, indicatorFilter, type CortexIoc } from './_shared'
 
 /**
  * Undo an IOC deploy from rollbackData.previous (written by deploy()): indicators
@@ -31,7 +31,10 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
   const { client } = built
 
   const restores = previous.filter((p) => p.prior).map((p) => p.prior as CortexIoc)
-  const deletes = previous.filter((p) => !p.prior).map((p) => p.indicator).filter(Boolean)
+  const deletes = previous
+    .filter((p) => p.prior === null)
+    .map((p) => p.indicator)
+    .filter(Boolean)
 
   try {
     if (restores.length > 0) {
@@ -40,7 +43,7 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
       if (error) return { success: false, message: `Rollback restore failed: ${error}` }
     }
     if (deletes.length > 0) {
-      const res = await client.call(IOC_ENDPOINTS.delete, { indicators: deletes })
+      const res = await client.call(IOC_ENDPOINTS.delete, indicatorFilter(deletes))
       const error = cortexWriteError(res)
       if (error) return { success: false, message: `Rollback delete failed: ${error}` }
     }
@@ -49,6 +52,9 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
       message: `Rolled back indicators: ${restores.length} restored, ${deletes.length} deleted.`,
     }
   } catch (error) {
-    return { success: false, message: `Rollback failed: ${error instanceof Error ? error.message : 'Unknown error'}` }
+    return {
+      success: false,
+      message: `Rollback failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+    }
   }
 }

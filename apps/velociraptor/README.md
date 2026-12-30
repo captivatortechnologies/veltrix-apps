@@ -79,8 +79,7 @@ apply`, gating readiness on the Velociraptor GUI + frontend.
 The gRPC/proto transport is isolated in `lib/velociraptorApi.ts` behind a small,
 swappable interface (`VelociraptorTransport`), lazily loading `@grpc/grpc-js` +
 `@grpc/proto-loader` only on the code path that talks to the server. The wire
-contract lives in `lib/velociraptor.proto` (the single swap point) — dropping in
-Velociraptor's canonical `api.proto` is a drop-in replacement there. Everything
+schema in `lib/velociraptor.proto` is packaged as `lib/velociraptor.json` so bundled handlers can load it from any working directory. Everything
 above the seam (config parsing, VQL builders, row parsing) is pure and tested.
 
 > `@grpc/grpc-js` and `@grpc/proto-loader` are declared as runtime dependencies
@@ -186,13 +185,18 @@ Primary references: [VQL Reference](https://docs.velociraptor.app/vql_reference/
 
 ## Notes
 
-The gRPC service/method (`proto.API` / server-streaming `Query`), the SSL
-target-name override, and the VQL function names (`artifact_set`,
-`artifact_delete`, `artifact_definitions`, `info`, `label`, `server_metadata`,
-`server_set_metadata`, `secret_add`, `secret_modify`, `secrets`,
-`inventory_add`, `inventory`, and `user_grant`'s `policy` argument) are flagged
-in the code and should be **verified against a live Velociraptor server**. See
-the `VERIFY` comments in `lib/velociraptor.proto`, `lib/velociraptorApi.ts`, and
-each config type's `_shared.ts`.
+The isolated 0.77.6 test uses mutual TLS on a disposable loopback server.
+It covers all eight types, including membership for a synthetic client,
+creation and removal of a reader, grant changes for a new HTTP secret,
+and restoration of an existing inert tool pin. No agents are installed
+and no tools are downloaded. Secret contents and previous passwords are
+write-only. A new tool cannot be removed through this integration. A user
+whose permissions changed after deployment requires review before removal.
+
+To reproduce the checks, set VELOCIRAPTOR_BIN to the server executable,
+VELOCIRAPTOR_RESULTS to an output JSON path, and VELTRIX_MAIN_DIR and
+VELTRIX_COMMUNITY_DIR to the respective repository roots. In veltrix-apps run
+`node scripts/check-velociraptor-sandbox.mjs`. The test generates its own
+configuration, client certificate and datastore and removes them on exit.
 
 Apache-2.0.

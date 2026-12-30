@@ -1,10 +1,10 @@
 import type { DeployContext, DeployResult } from '@veltrixsecops/app-sdk'
-import { buildCortexClient, cortexWriteError, type CortexXdrClient } from '../../lib/cortexXdrApi'
+import { buildCortexClient, cortexWriteError } from '../../lib/cortexXdrApi'
 import {
   ALERT_EXCLUSION_ENDPOINTS,
   buildExclusionBody,
   findExclusionByName,
-  exclusionsFromReply,
+  listExclusions,
   type CortexAlertExclusion,
 } from './_shared'
 
@@ -21,16 +21,6 @@ import {
  *
  * VERIFY every endpoint path + request envelope against a live Cortex XDR tenant.
  */
-async function listExclusions(client: CortexXdrClient): Promise<CortexAlertExclusion[]> {
-  try {
-    const res = await client.call(ALERT_EXCLUSION_ENDPOINTS.list, {})
-    if (!res.ok) return []
-    return exclusionsFromReply(res.reply)
-  } catch {
-    return []
-  }
-}
-
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {
   const { component, credential, settings, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []

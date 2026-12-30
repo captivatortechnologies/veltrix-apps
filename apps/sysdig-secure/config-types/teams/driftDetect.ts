@@ -14,14 +14,14 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const diffs: DriftDiff[] = []
 
   const built = buildSysdigClient(ctx.component?.hostname ?? null, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   let live
   try {
     live = await client.listTeams()
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   for (const item of items) {

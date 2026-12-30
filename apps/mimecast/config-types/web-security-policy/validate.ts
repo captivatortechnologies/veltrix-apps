@@ -16,6 +16,7 @@ export interface WebUrl {
 
 export interface WebSecurityPolicySpec {
   itemId?: string
+  policyId?: string
   /** description — the policy identity (policies are id-addressed). */
   description: string
   enabled: boolean
@@ -26,7 +27,7 @@ export interface WebSecurityPolicySpec {
   urls: WebUrl[]
 }
 
-/** A web security policy as returned by get-policies. */
+/** A web security policy as returned by get-policy-with-targets. */
 export interface LiveWebPolicy {
   id?: string
   description?: string
@@ -70,6 +71,7 @@ export function extractWebSecurityPolicySpecs(canvas: CanvasSnapshot): WebSecuri
     const f = item.fields ?? {}
     return {
       itemId: item.id,
+      policyId: asString(f.policyId) || undefined,
       description: asString(f.description) || item.name,
       enabled: typeof f.enabled === 'boolean' ? f.enabled : true,
       fromType: (asString(f.fromType) || 'everyone').toLowerCase(),
@@ -86,13 +88,27 @@ export function urlIdentity(u: WebUrl): string {
   return `${u.action}:${u.type}:${u.value.toLowerCase()}`
 }
 
-function validateTarget(type: string, value: string, side: string, prefix: string, errors: ValidationResult['errors']): void {
+function validateTarget(
+  type: string,
+  value: string,
+  side: string,
+  prefix: string,
+  errors: ValidationResult['errors'],
+): void {
   if (!(TARGET_TYPES as readonly string[]).includes(type)) {
-    errors.push({ field: `${prefix}.${side}Type`, message: `${side} type must be one of: ${TARGET_TYPES.join(', ')}`, code: 'invalid_target_type' })
+    errors.push({
+      field: `${prefix}.${side}Type`,
+      message: `${side} type must be one of: ${TARGET_TYPES.join(', ')}`,
+      code: 'invalid_target_type',
+    })
     return
   }
   if ((type === 'email_domain' || type === 'individual_email_address') && !value) {
-    errors.push({ field: `${prefix}.${side}Value`, message: `${side} needs a ${type === 'email_domain' ? 'domain' : 'email address'}`, code: 'missing_value' })
+    errors.push({
+      field: `${prefix}.${side}Value`,
+      message: `${side} needs a ${type === 'email_domain' ? 'domain' : 'email address'}`,
+      code: 'missing_value',
+    })
   }
 }
 
@@ -106,11 +122,19 @@ export default function validate(ctx: PipelineContext): ValidationResult {
     const prefix = `items[${i}]`
 
     if (!spec.description) {
-      errors.push({ field: `${prefix}.description`, message: 'Description is required (it is the policy identity)', code: 'required' })
+      errors.push({
+        field: `${prefix}.description`,
+        message: 'Description is required (it is the policy identity)',
+        code: 'required',
+      })
     } else {
       const key = spec.description.toLowerCase()
       if (seen.has(key)) {
-        errors.push({ field: `${prefix}.description`, message: `Duplicate policy "${spec.description}"`, code: 'duplicate_description' })
+        errors.push({
+          field: `${prefix}.description`,
+          message: `Duplicate policy "${spec.description}"`,
+          code: 'duplicate_description',
+        })
       }
       seen.add(key)
     }
@@ -119,23 +143,43 @@ export default function validate(ctx: PipelineContext): ValidationResult {
     validateTarget(spec.toType, spec.toValue, 'to', prefix, errors)
 
     if (spec.urls.length === 0) {
-      errors.push({ field: `${prefix}.urls`, message: 'At least one URL entry is required', code: 'required' })
+      errors.push({
+        field: `${prefix}.urls`,
+        message: 'At least one URL entry is required',
+        code: 'required',
+      })
     }
     const seenUrls = new Set<string>()
     spec.urls.forEach((u, ui) => {
       if (!u.value) {
-        errors.push({ field: `${prefix}.urls[${ui}]`, message: 'Each URL line must be "<action> <type> <value>"', code: 'invalid_url_line' })
+        errors.push({
+          field: `${prefix}.urls[${ui}]`,
+          message: 'Each URL line must be "<action> <type> <value>"',
+          code: 'invalid_url_line',
+        })
         return
       }
       if (!(URL_ACTIONS as readonly string[]).includes(u.action)) {
-        errors.push({ field: `${prefix}.urls[${ui}].action`, message: `URL action must be one of: ${URL_ACTIONS.join(', ')}`, code: 'invalid_url_action' })
+        errors.push({
+          field: `${prefix}.urls[${ui}].action`,
+          message: `URL action must be one of: ${URL_ACTIONS.join(', ')}`,
+          code: 'invalid_url_action',
+        })
       }
       if (!(URL_TYPES as readonly string[]).includes(u.type)) {
-        errors.push({ field: `${prefix}.urls[${ui}].type`, message: `URL type must be one of: ${URL_TYPES.join(', ')}`, code: 'invalid_url_type' })
+        errors.push({
+          field: `${prefix}.urls[${ui}].type`,
+          message: `URL type must be one of: ${URL_TYPES.join(', ')}`,
+          code: 'invalid_url_type',
+        })
       }
       const id = urlIdentity(u)
       if (seenUrls.has(id)) {
-        errors.push({ field: `${prefix}.urls[${ui}]`, message: `Duplicate URL entry "${u.value}"`, code: 'duplicate_url' })
+        errors.push({
+          field: `${prefix}.urls[${ui}]`,
+          message: `Duplicate URL entry "${u.value}"`,
+          code: 'duplicate_url',
+        })
       }
       seenUrls.add(id)
     })

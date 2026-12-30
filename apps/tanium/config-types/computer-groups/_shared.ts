@@ -1,3 +1,4 @@
+import { validEntityId } from '../../lib/taniumRestEntity'
 // Shared helpers for the Tanium Computer Groups config type (deploy + rollback + drift).
 //
 // Tanium computer-group shapes follow the REST v2 API. Two distinct AUTHORING
@@ -78,12 +79,28 @@ export function unwrapData(body: unknown): unknown {
 /** Coerce a Tanium groups-list response into a flat array of groups (unwrapping `{ data: [...] }`). */
 export function groupsFromList(list: unknown): TaniumGroup[] {
   const data = unwrapData(list)
-  if (Array.isArray(data)) return data as TaniumGroup[]
-  // Some builds return `{ data: { groups: [...] } }`.
-  if (data && typeof data === 'object' && Array.isArray((data as { groups?: unknown }).groups)) {
-    return (data as { groups: TaniumGroup[] }).groups
+  const rows = Array.isArray(data) ? data : (data as { groups?: unknown })?.groups
+  if (!Array.isArray(rows)) throw Error('Missing group inventory')
+  for (const meta of [list, data] as Record<string, unknown>[]) {
+    if (
+      meta.next ||
+      meta.next_page ||
+      meta.has_more ||
+      meta.truncated ||
+      [meta.total, meta.total_count].some((n) => n != null && Number(n) !== rows.length)
+    )
+      throw Error('Partial group inventory')
   }
-  return []
+  const names = new Set<string>()
+  const ids = new Set<string>()
+  for (const row of rows) {
+    const name = typeof row?.name === 'string' ? row.name.trim().toLowerCase() : ''
+    if (!name || names.has(name) || !validEntityId(row.id) || ids.has(String(row.id)))
+      throw Error('Invalid or ambiguous Tanium group')
+    names.add(name)
+    ids.add(String(row.id))
+  }
+  return rows
 }
 
 /** Unwrap a single-group response (`{ data: {...} }` or a bare group). */
@@ -97,7 +114,14 @@ export function groupFromResponse(body: unknown): TaniumGroup | null {
 export function findGroup(groups: TaniumGroup[], name: string): TaniumGroup | null {
   const n = name.trim().toLowerCase()
   if (!n) return null
-  return groups.find((g) => String(g.name ?? '').trim().toLowerCase() === n) ?? null
+  return (
+    groups.find(
+      (g) =>
+        String(g.name ?? '')
+          .trim()
+          .toLowerCase() === n,
+    ) ?? null
+  )
 }
 
 /**

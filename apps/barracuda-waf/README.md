@@ -56,7 +56,7 @@ admin account. The account's email and password are exchanged for a
 short-lived session token:
 
 ```
-POST /api_login/  { email, password, account_id? }  ->  { key, expiry }
+POST /api_login  { email, password, account_id? }  ->  { key, expiry }
 ```
 
 `key` is sent on every subsequent call as the `auth-api` header (not

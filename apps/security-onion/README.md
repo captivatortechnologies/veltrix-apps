@@ -6,6 +6,10 @@ platform. Author grid configuration in the Configuration Canvas and drive it
 through the pipeline (validate → deploy → rollback → health-check → drift-detect
 → status), with BYOL infrastructure provisioning.
 
+## Console health checks
+
+The default probe checks the SOC sign-in page at `/login` without sending credentials. A successful check confirms reachability only. For Security Onion Pro with Connect enabled, turn on `soc_connect_api` and configure a bearer token and trusted HTTPS certificate. This checks the grid version at `/connect/info/`. An expired token or a failed request fails the check.
+
 ## How it's managed
 
 Security Onion has no single configuration API — the **manager** owns the grid via

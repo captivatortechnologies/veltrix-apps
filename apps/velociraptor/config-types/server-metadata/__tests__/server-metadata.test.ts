@@ -79,7 +79,10 @@ test('parseMetadataEntries returns an empty list for non-object input', () => {
 test('readServerMetadata pulls the metadata column, tolerant of shape', () => {
   assert.deepEqual(readServerMetadata([{ metadata: { a: '1' } }]), { a: '1' })
   assert.deepEqual(readServerMetadata([{ Metadata: { a: '1' } }]), { a: '1' })
-  assert.deepEqual(readServerMetadata([]), {})
+  assert.throws(() => readServerMetadata([]))
+  assert.throws(() => readServerMetadata([{metadata:null}]))
+  assert.throws(() => readServerMetadata([{}]))
+  assert.equal(liveMetadataValue({},'constructor'),undefined)
 })
 
 test('liveMetadataValue distinguishes "missing" from "present but empty"', () => {

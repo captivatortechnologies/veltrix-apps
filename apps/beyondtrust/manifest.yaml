@@ -1,6 +1,6 @@
 id: beyondtrust
 name: BeyondTrust
-version: "0.4.0"
+version: "0.4.1"
 vendor: Veltrix
 description: >
   Manage BeyondTrust Password Safe (privileged access management) as code. Author
@@ -289,7 +289,7 @@ client:
       group: settings
 
 # Connection-level connectivity test: verifies a Connection's host + API key + run-as
-# user against the BeyondInsight REST API (POST /Auth/SignAppIn, HTTPS 443).
+# user against the BeyondInsight REST API (POST /auth/signappin, HTTPS 443).
 connectivity:
   testHandler: handlers/testConnection
 

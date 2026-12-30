@@ -38,6 +38,30 @@ const LIVE_SAFE = {
 }
 
 describe('CyberArk Safes Deploy Handler', () => {
+  it('reads a short page with a nextLink on the original origin before choosing update', async () => {
+    const fake = recordFetch([LOGON,
+      ok({ value: [{ safeName: 'Other' }], count: 1, nextLink: 'https://other.invalid/next' }),
+      ok({ value: [LIVE_SAFE], count: 1 }), ok()])
+    try {
+      const result = await deploy(deployContext([SAFE]))
+      expect(result.success).toBe(true)
+      const calls = vendorCalls(fake.calls)
+      expect(calls[1].url).toBe(API_URL + '/Safes?limit=1000&offset=1')
+      expect(calls[2].method).toBe('PUT')
+    } finally { fake.restore() }
+  })
+
+  it('never creates after a malformed or incomplete inventory', async () => {
+    for (const response of [{}, {value: null}, { value: [], count: 2 }, { value: [], nextLink: '/next' }]) {
+      const fake = recordFetch([LOGON, ok(response)])
+      try {
+        const result = await deploy(deployContext([SAFE]))
+        expect(result.success).toBe(false)
+        expect(vendorCalls(fake.calls)).toHaveLength(1)
+      } finally { fake.restore() }
+    }
+  })
+
   it('refuses without a credential instead of calling PVWA', async () => {
     const fake = recordFetch([])
     try {

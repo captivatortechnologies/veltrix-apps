@@ -1,6 +1,6 @@
 import type { HealthCheckContext, HealthCheckResult } from '@veltrixsecops/app-sdk'
 import { buildCyberArkClient } from '../../lib/cyberark'
-import { getSessionPolicy } from './deploy'
+import { getSessionPolicy, platformResolver } from './policy'
 import { extractSessionPolicySpecs } from './validate'
 
 /**
@@ -17,13 +17,14 @@ export default async function healthCheck(ctx: HealthCheckContext): Promise<Heal
   }
   const { client, pvwaUrl } = built
 
+  const resolve = platformResolver(client)
   const specs = extractSessionPolicySpecs(ctx.canvas).filter((s) => s.platformId)
   let reachedOne = false
 
   for (const spec of specs) {
     const start = Date.now()
     try {
-      const live = await getSessionPolicy(client, spec.platformId)
+      const live = await getSessionPolicy(client, await resolve(spec.platformId))
       reachedOne = true
       const matches = !spec.psmServerId || spec.psmServerId === (live.PSMServerId ?? '')
       checks.push({
@@ -43,5 +44,5 @@ export default async function healthCheck(ctx: HealthCheckContext): Promise<Heal
   await client.logoff()
   const passedCount = checks.filter((c) => c.passed).length
   const score = checks.length > 0 ? Math.round((passedCount / checks.length) * 100) : 0
-  return { healthy: passedCount === checks.length, score, checks }
+  return { healthy: reachedOne && passedCount === checks.length, score, checks }
 }

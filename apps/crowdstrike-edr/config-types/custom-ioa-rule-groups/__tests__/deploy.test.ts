@@ -40,7 +40,7 @@ import {
 } from '../../../lib/__tests__/fakeFalcon'
 import { registerDeployGuardContract } from '../../../lib/__tests__/falconContracts'
 
-const COMBINED = /\/ioarules\/combined\/rule-groups\/v1/
+const FULL_GROUPS = /\/ioarules\/queries\/rule-groups-full\/v1/
 const GROUPS = /\/ioarules\/entities\/rule-groups\/v1/
 const RULES = /\/ioarules\/entities\/rules\/v1/
 
@@ -111,7 +111,7 @@ registerDeployGuardContract({ label: 'custom-ioa-rule-groups', handler: deploy, 
 
 test('custom-ioa-rule-groups deploy: creates a group and its rules when none exists', async () => {
   const { calls, restore } = routeFetch([
-    { url: COMBINED, respond: EMPTY },
+    { url: FULL_GROUPS, respond: EMPTY },
     { url: GROUPS, method: 'POST', respond: created({ id: 'rg-new-1', version: 1 }) },
     { url: RULES, method: 'POST', respond: created(liveRule()) },
     {
@@ -152,7 +152,7 @@ test('custom-ioa-rule-groups deploy: enables a new group with the version it jus
   // that PATCH must echo the version the create left behind, not the one the
   // create response carried, or Falcon rejects it as stale.
   const { calls, restore } = routeFetch([
-    { url: COMBINED, respond: EMPTY },
+    { url: FULL_GROUPS, respond: EMPTY },
     { url: GROUPS, method: 'POST', respond: created({ id: 'rg-new-1', version: 1 }) },
     { url: RULES, method: 'POST', respond: created(liveRule()) },
     {
@@ -178,7 +178,7 @@ test('custom-ioa-rule-groups deploy: enables a new group with the version it jus
 
 test('custom-ioa-rule-groups deploy: records the created group so rollback can delete it', async () => {
   const { restore } = routeFetch([
-    { url: COMBINED, respond: EMPTY },
+    { url: FULL_GROUPS, respond: EMPTY },
     { url: GROUPS, method: 'POST', respond: created({ id: 'rg-new-1', version: 1 }) },
     { url: RULES, method: 'POST', respond: created(liveRule()) },
     {
@@ -208,7 +208,7 @@ test('custom-ioa-rule-groups deploy: converges an existing group, carrying its l
   // deleting/creating rules bumps the group version, and the group PATCH has to
   // echo the value from AFTER those writes.
   const { calls, restore } = routeFetch([
-    { url: COMBINED, respond: entityPage([LIVE_GROUP]) },
+    { url: FULL_GROUPS, respond: entityPage([LIVE_GROUP]) },
     {
       url: GROUPS,
       method: 'GET',
@@ -265,7 +265,7 @@ test('custom-ioa-rule-groups deploy: leaves a live rule this canvas never declar
     rules: [liveRule(), liveRule({ instance_id: 'ri-analyst', name: 'Analyst rule' })],
   }
   const { calls, restore } = routeFetch([
-    { url: COMBINED, respond: entityPage([withExtra]) },
+    { url: FULL_GROUPS, respond: entityPage([withExtra]) },
     { url: GROUPS, method: 'GET', respond: entityPage([withExtra]) },
     { url: GROUPS, method: 'PATCH', respond: ok() },
   ])
@@ -290,7 +290,7 @@ test('custom-ioa-rule-groups deploy: creates a declared rule missing from an exi
   // group — it cannot delete the group itself, which it did not create.
   const empty = { ...LIVE_GROUP, version: 9, rules: [] }
   const { calls, restore } = routeFetch([
-    { url: COMBINED, respond: entityPage([empty]) },
+    { url: FULL_GROUPS, respond: entityPage([empty]) },
     { url: RULES, method: 'POST', respond: created(liveRule({ instance_id: 'ri-new' })) },
     {
       url: GROUPS,
@@ -323,7 +323,7 @@ test('custom-ioa-rule-groups deploy: records the LIVE prior name, description, e
   // The canvas asks for enabled/Managed IOA rules; the tenant holds disabled/a
   // legacy description. Rollback restores what was there, not what was wanted.
   const { restore } = routeFetch([
-    { url: COMBINED, respond: entityPage([LIVE_GROUP]) },
+    { url: FULL_GROUPS, respond: entityPage([LIVE_GROUP]) },
     { url: GROUPS, method: 'GET', respond: entityPage([{ ...LIVE_GROUP, version: 9 }]) },
     { url: GROUPS, method: 'PATCH', respond: ok() },
   ])
@@ -372,7 +372,7 @@ test('custom-ioa-rule-groups deploy: refuses invalid rules JSON before touching 
 
 test('custom-ioa-rule-groups deploy: reports failure rather than throwing when the vendor rejects', async () => {
   const { restore } = routeFetch([
-    { url: COMBINED, respond: EMPTY },
+    { url: FULL_GROUPS, respond: EMPTY },
     { url: GROUPS, method: 'POST', respond: forbidden('access denied, authorization failed') },
   ])
   try {
@@ -392,7 +392,7 @@ test('custom-ioa-rule-groups deploy: treats HTTP 200 with a populated errors[] a
   // Falcon returns partial failures INSIDE a 200 envelope. A handler that reads
   // `res.ok` alone reports a group it never created as detecting attacks.
   const { restore } = routeFetch([
-    { url: COMBINED, respond: EMPTY },
+    { url: FULL_GROUPS, respond: EMPTY },
     { url: GROUPS, method: 'POST', respond: partialFailure('rule group quota exceeded') },
   ])
   try {
@@ -407,7 +407,7 @@ test('custom-ioa-rule-groups deploy: treats HTTP 200 with a populated errors[] a
 
 test('custom-ioa-rule-groups deploy: treats a stale-version rejection on the group PATCH as a failure', async () => {
   const { restore } = routeFetch([
-    { url: COMBINED, respond: entityPage([LIVE_GROUP]) },
+    { url: FULL_GROUPS, respond: entityPage([LIVE_GROUP]) },
     { url: GROUPS, method: 'GET', respond: entityPage([{ ...LIVE_GROUP, version: 9 }]) },
     { url: GROUPS, method: 'PATCH', respond: partialFailure('rule group version is out of date') },
   ])
@@ -427,7 +427,7 @@ test('custom-ioa-rule-groups deploy: a create that returns no id is recorded bef
   // order — what it CANNOT do is give rollback an id to delete by, so the entry
   // is recorded but not actionable. That gap is reported, not blessed.
   const { calls, restore } = routeFetch([
-    { url: COMBINED, respond: EMPTY },
+    { url: FULL_GROUPS, respond: EMPTY },
     { url: GROUPS, method: 'POST', respond: CREATED_WITHOUT_ID },
   ])
   try {
@@ -448,7 +448,7 @@ test('custom-ioa-rule-groups deploy: a create that returns no id is recorded bef
 
 test('custom-ioa-rule-groups deploy: never puts the token or the client secret in its result', async () => {
   const { restore } = routeFetch([
-    { url: COMBINED, respond: entityPage([LIVE_GROUP]) },
+    { url: FULL_GROUPS, respond: entityPage([LIVE_GROUP]) },
     { url: GROUPS, method: 'GET', respond: entityPage([{ ...LIVE_GROUP, version: 9 }]) },
     { url: GROUPS, method: 'PATCH', respond: ok() },
   ])

@@ -132,6 +132,9 @@ test('readClientMonitoring pulls the config column', () => {
   const cfg = readClientMonitoring([{ config: { artifacts: { artifacts: ['A'] } } }])
   assert.deepEqual(cfg?.artifacts?.artifacts, ['A'])
   assert.equal(readClientMonitoring([]), null)
+  assert.equal(readClientMonitoring([{config:{artifacts:[]}}]),null)
+  assert.equal(readClientMonitoring([{config:{artifacts:{}, label_events:[null]}}]),null)
+  assert.deepEqual(readClientMonitoring([{config:{version:1,artifacts:{artifacts:['A'],compiled_collector_args:[{}]}}}]),{artifacts:{artifacts:['A']}})
 })
 
 test('setClientMonitoringVQL wraps the JSON in parse_json + set_client_monitoring', () => {

@@ -39,8 +39,23 @@ import type {
   ValidationError,
   ValidationWarning,
 } from '@veltrixsecops/app-sdk'
-import { buildCriblUrl, criblConnect, getJson, sendJson, groupResourcePath, apiRoot } from './criblApi'
-import { resolveWorkerGroup, itemsFromList, findByKey, canonicalJson, pickKeys, stripKeys } from './criblCommon'
+import {
+  buildCriblUrl,
+  criblConnect,
+  criblRequest,
+  getJson,
+  sendJson,
+  groupResourcePath,
+  apiRoot,
+} from './criblApi'
+import {
+  resolveWorkerGroup,
+  itemsFromList,
+  findByKey,
+  canonicalJson,
+  pickKeys,
+  stripKeys,
+} from './criblCommon'
 
 /** One Cribl named record as returned by the REST API. */
 export interface CriblRecord {
@@ -82,10 +97,16 @@ export interface RecordSpec {
 export type BuildRecord = (fields: Record<string, unknown>, settings: Record<string, unknown>) => RecordSpec
 
 function resourcePathFor(base: string, desc: RecordDescriptor, group: string): string {
-  return desc.groupScoped === false ? `${apiRoot(base)}/${desc.resource}` : groupResourcePath(base, group, desc.resource)
+  return desc.groupScoped === false
+    ? `${apiRoot(base)}/${desc.resource}`
+    : groupResourcePath(base, group, desc.resource)
 }
 
-function groupOf(desc: RecordDescriptor, fields: Record<string, unknown>, settings: Record<string, unknown>): string {
+function groupOf(
+  desc: RecordDescriptor,
+  fields: Record<string, unknown>,
+  settings: Record<string, unknown>,
+): string {
   return desc.groupScoped === false ? '' : resolveWorkerGroup(fields, settings)
 }
 
@@ -95,11 +116,47 @@ async function listRecords(
   desc: RecordDescriptor,
   group: string,
 ): Promise<CriblRecord[]> {
-  try {
-    return itemsFromList<CriblRecord>(await getJson<unknown>(resourcePathFor(base, desc, group), headers))
-  } catch {
-    return []
+  const response = await getJson<{ items?: unknown; count?: number }>(
+    resourcePathFor(base, desc, group),
+    headers,
+  )
+  if (!Array.isArray(response) && !Array.isArray(response?.items))
+    throw new Error('Invalid Cribl list response')
+  const records = itemsFromList<CriblRecord>(response)
+  if (!Array.isArray(response) && response.count != null && response.count > records.length) {
+    throw new Error('Incomplete Cribl list response')
   }
+  const key = desc.identityKey ?? 'id'
+  if (records.some((row) => !row || typeof row[key] !== 'string' || !String(row[key]).trim())) {
+    throw new Error('Cribl returned a record without an identity')
+  }
+  return records
+}
+
+// Cribl list responses omit lookup data and return empty Grok content.
+// A failed detail read must never become a rollback snapshot or a clean drift result.
+async function readDetails(
+  base: string,
+  headers: Record<string, string>,
+  desc: RecordDescriptor,
+  group: string,
+  record: CriblRecord,
+): Promise<CriblRecord> {
+  if (desc.resource !== 'system/lookups' && desc.resource !== 'lib/grok') return record
+  const id = String(record.id)
+  const url = resourcePathFor(base, desc, group) + '/' + encodeURIComponent(id)
+  if (desc.resource === 'lib/grok') {
+    const result = await getJson<{ items: CriblRecord[] }>(url, headers)
+    const match = result?.items?.find((item) => item.id === id)
+    if (typeof match?.content !== 'string' || !match.content.trim())
+      throw new Error('Missing Grok definition')
+    return match
+  }
+  if (/\.(gz|mmdb)$/i.test(id)) throw new Error('Binary lookup content cannot be verified as CSV')
+  const response = await criblRequest(url + '/content?raw=true', { headers })
+  if (!response.ok || !response.body || Buffer.byteLength(response.body) !== record.size)
+    throw new Error('Incomplete CSV lookup content')
+  return { ...record, content: response.body }
 }
 
 // --- validate (static) -------------------------------------------------------
@@ -109,7 +166,11 @@ async function listRecords(
  * callback reports an error is invalid; a duplicate id (scoped per Worker
  * Group when the collection is group-scoped) is a warning (last one wins).
  */
-export function validateRecords(ctx: PipelineContext, desc: RecordDescriptor, build: BuildRecord): ValidationResult {
+export function validateRecords(
+  ctx: PipelineContext,
+  desc: RecordDescriptor,
+  build: BuildRecord,
+): ValidationResult {
   const errors: ValidationError[] = []
   const warnings: ValidationWarning[] = []
   const items = ctx.canvas.items ?? ctx.canvas.sections ?? []
@@ -156,13 +217,22 @@ export function validateRecords(ctx: PipelineContext, desc: RecordDescriptor, bu
  * group; null when it did not exist. Live lists are read once per Worker Group
  * and reused.
  */
-export async function deployRecords(ctx: DeployContext, desc: RecordDescriptor, build: BuildRecord): Promise<DeployResult> {
+export async function deployRecords(
+  ctx: DeployContext,
+  desc: RecordDescriptor,
+  build: BuildRecord,
+): Promise<DeployResult> {
   const { component, credential, connectivity, connectivityProvider, canvas, settings } = ctx
   const items = canvas.items ?? canvas.sections ?? []
 
   if (!credential) return { success: false, message: `Missing credential for ${desc.kind} deployment` }
 
-  const base = buildCriblUrl(component, connectivity, connectivityProvider, Number(settings?.cribl_api_port) || undefined)
+  const base = buildCriblUrl(
+    component,
+    connectivity,
+    connectivityProvider,
+    Number(settings?.cribl_api_port) || undefined,
+  )
 
   const previous: Array<{ id: string; group: string; record: CriblRecord | null }> = []
   const applied: string[] = []
@@ -176,18 +246,29 @@ export async function deployRecords(ctx: DeployContext, desc: RecordDescriptor, 
       const spec = build(item.fields, settings ?? {})
       if (!spec.id) continue
       if (spec.error || !spec.body) {
-        return { success: false, message: `${desc.Kind} ${spec.id}: ${spec.error ?? 'invalid configuration'}`, artifacts: { applied }, rollbackData: { previous } }
+        return {
+          success: false,
+          message: `${desc.Kind} ${spec.id}: ${spec.error ?? 'invalid configuration'}`,
+          artifacts: { applied },
+          rollbackData: { previous },
+        }
       }
 
       const group = groupOf(desc, item.fields, settings ?? {})
       if (!liveByGroup.has(group)) liveByGroup.set(group, await listRecords(base, headers, desc, group))
       const live = liveByGroup.get(group)!
 
-      const existing = findByKey(live, desc.identityKey ?? 'id', spec.id)
+      const found = findByKey(live, desc.identityKey ?? 'id', spec.id)
+      const existing = found ? await readDetails(base, headers, desc, group, found) : null
       const sanitizedExisting = existing ? (stripKeys(existing, sensitiveKeys) as CriblRecord) : null
 
       if (existing) {
-        await sendJson('PATCH', `${resourcePathFor(base, desc, group)}/${encodeURIComponent(spec.id)}`, headers, spec.body)
+        await sendJson(
+          'PATCH',
+          `${resourcePathFor(base, desc, group)}/${encodeURIComponent(spec.id)}`,
+          headers,
+          spec.body,
+        )
         previous.push({ id: spec.id, group, record: sanitizedExisting })
       } else {
         await sendJson('POST', resourcePathFor(base, desc, group), headers, spec.body)
@@ -227,13 +308,20 @@ export async function deployRecords(ctx: DeployContext, desc: RecordDescriptor, 
  */
 export async function rollbackRecords(ctx: RollbackContext, desc: RecordDescriptor): Promise<RollbackResult> {
   const { component, credential, connectivity, connectivityProvider, settings } = ctx
-  const data = (ctx.rollbackData ?? {}) as { previous?: Array<{ id: string; group: string; record: CriblRecord | null }> }
+  const data = (ctx.rollbackData ?? {}) as {
+    previous?: Array<{ id: string; group: string; record: CriblRecord | null }>
+  }
   const previous = data.previous ?? []
   if (previous.length === 0) return { success: true, message: 'Nothing to roll back.' }
 
   if (!credential) return { success: false, message: `Missing credential for ${desc.kind} rollback` }
 
-  const base = buildCriblUrl(component, connectivity, connectivityProvider, Number(settings?.cribl_api_port) || undefined)
+  const base = buildCriblUrl(
+    component,
+    connectivity,
+    connectivityProvider,
+    Number(settings?.cribl_api_port) || undefined,
+  )
   const hasSensitiveFields = (desc.sensitiveKeys ?? []).length > 0
 
   let restored = 0
@@ -258,9 +346,15 @@ export async function rollbackRecords(ctx: RollbackContext, desc: RecordDescript
     const skippedNote = skipped
       ? ` ${skipped} updated ${desc.kind}(s) were NOT restored — Cribl never returns their secret field(s), so the prior value was never captured; update them manually in Cribl if needed.`
       : ''
-    return { success: true, message: `Rolled back ${desc.kind}s: ${restored} restored, ${removed} removed.${skippedNote}` }
+    return {
+      success: skipped === 0,
+      message: `Rolled back ${desc.kind}s: ${restored} restored, ${removed} removed.${skippedNote}`,
+    }
   } catch (error) {
-    return { success: false, message: `Rollback failed: ${error instanceof Error ? error.message : 'Unknown error'}` }
+    return {
+      success: false,
+      message: `Rollback failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+    }
   }
 }
 
@@ -273,20 +367,30 @@ export async function rollbackRecords(ctx: RollbackContext, desc: RecordDescript
  * warning. Best-effort — a group we can't read is skipped. Verify against a
  * live Cribl.
  */
-export async function driftRecords(ctx: DriftContext, desc: RecordDescriptor, build: BuildRecord): Promise<DriftResult> {
+export async function driftRecords(
+  ctx: DriftContext,
+  desc: RecordDescriptor,
+  build: BuildRecord,
+): Promise<DriftResult> {
   const { component, credential, connectivity, connectivityProvider, canvas, settings } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
-  const base = buildCriblUrl(component, connectivity, connectivityProvider, Number(settings?.cribl_api_port) || undefined)
+  const base = buildCriblUrl(
+    component,
+    connectivity,
+    connectivityProvider,
+    Number(settings?.cribl_api_port) || undefined,
+  )
 
   let headers: Record<string, string>
   try {
     headers = await criblConnect(base, credential)
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   const liveByGroup = new Map<string, CriblRecord[] | null>()
@@ -294,8 +398,9 @@ export async function driftRecords(ctx: DriftContext, desc: RecordDescriptor, bu
     if (liveByGroup.has(group)) return liveByGroup.get(group)!
     let live: CriblRecord[] | null
     try {
-      live = itemsFromList<CriblRecord>(await getJson<unknown>(resourcePathFor(base, desc, group), headers))
+      live = await listRecords(base, headers, desc, group)
     } catch {
+      incomplete = true
       live = null
     }
     liveByGroup.set(group, live)
@@ -306,7 +411,10 @@ export async function driftRecords(ctx: DriftContext, desc: RecordDescriptor, bu
 
   for (const item of items) {
     const spec = build(item.fields, settings ?? {})
-    if (!spec.id || spec.error || !spec.body) continue
+    if (!spec.id || spec.error || !spec.body) {
+      incomplete = true
+      continue
+    }
 
     const group = groupOf(desc, item.fields, settings ?? {})
     const live = await loadGroup(group)
@@ -321,11 +429,27 @@ export async function driftRecords(ctx: DriftContext, desc: RecordDescriptor, bu
 
     const keys = Object.keys(spec.body).filter((k) => !sensitiveKeys.includes(k))
     const expected = pickKeys(spec.body, keys)
-    const actual = pickKeys(match, keys)
+    let actual
+    try {
+      actual = pickKeys(await readDetails(base, headers, desc, group, match), keys)
+    } catch {
+      incomplete = true
+      continue
+    }
     if (canonicalJson(expected) !== canonicalJson(actual)) {
+      // Definition bodies can contain sensitive values.
+      if (['system/lookups', 'lib/grok', 'lib/jobs'].includes(desc.resource)) {
+        diffs.push({
+          field: label,
+          expected: 'Declared configuration',
+          actual: 'Stored configuration differs',
+          severity: 'warning',
+        })
+        continue
+      }
       diffs.push({ field: label, expected, actual, severity: 'warning' })
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

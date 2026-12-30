@@ -23,7 +23,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const diffs: DriftDiff[] = []
 
   const creds = resolveClientCredentials(credential)
-  if (!creds) return { hasDrift: false, diffs }
+  if (!creds) return { hasDrift: false, diffs, checked: false }
 
   const domain = resolveDomain(component, connectivity, connectivityProvider)
   const base = buildApiBase(domain)
@@ -41,7 +41,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       if (batch.length < perPage) break
     }
   } catch {
-    return { hasDrift: false, diffs } // best-effort: can't read clients, no drift asserted
+    return { hasDrift: false, diffs, checked: false } // best-effort: can't read clients, no drift asserted
   }
 
   for (const item of items) {

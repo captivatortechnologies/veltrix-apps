@@ -1,51 +1,35 @@
 import type { DriftContext, DriftResult, DriftDiff } from '@veltrixsecops/app-sdk'
-import { buildSoarUrl, buildAuthHeader, listAll, getJson } from '../../lib/soarApi'
-import { buildListSpec, findListByName, parseFormattedContent, type SoarCustomList } from './_shared'
+import { buildSoarUrl, buildAuthHeader } from '../../lib/soarApi'
+import { readList } from './readList'
+import { buildListSpec } from './_shared'
 
-/**
- * Drift for custom lists: compare declared content, row order included, against
- * the live list's `formatted_content?_output_format=json`. Best-effort — a
- * list that can't be matched or read reports no drift rather than a false
- * positive. Read-only.
- */
+/** Compare the last deployed rows with the named list. */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
-  const { component, credential, connectivity, canvas } = ctx
+  const { component, credential, connectivity } = ctx
+  const canvas = ctx.deployedConfig ?? ctx.canvas
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildSoarUrl(component, connectivity)
   const headers = buildAuthHeader(credential)
 
-  let live: SoarCustomList[]
-  try {
-    live = await listAll<SoarCustomList>(base, headers, 'decided_list')
-  } catch {
-    return { hasDrift: false, diffs }
-  }
-
+  let checked = true
   for (const item of items) {
     const spec = buildListSpec(item.fields)
-    if (!spec.id || spec.error || !spec.content) continue
-
-    const match = findListByName(live, spec.id)
-    if (!match || match.id == null) {
-      diffs.push({ field: spec.id, expected: 'present', actual: 'missing', severity: 'critical' })
+    if (!spec.id || spec.error || !spec.content) {
+      checked = false
       continue
     }
-
     try {
-      const actual = parseFormattedContent(
-        await getJson<unknown>(`${base}/rest/decided_list/${encodeURIComponent(String(match.id))}/formatted_content?_output_format=json`, headers),
-      )
-      if (JSON.stringify(spec.content) !== JSON.stringify(actual)) {
-        diffs.push({ field: spec.id, expected: spec.content, actual, severity: 'warning' })
-      }
+      const row = await readList(base, headers, spec.id)
+      if (!row) diffs.push({ field: spec.id, expected: 'present', actual: 'missing', severity: 'critical' })
+      else if (JSON.stringify(spec.content) !== JSON.stringify(row.content))
+        diffs.push({ field: spec.id, expected: spec.content, actual: row.content, severity: 'warning' })
     } catch {
-      continue // best-effort: content unreadable, don't assert drift
+      checked = false
     }
   }
-
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(!checked ? { checked: false } : {}) }
 }

@@ -10,7 +10,7 @@
 //   GET    /api/sandboxes/:id/file            ?path=<rel>          → {path, sha256, size, content, encoding}
 //   POST   /api/sandboxes/:id/sync/manifest   [{path,sha256,size}] → {upload, delete}
 //   PUT    /api/sandboxes/:id/sync/files      tar.gz body          → {status, validation, ...}
-//   POST   /api/sandboxes/:id/run             {configTypeId, handler} → {ok, result|error, logs, durationMs}
+//   POST   /api/sandboxes/:id/run             {configTypeId, handler, componentId?} → {ok, result|error, logs, durationMs}
 //     (the run endpoint ships with the sandbox runner — older platforms 404)
 //
 // Auth: `Authorization: ApiKey <key>` with sandbox:read / sandbox:write
@@ -55,8 +55,15 @@ export async function putFiles(profile, id, tarball, { originClientId } = {}) {
   return apiUpload(profile, 'PUT', `${BASE}/${id}/sync/files`, tarball, 'application/gzip', originHeaders(originClientId))
 }
 
-export async function runHandler(profile, id, configTypeId, handler) {
-  return apiRequest(profile, 'POST', `${BASE}/${id}/run`, { configTypeId, handler })
+export async function listTargets(profile, id) {
+  return apiRequest(profile, 'GET', `${BASE}/${id}/targets`)
+}
+
+export async function runHandler(profile, id, configTypeId, handler, componentId) {
+  if (componentId && handler !== 'healthCheck' && handler !== 'driftDetect') {
+    throw new Error('--target applies only to healthCheck and driftDetect')
+  }
+  return apiRequest(profile, 'POST', `${BASE}/${id}/run`, { configTypeId, handler, componentId })
 }
 
 /** Read one file's current content from the sandbox (reverse-sync pull). */

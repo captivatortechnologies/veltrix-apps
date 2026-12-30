@@ -38,7 +38,9 @@ export function registerApprovalTools(server: McpServer, client: VeltrixClient):
     async () =>
       runTool(async () => {
         const users = await client.get<TenantUser[]>('/api/users');
-        return (Array.isArray(users) ? users : []).map(({ id, name, email, role }) => ({ id, name, email, role }));
+        return (Array.isArray(users) ? users : [])
+          .filter((user) => !user.email?.toLowerCase().endsWith('.apikey.system.veltrix.internal'))
+          .map(({ id, name, email, role }) => ({ id, name, email, role }));
       }),
   );
 

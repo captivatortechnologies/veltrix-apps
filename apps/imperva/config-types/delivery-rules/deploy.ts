@@ -1,6 +1,8 @@
 import type { DeployContext, DeployResult } from '@veltrixsecops/app-sdk'
 import {
   buildImpervaClient,
+  normalizeEnabled,
+  ruleFamily,
   INCAP_RULES_ADD_PATH,
   INCAP_RULES_EDIT_PATH,
   INCAP_RULES_LIST_PATH,
@@ -36,16 +38,22 @@ interface PriorEntry {
   siteId: string
   name: string
   ruleId: string | number | null
-  prior: { name: string; action: string; filter: string; enabled: boolean; values: Record<string, string> } | null
+  prior: {
+    name: string
+    action: string
+    filter: string
+    enabled: boolean
+    values: Record<string, string>
+  } | null
 }
 
-async function listRules(client: ImpervaClient, siteId: string): Promise<IncapRule[]> {
+async function listRules(client: ImpervaClient, siteId: string, family: string): Promise<IncapRule[]> {
   const res = await client.post(INCAP_RULES_LIST_PATH, { site_id: siteId })
   const json = parseJson<ImpervaEnvelope>(res.body)
   if (!res.ok || !isApiSuccess(json)) {
     throw new Error(`list rules for site ${siteId} → HTTP ${res.status}: ${apiMessage(json)}`)
   }
-  return rulesFromResponse(json)
+  return rulesFromResponse(json, family)
 }
 
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {
@@ -57,6 +65,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 
   const previous: PriorEntry[] = []
   const applied: string[] = []
+  const planned = new Set<string>()
   const rulesBySite = new Map<string, IncapRule[]>()
 
   try {
@@ -65,17 +74,25 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       const kind = classifyDelivery(fields.action)
       if (!fields.siteId || !fields.name || !kind) continue
 
-      if (!rulesBySite.has(fields.siteId)) {
-        rulesBySite.set(fields.siteId, await listRules(client, fields.siteId))
+      const family = ruleFamily(fields.action)
+      const key = fields.siteId + '/' + family
+      const identity = key + '/' + fields.name.trim().toLowerCase()
+      if (planned.has(identity)) throw new Error('Duplicate planned rule ' + fields.name)
+      planned.add(identity)
+      if (!rulesBySite.has(key)) {
+        rulesBySite.set(key, await listRules(client, fields.siteId, family))
       }
-      const existing = findRule(rulesBySite.get(fields.siteId) ?? [], fields.name)
+      const existing = findRule(rulesBySite.get(key) ?? [], fields.name)
       const existingId = existing ? ruleIdOf(existing) : null
       const params = declaredDeliveryValues(fields)
 
       if (existing && existingId != null) {
         const res = await client.post(INCAP_RULES_EDIT_PATH, { rule_id: existingId, ...params })
         const json = parseJson<ImpervaEnvelope>(res.body)
-        if (!res.ok || !isApiSuccess(json)) throw new Error(`edit "${fields.name}" (site ${fields.siteId}) → HTTP ${res.status}: ${apiMessage(json)}`)
+        if (!res.ok || !isApiSuccess(json))
+          throw new Error(
+            `edit "${fields.name}" (site ${fields.siteId}) → HTTP ${res.status}: ${apiMessage(json)}`,
+          )
         previous.push({
           siteId: fields.siteId,
           name: fields.name,
@@ -85,9 +102,13 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       } else {
         const res = await client.post(INCAP_RULES_ADD_PATH, { site_id: fields.siteId, ...params })
         const json = parseJson<ImpervaEnvelope>(res.body)
-        if (!res.ok || !isApiSuccess(json)) throw new Error(`add "${fields.name}" (site ${fields.siteId}) → HTTP ${res.status}: ${apiMessage(json)}`)
+        if (!res.ok || !isApiSuccess(json))
+          throw new Error(
+            `add "${fields.name}" (site ${fields.siteId}) → HTTP ${res.status}: ${apiMessage(json)}`,
+          )
         const createdId = json ? ruleIdOf(json as IncapRule) : null
         previous.push({ siteId: fields.siteId, name: fields.name, ruleId: createdId, prior: null })
+        if (createdId == null) throw new Error('Created rule returned no usable ID. Verify before retrying.')
       }
       applied.push(`${fields.name} (site ${fields.siteId})`)
     }
@@ -119,7 +140,7 @@ function priorOf(existing: IncapRule, fallbackName: string, fallbackAction: stri
     name: String(existing.name ?? fallbackName),
     action: String(existing.action ?? fallbackAction),
     filter: String(existing.filter ?? ''),
-    enabled: existing.enabled === undefined ? true : Boolean(existing.enabled),
+    enabled: normalizeEnabled(existing.enabled),
     values,
   }
 }

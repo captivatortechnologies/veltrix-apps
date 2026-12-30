@@ -98,7 +98,7 @@ describe('auth-server-claims healthCheck', () => {
 
   it('passes a check per declared claim and scores 100 when all resolve', async () => {
     const result = await withFetch(
-      [ok({}), ok([live('department')]), ok([live('costCenter')])],
+      [ok({ id: 'org1' }), ok([live('department')]), ok([live('costCenter')])],
       async () =>
         healthCheck(healthContext({ sections: [claim('department'), claim('costCenter')] })),
     )
@@ -111,7 +111,7 @@ describe('auth-server-claims healthCheck', () => {
   })
 
   it('fails the check for a declared claim that no longer exists', async () => {
-    const result = await withFetch([ok({}), ok([live('department')]), EMPTY_LIST], async () =>
+    const result = await withFetch([ok({ id: 'org1' }), ok([live('department')]), EMPTY_LIST], async () =>
       healthCheck(healthContext({ sections: [claim('department'), claim('gone')] })),
     )
 
@@ -124,7 +124,7 @@ describe('auth-server-claims healthCheck', () => {
   })
 
   it('fails the check — without throwing — when the parent authorization server is gone', async () => {
-    const result = await withFetch([ok({}), notFound()], async () =>
+    const result = await withFetch([ok({ id: 'org1' }), notFound()], async () =>
       healthCheck(healthContext({ sections: [claim('department', 'ausGONE')] })),
     )
 
@@ -135,7 +135,7 @@ describe('auth-server-claims healthCheck', () => {
   })
 
   it('turns a per-claim lookup error into a failed check instead of throwing', async () => {
-    const result = await withFetch([ok({}), apiError('Insufficient permissions', 403)], async () =>
+    const result = await withFetch([ok({ id: 'org1' }), apiError('Insufficient permissions', 403)], async () =>
       healthCheck(healthContext({ sections: [claim('department')] })),
     )
 
@@ -146,7 +146,7 @@ describe('auth-server-claims healthCheck', () => {
   })
 
   it('does not check a section the validator would have rejected', async () => {
-    const result = await withFetch([ok({})], async (calls) => {
+    const result = await withFetch([ok({ id: 'org1' })], async (calls) => {
       const res = await healthCheck(
         healthContext({ sections: [{ name: 'Bad', fields: { name: 'orphan' } }] }),
       )
@@ -159,7 +159,7 @@ describe('auth-server-claims healthCheck', () => {
   })
 
   it('is healthy with just the org probe when the canvas declares no claims', async () => {
-    const result = await withFetch([ok({})], async () => healthCheck(healthContext({ sections: [] })))
+    const result = await withFetch([ok({ id: 'org1' })], async () => healthCheck(healthContext({ sections: [] })))
 
     expect(result.healthy).toBe(true)
     expect(result.score).toBe(100)

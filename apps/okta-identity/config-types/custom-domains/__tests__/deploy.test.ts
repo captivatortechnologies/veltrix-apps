@@ -75,6 +75,14 @@ function leaksPrivateKey(value: unknown): boolean {
 }
 
 describe('custom-domains deploy', () => {
+  it('does not create a domain after an unreadable list response', async () => {
+    await withFetch([ok({})], async calls => {
+      const result = await deploy(deployContext({ sections: [domain()] }))
+      expect(result.success).toBe(false)
+      expect(writeCalls(calls)).toHaveLength(0)
+    })
+  })
+
   it('refuses before touching the org when no credential is configured', async () => {
     const result = await withFetch([], async (calls) => {
       const res = await deploy(deployContext({ sections: [domain()], credential: null }))

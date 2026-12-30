@@ -7,8 +7,8 @@ import { ARTIFACT_NAME_RE } from '../../lib/artifactName'
  * that parses as real YAML and matches Velociraptor's artifact schema shape
  * (validateArtifactDefinition, in _shared.ts). Static — no target access
  * required. The artifact name is the identity used to upsert, so a duplicate
- * name is flagged (last one wins). When the definition declares its own
- * name:/type:, a mismatch against the item's name/type fields is warned (the
+ * name is rejected. When the definition declares its own
+ * name:/type:, a mismatched name is rejected and a mismatched type is warned (the
  * definition's name is what the server keys on).
  */
 
@@ -36,7 +36,7 @@ export default async function validate(ctx: PipelineContext): Promise<Validation
         code: 'INVALID_NAME',
       })
     } else if (seen.has(name)) {
-      warnings.push({ field: `items[${i}].name`, message: `Artifact name ${name} is listed more than once; the last one wins.`, code: 'DUPLICATE_NAME' })
+      errors.push({ field: `items[${i}].name`, message: `Artifact name ${name} is listed more than once.`, code: 'DUPLICATE_NAME' })
     } else {
       seen.add(name)
     }
@@ -57,7 +57,7 @@ export default async function validate(ctx: PipelineContext): Promise<Validation
         errors.push({ field: `items[${i}].definition`, message: `Invalid artifact definition: ${check.reason}.`, code: 'INVALID_DEFINITION' })
       } else {
         if (name && check.name && check.name !== name) {
-          warnings.push({
+          errors.push({
             field: `items[${i}].definition`,
             message: `Definition name: "${check.name}" does not match the item name "${name}" — the server keys on the definition's name.`,
             code: 'NAME_MISMATCH',

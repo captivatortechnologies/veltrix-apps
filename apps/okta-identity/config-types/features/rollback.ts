@@ -6,10 +6,8 @@ import { type FeatureRollbackEntry } from './deploy'
  * Roll back feature toggles using the state captured during deploy. Nothing is
  * ever created (features are update-only), so there is nothing to delete — each
  * feature is simply returned to its prior lifecycle status by replaying that
- * lifecycle (POST /features/{id}/ENABLE|DISABLE). The replay is idempotent, so a
- * feature already at its prior status is a no-op. `?mode=force` is sent so the
- * restore overrides any dependency/dependent restriction the deploy introduced.
- * A 404 (feature gone) is tolerated.
+ * lifecycle (POST /features/{id}/ENABLE|DISABLE). Skip unchanged entries and
+ * only request dependency changes if the deployment explicitly opted in.
  *
  * Rollback is keyed on the feature id Okta returned, never on the name.
  */
@@ -30,16 +28,16 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
   try {
     for (const entry of previousState) {
       // A blank prior status means we never learned a state to restore — skip it.
-      if (!entry.id || !entry.priorStatus) {
+      if (entry.unchanged || !entry.id || !entry.priorStatus) {
         restored.push(entry.name)
         continue
       }
 
       const lifecycle = entry.priorStatus.toUpperCase() === 'ENABLED' ? 'ENABLE' : 'DISABLE'
       const res = await client.request('POST', `/features/${entry.id}/${lifecycle}`, {
-        query: { mode: 'force' },
+        query: { mode: entry.forceDependencies ? 'force' : undefined },
       })
-      if (!res.ok && res.status !== 404) {
+      if (!res.ok) {
         throw new Error(
           `Failed to restore feature "${entry.name}" to ${entry.priorStatus}: ${oktaErrorMessage(res)}`,
         )

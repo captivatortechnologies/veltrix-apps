@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { VeltrixEdition } from '../config';
+import { CANVAS_STATUSES } from './canvases';
 import { VeltrixClient } from '../veltrix-client';
 import {
   DESTRUCTIVE,
@@ -37,7 +39,53 @@ const promoteSchema: z.ZodRawShape = {
   targetEnvironmentId: uuid('Environment to promote into (see veltrix_list_environments)'),
 };
 
-export function registerPipelineTools(server: McpServer, client: VeltrixClient): void {
+const recentLimit = 5;
+
+// Community has no promotion-flow endpoint. Check the scoped canvas read
+// first, then the independently authorized, tenant-owned deployment history.
+// Select only status metadata. Omit canvas sections, artifacts and actor data.
+async function communityPipelineStatus(client: VeltrixClient, canvasId: string) {
+  const canvas = z.object({
+    id: z.literal(canvasId),
+    status: z.enum(CANVAS_STATUSES),
+    appId: z.string().optional(),
+    configTypeId: z.string().optional(),
+    toolType: z.string().optional(),
+    entityType: z.string().optional(),
+  }).safeParse(await client.get('/api/configuration-canvas/' + canvasId));
+  if (!canvas.success) throw new Error('The Community canvas status does not match the requested canvas.');
+
+  const deployment = z.object({
+    id: z.guid(),
+    canvasId: z.literal(canvasId),
+    status: z.enum(['QUEUED', 'IN_PROGRESS', 'HEALTH_CHECKING', 'PAUSED', 'SUCCEEDED', 'FAILED', 'ROLLING_BACK', 'ROLLED_BACK']),
+    environmentId: z.guid().optional(),
+    strategy: z.enum(STRATEGIES).optional(),
+    healthScore: z.number().nullish(),
+    startedAt: z.iso.datetime({ offset: true }).optional(),
+    completedAt: z.iso.datetime({ offset: true }).nullish(),
+  });
+  const history = z.array(deployment).safeParse(
+    await client.get('/api/pipeline/canvas/' + canvasId + '/deployments', { limit: recentLimit + 1 }),
+  );
+  if (!history.success) throw new Error('Invalid deployment history for the requested Community canvas.');
+  const { status, appId, configTypeId, toolType, entityType } = canvas.data;
+  return {
+    edition: 'community',
+    canvasId,
+    appId: appId ?? toolType,
+    configTypeId: configTypeId ?? entityType,
+    canvasStatus: status,
+    configured: false,
+    promotionFlowAvailable: false,
+    stages: [],
+    note: 'Community has no promotion flow. Status comes from the canvas and its recent deployment history.',
+    recentDeployments: history.data.slice(0, recentLimit),
+    hasMoreDeployments: history.data.length > recentLimit,
+  };
+}
+
+export function registerPipelineTools(server: McpServer, client: VeltrixClient, edition: VeltrixEdition = 'main'): void {
   const register = toolRegistrar(server);
 
   register(
@@ -57,11 +105,15 @@ export function registerPipelineTools(server: McpServer, client: VeltrixClient):
     {
       title: 'Get canvas pipeline status',
       description:
-        'Returns where one canvas stands in the pipeline (validation, approval, deployment, drift) in a single call. Use it to answer "what is the next step for this change?".',
+        edition === 'community'
+          ? 'Returns the current canvas status and up to five recent deployments. Community has no promotion flow or stage gates.'
+          : 'Returns the canvas status, promotion flow, environment deployment status and stage gates from Main.',
       inputSchema: canvasIdShape,
       annotations: READ,
     },
-    async ({ canvasId }) => runTool(() => client.get(`/api/pipeline/canvas/${canvasId}/pipeline-status`)),
+    async ({ canvasId }) => runTool(() => edition === 'community'
+      ? communityPipelineStatus(client, canvasId.toLowerCase())
+      : client.get(`/api/pipeline/canvas/${canvasId}/pipeline-status`)),
   );
 
   register(

@@ -2,6 +2,11 @@
 
 All notable changes to the Imperva app are documented here.
 
+## 0.4.1 — 2026-12-29
+
+- Read each rule family independently and flag missing resources during drift checks.
+- Block incomplete inventory reads, preserve disabled rules and retain partial data center recovery information.
+
 ## 0.4.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

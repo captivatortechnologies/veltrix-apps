@@ -1,5 +1,5 @@
 import type { PipelineContext, ValidationResult, ValidationError, ValidationWarning } from '@veltrixsecops/app-sdk'
-import { PROVIDERS, RISK_LEVELS, RULE_CATEGORIES, extractCustomRuleFields, normalizeName, parseJsonArray } from './_shared'
+import { validRuleId, PROVIDERS, RISK_LEVELS, RULE_CATEGORIES, extractCustomRuleFields, normalizeName, parseJsonArray } from './_shared'
 
 /**
  * Validate custom-compliance-rule items: a required name/description, at least
@@ -9,7 +9,7 @@ import { PROVIDERS, RISK_LEVELS, RULE_CATEGORIES, extractCustomRuleFields, norma
  * `eventRules` parse as JSON arrays is checked (their nested item shape is large
  * and vendor-specific — Vision One validates it server-side at deploy time; a
  * light shape check WARNS rather than errors, see below). The name doubles as
- * the rule's identity, so a duplicate name is flagged (last one wins).
+ * the rule's identity, so a duplicate name is rejected.
  */
 const MAX_NAME = 255
 const MAX_DESCRIPTION = 2000
@@ -29,6 +29,8 @@ export default async function validate(ctx: PipelineContext): Promise<Validation
     const prefix = `items[${i}]`
     const fields = extractCustomRuleFields(item.fields)
 
+    if (item.fields.ruleId != null && item.fields.ruleId !== '' && !validRuleId(item.fields.ruleId))
+      errors.push({ field: prefix + '.ruleId', message: 'Enter a valid rule ID.', code: 'INVALID_ID' })
     if (!fields.name) {
       errors.push({ field: `${prefix}.name`, message: 'Name is required.', code: 'EMPTY_NAME' })
     } else if (fields.name.length > MAX_NAME) {
@@ -36,7 +38,7 @@ export default async function validate(ctx: PipelineContext): Promise<Validation
     } else {
       const key = normalizeName(fields.name)
       if (seen.has(key)) {
-        warnings.push({ field: `${prefix}.name`, message: `Rule "${fields.name}" is listed more than once; the last one wins.`, code: 'DUPLICATE_NAME' })
+        errors.push({ field: `${prefix}.name`, message: `Rule "${fields.name}" is listed more than once.`, code: 'DUPLICATE_NAME' })
       } else {
         seen.add(key)
       }

@@ -16,19 +16,19 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const built = buildCortexClient(component?.hostname, credential, settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   let live
   try {
     const res = await client.call(CORRELATION_ENDPOINTS.get, { search_from: 0, search_to: 1000 })
-    if (!res.ok) return { hasDrift: false, diffs } // best-effort: can't read, no drift asserted
+    if (!res.ok) return { hasDrift: false, diffs, checked: false } // best-effort: can't read, no drift asserted
     live = correlationRulesFromReply(res.reply)
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   for (const item of items) {

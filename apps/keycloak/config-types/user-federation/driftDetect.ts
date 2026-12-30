@@ -18,22 +18,22 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!resolveGrant(credential)) return { hasDrift: false, diffs }
+  if (!resolveGrant(credential)) return { hasDrift: false, diffs, checked: false }
 
   const admin = buildAdminClient({ component, connectivity, connectivityProvider, credential, settings })
 
   let components: KeycloakComponentRep[]
   try {
     const realmRes = await admin.get('')
-    if (!realmRes.ok) return { hasDrift: false, diffs }
+    if (!realmRes.ok) return { hasDrift: false, diffs, checked: false }
     const realmId = parseJson<{ id?: string }>(realmRes.body)?.id
     if (!realmId) return { hasDrift: false, diffs }
 
     const listRes = await admin.get(`/components?parentId=${encodeURIComponent(realmId)}&type=${encodeURIComponent(USER_STORAGE_PROVIDER_TYPE)}`)
-    if (!listRes.ok) return { hasDrift: false, diffs }
+    if (!listRes.ok) return { hasDrift: false, diffs, checked: false }
     components = parseJson<KeycloakComponentRep[]>(listRes.body) ?? []
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   for (const item of items) {

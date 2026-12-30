@@ -21,20 +21,20 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!resolveServiceAccount(credential)) return { hasDrift: false, diffs }
+  if (!resolveServiceAccount(credential)) return { hasDrift: false, diffs, checked: false }
 
   let conn
   try {
     conn = await rubrikConnect(component, credential, settings)
   } catch {
-    return { hasDrift: false, diffs } // best-effort: can't connect, no drift asserted
+    return { hasDrift: false, diffs, checked: false } // best-effort: can't connect, no drift asserted
   }
 
   let live
   try {
     live = managedVolumesFromList(await getJson<unknown>(conn, '/api/internal/managed_volume'))
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   // Channels/size are provisioned at creation (immutable), so a mismatch there is

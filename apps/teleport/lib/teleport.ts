@@ -1,3 +1,4 @@
+import { request as httpsRequest } from 'node:https'
 // =============================================================================
 // Teleport Proxy web API client.
 //
@@ -194,6 +195,8 @@ export class TeleportClient {
   private readonly totpSecret: string | null
   private readonly timeoutMs: number
   private readonly clusterNameOverride: string | null
+  private readonly proxyCa?: string
+  private readonly shortSession: boolean
   private session: TeleportSession | null = null
   private cachedSiteName: string | null = null
 
@@ -204,8 +207,13 @@ export class TeleportClient {
     totpSecret: string | null
     timeoutMs: number
     clusterName: string | null
+    proxyCa?: string
+    session?: TeleportSession
   }) {
     this.baseUrl = opts.baseUrl.replace(/\/+$/, '')
+    this.proxyCa = opts.proxyCa
+    this.shortSession = !!opts.session
+    this.session = opts.session ?? null
     this.username = opts.username
     this.password = opts.password
     this.totpSecret = opts.totpSecret
@@ -217,7 +225,26 @@ export class TeleportClient {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), this.timeoutMs)
     try {
-      return await fetch(url, { ...init, signal: controller.signal })
+      if (!this.proxyCa) return await fetch(url, { ...init, redirect: 'error', signal: controller.signal })
+      // Private cluster CA is scoped to this connection. Never relax TLS checks globally.
+      return await new Promise<Response>((resolve, reject) => {
+        const request = httpsRequest(url, {
+          ca: this.proxyCa, rejectUnauthorized: true, method: init.method,
+          headers: init.headers as Record<string, string>, signal: controller.signal,
+        }, response => {
+          const chunks: Buffer[] = []
+          response.on('error', reject)
+          response.on('data', chunk => chunks.push(chunk))
+          response.on('end', () => {
+            const headers = new Headers()
+            for (const cookie of response.headers['set-cookie'] ?? []) headers.append('set-cookie', cookie)
+            const status = response.statusCode || 500
+            resolve(new Response([204,205,304].includes(status) ? null : new Uint8Array(Buffer.concat(chunks)), { status, headers }))
+          })
+        })
+        request.on('error', reject)
+        request.end(init.body)
+      })
     } finally {
       clearTimeout(timer)
     }
@@ -270,6 +297,7 @@ export class TeleportClient {
 
   private async ensureSession(): Promise<TeleportSession> {
     if (!this.session || Date.now() >= this.session.expiresAtMs) {
+      if (this.shortSession) throw new Error('Refresh the short-lived Teleport session credential.')
       await this.login()
     }
     return this.session as TeleportSession
@@ -350,8 +378,27 @@ export function buildTeleportClient(
   const resolved = readTeleportSettings(settings)
   const baseUrl = host.startsWith('http') ? host.replace(/\/+$/, '') : `https://${host.replace(/\/+$/, '')}`
 
+  let origin: URL
+  try {
+    origin = new URL(baseUrl)
+    if (origin.protocol !== 'https:' || origin.username || origin.password || origin.pathname !== '/' ||
+        origin.search || origin.hash) throw new Error()
+  } catch { return { error: 'Expected an HTTPS Teleport Proxy host and optional port.' } }
+
+  const bundle = parseJson<{ proxyCa?: string; webSession?: TeleportSession & { origin: string } }>(
+    credential?.apiToken || credential?.password || '',
+  )
+  const session = bundle?.webSession
+  if (session && (session.origin !== origin.origin || !Number.isFinite(session.expiresAtMs) ||
+      typeof session.token !== 'string' || typeof session.cookie !== 'string' ||
+      !/^[!-~]+$/.test(session.token) || !/^[^;\s]+$/.test(session.cookie))) {
+    return { error: 'Invalid Teleport session or proxy mismatch.' }
+  }
+
   return {
     client: new TeleportClient({
+      proxyCa: bundle?.proxyCa,
+      session,
       baseUrl,
       username: creds.username,
       password: creds.password,

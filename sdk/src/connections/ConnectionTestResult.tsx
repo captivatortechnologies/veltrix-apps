@@ -23,17 +23,19 @@ export function ConnectionTestResult({ connectionName, state }: ConnectionTestRe
   return (
     <div role="status" style={{ maxWidth: 420, textAlign: 'left' }}>
       {result ? (
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6, fontSize: 12 }}>
+        <div style={{ display: 'grid', gap: 6, fontSize: 13, minWidth: 0 }}>
           <span style={visuallyHidden}>Test result for {connectionName}: </span>
-          <Badge variant={result.ok ? 'success' : 'danger'} size="sm">
-            <span aria-hidden="true">{result.ok ? '✓ ' : '✗ '}</span>
-            {result.ok ? 'Passed' : 'Failed'}
-          </Badge>
-          <div style={{ minWidth: 0, color: result.ok ? 'var(--color-success, #16a34a)' : 'var(--color-danger, #dc2626)' }}>
-            <span style={wrapAnywhere}>
-              {result.message}
-              {result.latencyMs != null ? ` · ${result.latencyMs} ms` : ''}
-            </span>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', whiteSpace: 'nowrap' }}>
+            <Badge variant={result.ok ? 'success' : 'danger'} size="sm">
+              <span aria-hidden="true">{result.ok ? '✓ ' : '✗ '}</span>
+              {result.ok ? 'Passed' : 'Failed'}
+            </Badge>
+            {result.latencyMs != null && (
+              <span style={{ fontVariantNumeric: 'tabular-nums' }}>{result.latencyMs} ms</span>
+            )}
+          </div>
+          <div style={{ minWidth: 0, lineHeight: 1.5 }}>
+            <span style={wrapAnywhere}>{result.message}</span>
             {details.length > 0 ? (
               <details style={{ marginTop: 4 }}>
                 <summary style={{ cursor: 'pointer' }}>

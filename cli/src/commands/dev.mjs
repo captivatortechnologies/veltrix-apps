@@ -237,7 +237,7 @@ async function invokeRun(ctx) {
   const { profile, runSpec, state } = ctx
   if (!runSpec || state.runUnsupported) return
   try {
-    const result = await runHandler(profile, ctx.sandbox.id, runSpec.configTypeId, runSpec.handler)
+    const result = await runHandler(profile, ctx.sandbox.id, runSpec.configTypeId, runSpec.handler, runSpec.target)
     printRunResult(result, runSpec)
   } catch (error) {
     if (error instanceof ApiError && error.status === 404 && !isSandboxMissingError(error)) {
@@ -260,7 +260,13 @@ async function invokeRun(ctx) {
 export async function devCommand(dir, options) {
   const profile = requireProfile(options)
   const appDir = path.resolve(dir)
-  const runSpec = options.run ? parseRunSpec(options.run) : null
+  const runSpec = options.run ? { ...parseRunSpec(options.run), target: options.target } : null
+
+  if (options.target && !['healthCheck', 'driftDetect'].includes(runSpec?.handler)) {
+    console.error('✖ --target requires --run with healthCheck or driftDetect')
+    process.exitCode = 1
+    return
+  }
 
   const pullEnabled = options.pull !== false // reverse sync is on by default (--no-pull disables)
   const forcePull = Boolean(options.forcePull)

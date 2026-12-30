@@ -27,6 +27,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
 
   const specs = extractBotSpecs(ctx.deployedConfig).filter((s) => s.botName && s.roles.length > 0)
 
+  let checked = specs.length > 0 && specs.length === ctx.deployedConfig.sections?.length
   for (const spec of specs) {
     try {
       const live = await getBot(client, spec.botName)
@@ -60,15 +61,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
           })
         }
       }
-    } catch (error) {
-      diffs.push({
-        field: spec.botName,
-        expected: 'reachable',
-        actual: `unreachable: ${error instanceof Error ? error.message : 'unknown'}`,
-        severity: 'critical',
-      })
+    } catch {
+      checked = false
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, checked }
 }

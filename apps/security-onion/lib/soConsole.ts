@@ -147,3 +147,24 @@ export async function soCommand(
 export async function applyHighstate(remote: RemoteExecutor | undefined): Promise<string> {
   return soCommand(remote, SO_CMD.saltHighstate)
 }
+
+/** Plain console checks must never send a credential to an HTML login page.
+ * Connect is an optional licensed API and requires an HTTPS bearer session. */
+export async function probeSoc(base:string,credential:CredentialRef,settings:Record<string,unknown>,timeoutMs:number){
+ if(settings.soc_connect_api===true || settings.soc_connect_api==='true'){
+   if(!credential.apiToken?.trim())throw Error('A Security Onion Connect access token is required.')
+   const url=new URL(base+'/connect/info/')
+   if(url.protocol!=='https:')throw Error('Connect requires HTTPS.')
+   const res=await fetch(url.toString(),{headers:{Authorization:'Bearer '+credential.apiToken.trim(),Accept:'application/json'},signal:AbortSignal.timeout(timeoutMs),redirect:'error'})
+   const data=res.ok?await res.json() as {version?:unknown}:null
+   const ok=!!(res.ok&&typeof data?.version==='string'&&data.version.trim())
+   return {ok,status:res.status,message:ok?'Authenticated Security Onion Connect API.':'Connect did not return grid information (HTTP '+res.status+').'}
+ }
+ const res=await soRequest(base+'/login',{headers:{Accept:'text/html'},timeoutMs})
+ const ok=isSocLogin(res)
+ return {ok,status:res.status,message:ok?'SOC sign-in page reachable. Credentials were not tested.':'No SOC sign-in page confirmed (HTTP '+res.status+').'}
+}
+
+export function isSocLogin(res:SoResponse){
+ return res.status===200&&/<(?:html|title|form)\b/i.test(res.body)&&/Security Onion|SecurityOnion|\bSOC\b/i.test(res.body)
+}

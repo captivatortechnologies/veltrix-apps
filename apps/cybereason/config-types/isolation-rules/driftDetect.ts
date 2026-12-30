@@ -13,7 +13,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildCybereasonUrl(component, connectivity, connectivityProvider)
   const timeoutMs = resolveTimeoutMs(settings)
@@ -22,10 +22,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     const session = await createSession(base, credential, timeoutMs)
     const res = await session.get(ISOLATION_ENDPOINTS.list)
-    if (!res.ok || looksLikeLoginPage(res.body)) return { hasDrift: false, diffs }
+    if (!res.ok || looksLikeLoginPage(res.body)) return { hasDrift: false, diffs, checked: false }
     index = indexByIdentity(rulesFromResponse(res.body))
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   for (const item of items) {

@@ -55,6 +55,7 @@ item:
         - key: "resources"
           label: "Resources"
           fieldType: "tags"
+          optionsSource: "resourceUrls"
           required: true
           helpText: >
             One or more Okta resources, each an ORN or a REST URL, e.g.

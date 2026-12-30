@@ -1,6 +1,6 @@
 import type { DriftContext, DriftDiff, DriftResult } from '@veltrixsecops/app-sdk'
 import { buildCyberArkClient } from '../../lib/cyberark'
-import { getSessionPolicy } from './deploy'
+import { getSessionPolicy, platformResolver } from './policy'
 import { extractSessionPolicySpecs, liveConnectorMap } from './validate'
 
 /**
@@ -20,12 +20,14 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   }
   const { client } = built
 
+  const resolve = platformResolver(client)
   const specs = extractSessionPolicySpecs(ctx.deployedConfig).filter((s) => s.platformId)
-  if (specs.length === 0) return { hasDrift: false, diffs: [] }
+  if (specs.length === 0) return { hasDrift: false, diffs: [], checked:false }
 
+  let complete = true
   for (const spec of specs) {
     try {
-      const live = await getSessionPolicy(client, spec.platformId)
+      const live = await getSessionPolicy(client, await resolve(spec.platformId))
       if (spec.psmServerId && spec.psmServerId !== (live.PSMServerId ?? '')) {
         diffs.push({ field: `${spec.platformId}.psm_server_id`, expected: spec.psmServerId, actual: live.PSMServerId ?? 'not set', severity: 'critical' })
       }
@@ -37,6 +39,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
         }
       }
     } catch (error) {
+      complete = false
       diffs.push({
         field: spec.platformId,
         expected: 'reachable',
@@ -47,5 +50,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   }
 
   await client.logoff()
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(complete ? {} : {checked:false}) }
 }

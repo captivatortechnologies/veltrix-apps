@@ -15,7 +15,7 @@ import {
  * another process) may carry is out of scope, matching deploy()'s upsert-only
  * semantics. Read-only: SELECT server_metadata().
  *
- * VERIFY against a live Velociraptor server: server_metadata() value shape.
+ * Tested against Velociraptor 0.77.6.
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const { component, credential, connectivity, canvas, settings } = ctx
@@ -23,7 +23,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const item = items[0]
   const diffs: DriftDiff[] = []
 
-  if (!credential || !item) return { hasDrift: false, diffs }
+  if (!credential || !item) return { hasDrift: false, diffs, checked: false }
 
   const entries = parseMetadataEntries(item.fields.metadata)
   if (entries.length === 0) return { hasDrift: false, diffs }
@@ -32,7 +32,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     client = await buildClient(component, credential, connectivity, settings)
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   try {
@@ -40,7 +40,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     try {
       current = readServerMetadata(await client.runVQL(GET_SERVER_METADATA_VQL, { timeoutMs: vqlTimeoutMs(settings) }))
     } catch {
-      return { hasDrift: false, diffs }
+      return { hasDrift: false, diffs, checked: false }
     }
 
     for (const { key, value } of entries) {

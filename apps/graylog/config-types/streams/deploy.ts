@@ -22,13 +22,9 @@ interface StreamCreateResponse {
   id?: string
 }
 
-/** Read every live stream (best-effort) for identity matching + rollback snapshots. */
+/** Read every live stream for identity matching + rollback snapshots. */
 async function listStreams(base: string, headers: Record<string, string>): Promise<GraylogStream[]> {
-  try {
-    return streamsFromList(await getJson<unknown>(`${base}/api/streams`, headers))
-  } catch {
-    return []
-  }
+  return streamsFromList(await getJson<unknown>(`${base}/api/streams`, headers))
 }
 
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {

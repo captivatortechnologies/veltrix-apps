@@ -19,8 +19,7 @@ export const GRAYLOG_COMPONENT_TYPES = ['graylog', 'standalone']
 
 /**
  * Health for any Graylog config = Graylog answers on its REST API with the
- * configured credential. Read-only: GET /api/system. Any response below 500
- * counts as reachable (auth nuances surface at deploy time, not here).
+ * configured credential. Read-only: GET /api/system. Requires HTTP 2xx.
  */
 export async function graylogSystemHealthCheck(ctx: HealthCheckContext): Promise<HealthCheckResult> {
   const { component, credential, connectivity, connectivityProvider } = ctx
@@ -36,7 +35,7 @@ export async function graylogSystemHealthCheck(ctx: HealthCheckContext): Promise
   const started = Date.now()
   try {
     const res = await graylogRequest(`${base}/api/system`, { headers, timeoutMs: 8000 })
-    const passed = res.status > 0 && res.status < 500
+    const passed = res.ok
     checks.push({
       name: 'graylog_reachable',
       passed,

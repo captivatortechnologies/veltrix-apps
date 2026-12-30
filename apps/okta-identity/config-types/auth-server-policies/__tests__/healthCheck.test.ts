@@ -61,7 +61,7 @@ describe('auth-server-policies healthCheck', () => {
 
   it('probes the org with the SSWS token before checking any policy', async () => {
     await withFetch(
-      [ok({ companyName: 'Acme' }), ok([live('Partner access')])],
+      [ok({ id: 'org1', companyName: 'Acme' }), ok([live('Partner access')])],
       async (calls) => {
         const result = await healthCheck(healthContext({ sections: [policy('Partner access')] }))
 
@@ -98,7 +98,7 @@ describe('auth-server-policies healthCheck', () => {
 
   it('passes a check per declared policy and scores 100 when all resolve', async () => {
     const result = await withFetch(
-      [ok({}), ok([live('Partner access')]), ok([live('Internal access')])],
+      [ok({ id: 'org1' }), ok([live('Partner access')]), ok([live('Internal access')])],
       async () =>
         healthCheck(
           healthContext({ sections: [policy('Partner access'), policy('Internal access')] }),
@@ -114,7 +114,7 @@ describe('auth-server-policies healthCheck', () => {
 
   it('fails the check for a declared policy that no longer exists', async () => {
     const result = await withFetch(
-      [ok({}), ok([live('Partner access')]), EMPTY_LIST],
+      [ok({ id: 'org1' }), ok([live('Partner access')]), EMPTY_LIST],
       async () =>
         healthCheck(healthContext({ sections: [policy('Partner access'), policy('Gone')] })),
     )
@@ -128,7 +128,7 @@ describe('auth-server-policies healthCheck', () => {
   })
 
   it('fails the check — without throwing — when the parent authorization server is gone', async () => {
-    const result = await withFetch([ok({}), notFound()], async () =>
+    const result = await withFetch([ok({ id: 'org1' }), notFound()], async () =>
       healthCheck(healthContext({ sections: [policy('Partner access', 'ausGONE')] })),
     )
 
@@ -140,7 +140,7 @@ describe('auth-server-policies healthCheck', () => {
 
   it('turns a per-policy lookup error into a failed check instead of throwing', async () => {
     const result = await withFetch(
-      [ok({}), apiError('Insufficient permissions', 403)],
+      [ok({ id: 'org1' }), apiError('Insufficient permissions', 403)],
       async () => healthCheck(healthContext({ sections: [policy('Partner access')] })),
     )
 
@@ -151,7 +151,7 @@ describe('auth-server-policies healthCheck', () => {
   })
 
   it('does not check a section the validator would have rejected', async () => {
-    const result = await withFetch([ok({})], async (calls) => {
+    const result = await withFetch([ok({ id: 'org1' })], async (calls) => {
       const res = await healthCheck(
         healthContext({ sections: [{ name: 'Bad', fields: { name: 'Orphan policy' } }] }),
       )
@@ -164,7 +164,7 @@ describe('auth-server-policies healthCheck', () => {
   })
 
   it('is healthy with just the org probe when the canvas declares no policies', async () => {
-    const result = await withFetch([ok({})], async () => healthCheck(healthContext({ sections: [] })))
+    const result = await withFetch([ok({ id: 'org1' })], async () => healthCheck(healthContext({ sections: [] })))
 
     expect(result.healthy).toBe(true)
     expect(result.score).toBe(100)

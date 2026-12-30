@@ -69,6 +69,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       const definition = spec.definitionJson ? (parseJsonObject(spec.definitionJson) ?? {}) : {}
       const liveMutable = { sync: live.sync, frequency: live.frequency, settings: live.settings, retention_policy: live.retention_policy }
       const authoredMutable = pickMutableKeys(definition)
+      // Elasticsearch 9 materializes an empty settings object even when omitted.
+      normalizeEmptySettings(liveMutable)
+      normalizeEmptySettings(authoredMutable)
       if (stableStringify(authoredMutable) !== stableStringify(stripUndefined(liveMutable))) {
         diffs.push({
           field: `${label}.definition.mutable`,
@@ -138,4 +141,11 @@ function stableStringify(value: unknown): string {
   const obj = value as Record<string, unknown>
   const keys = Object.keys(obj).sort()
   return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(obj[k])}`).join(',')}}`
+}
+
+export function normalizeEmptySettings(input: Record<string, unknown>) {
+  const value = input.settings
+  if (value && typeof value === 'object' && !Array.isArray(value) && !Object.keys(value).length) {
+    delete input.settings
+  }
 }

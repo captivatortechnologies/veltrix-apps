@@ -119,5 +119,5 @@ test('dataCentersFromResponse + findDataCenter + findServer navigate the list en
   const server = findServer(dc!.servers!, '203.0.113.10')
   assert.equal(server?.id, '10')
   assert.equal(findServer(dc!.servers!, '9.9.9.9'), null)
-  assert.deepEqual(dataCentersFromResponse(null), [])
+  assert.throws(() => dataCentersFromResponse(null))
 })

@@ -34,7 +34,6 @@ function validFields(overrides: Record<string, unknown> = {}): Record<string, un
   return {
     name: 'Blackout - Prod DB',
     scannerId: '1',
-    members: '10.0.0.0/8, 192.168.0.0/16',
     enabled: true,
     starttime: '2026-01-01 08:00:00',
     endtime: '2026-01-01 17:00:00',
@@ -65,10 +64,10 @@ describe('Tenable Agent Exclusions Validate Handler', () => {
     expect(result.errors.some((e) => e.code === 'required' && e.field.includes('name'))).toBe(true)
   })
 
-  it('requires members for an enabled agent exclusion', async () => {
-    const result = await validate(makeCtx([{ name: 'Excl', fields: validFields({ members: '' }) }]))
+  it('rejects an unsafe legacy member-scoped exclusion', async () => {
+    const result = await validate(makeCtx([{ name: 'Excl', fields: validFields({ members: '192.0.2.1' }) }]))
     expect(result.valid).toBe(false)
-    expect(result.errors.some((e) => e.code === 'required' && e.field.includes('members'))).toBe(true)
+    expect(result.errors.some((e) => e.code === 'unsupported_members' && e.field.includes('members'))).toBe(true)
   })
 
   it('rejects a malformed datetime', async () => {
@@ -120,17 +119,17 @@ describe('Tenable Agent Exclusions Validate Handler', () => {
     expect(result.errors.some((e) => e.code === 'invalid_monthday')).toBe(true)
   })
 
-  it('accepts a disabled ("Always On") agent exclusion with no schedule times', async () => {
+  it('requires a complete schedule when disabled', async () => {
     const result = await validate(
       makeCtx([
         {
           name: 'Excl',
-          fields: { name: 'Always On - Legacy', members: '10.0.0.0/8', enabled: false },
+          fields: { name: 'Legacy', enabled: false },
         },
       ]),
     )
-    expect(result.valid).toBe(true)
-    expect(result.errors).toHaveLength(0)
+    expect(result.valid).toBe(false)
+    expect(result.errors.some(e=>e.field.endsWith('.starttime'))).toBe(true)
   })
 
   it('rejects duplicate agent exclusion names (case-insensitive)', async () => {

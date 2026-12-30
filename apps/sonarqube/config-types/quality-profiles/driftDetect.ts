@@ -23,8 +23,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildSonarqubeUrl(component, connectivity, connectivityProvider)
   const headers = buildAuthHeader(credential)
@@ -48,7 +49,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     if (!name || !language) continue
 
     const live = await search(language)
-    if (!live) continue
+    if (!live) { checkedAll = false; continue }
     const match = findProfile(live, name, language)
     if (!match) {
       diffs.push({ field: `${name} (${language})`, expected: 'present', actual: 'missing', severity: 'warning' })
@@ -70,6 +71,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       try {
         active = new Set(ruleKeysFromSearch(await getJson<unknown>(`${base}/api/rules/search?qprofile=${enc(String(match.key))}&activation=true&ps=500`, headers)))
       } catch {
+        checkedAll = false
         continue // can't read active rules — skip rather than assert drift
       }
       for (const ruleKey of ruleKeys) {
@@ -80,5 +82,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

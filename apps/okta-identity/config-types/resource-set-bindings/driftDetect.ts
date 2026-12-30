@@ -24,7 +24,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   }
   const { client } = built
 
-  const specs = extractBindingSpecs(ctx.deployedConfig).filter(
+  const specs = extractBindingSpecs(ctx.deployedConfig, built.baseUrl).filter(
     (s) => s.resourceSet && s.role && s.members.length > 0,
   )
 

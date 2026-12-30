@@ -13,9 +13,10 @@ import { exceptionSignature, liveExceptionFields, readExceptionFields, ruleFamil
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const items = ctx.canvas.items ?? ctx.canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
   const built = buildImpervaClient(ctx.component.hostname, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const groups = new Map<string, { siteId: string; ruleId: string; declaredSignatures: Set<string> }>()
@@ -36,6 +37,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       const rule = statusRulesFor(status, family).find((r) => r.id === ruleId)
       liveSignatures = new Set((rule?.exceptions ?? []).map((exc) => exceptionSignature(liveExceptionFields(ruleId, siteId, exc))))
     } catch {
+      checkedAll = false
       continue
     }
 
@@ -52,5 +54,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

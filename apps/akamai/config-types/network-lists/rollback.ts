@@ -25,7 +25,9 @@ async function currentSyncPoint(client: AkamaiClient, uniqueId: string): Promise
     query: { includeElements: false },
   })
   if (!res.ok) throw new Error(`GET "${uniqueId}" → HTTP ${res.status}: ${res.body.slice(0, 200)}`)
-  return parseJson<NetworkList>(res.body)?.syncPoint ?? 0
+  const version = parseJson<NetworkList>(res.body)?.syncPoint
+  if (typeof version !== 'number' || !Number.isInteger(version)) throw new Error('Cannot restore without a current list version.')
+  return version
 }
 
 export default async function rollback(ctx: RollbackContext): Promise<RollbackResult> {
@@ -41,7 +43,7 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
   let deleted = 0
   let skipped = 0
   try {
-    for (const entry of previous) {
+    for (const entry of [...previous].reverse()) {
       if (!entry.uniqueId) {
         // A created list whose id we never learned — nothing safe to undo.
         skipped++
@@ -66,8 +68,8 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
       }
     }
     return {
-      success: true,
-      message: `Rolled back network lists: ${restored} restored, ${deleted} deleted${skipped ? `, ${skipped} skipped` : ''}.`,
+      success: skipped === 0,
+      message: `Network list recovery: ${restored} restored, ${deleted} deleted${skipped ? `, ${skipped} skipped` : ''}.`,
     }
   } catch (error) {
     return { success: false, message: `Rollback failed: ${error instanceof Error ? error.message : 'Unknown error'}` }

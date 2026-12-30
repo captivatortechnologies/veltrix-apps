@@ -53,6 +53,23 @@ interface EmailDomainRollback {
 }
 
 describe('email-domains deploy', () => {
+  it('reads missing sender fields before replacing a domain', async () => {
+    await withFetch([ok([{ id: LIVE_DOMAIN.id, domain: LIVE_DOMAIN.domain }]), ok(LIVE_DOMAIN), ok({})], async calls => {
+      const result = await deploy(deployContext({ sections: [emailDomain()] }))
+      expect(result.success).toBe(true)
+      expect(calls[1].path).toBe('/email-domains/eml-live')
+      expect(writeCalls(calls)).toHaveLength(1)
+    })
+  })
+
+  it('refuses to replace a sender when its prior values cannot be restored', async () => {
+    await withFetch([ok([{ ...LIVE_DOMAIN, userName: undefined }]), ok({ ...LIVE_DOMAIN, userName: undefined })], async calls => {
+      const result = await deploy(deployContext({ sections: [emailDomain()] }))
+      expect(result.success).toBe(false)
+      expect(writeCalls(calls)).toHaveLength(0)
+    })
+  })
+
   it('refuses before touching the org when no credential is configured', async () => {
     const result = await withFetch([], async (calls) => {
       const res = await deploy(deployContext({ sections: [emailDomain()], credential: null }))
@@ -237,7 +254,7 @@ describe('email-domains deploy', () => {
 
   it('does not read an immutable field Okta omitted as a conflict', async () => {
     await withFetch(
-      [ok([{ id: 'eml-live', domain: 'mail.acme.test', displayName: 'Old Sender' }]), ok({})],
+      [ok([{ id: 'eml-live', domain: 'mail.acme.test', displayName: 'Old Sender', userName: 'old-noreply' }]), ok({})],
       async (calls) => {
         const result = await deploy(deployContext({ sections: [emailDomain()] }))
 

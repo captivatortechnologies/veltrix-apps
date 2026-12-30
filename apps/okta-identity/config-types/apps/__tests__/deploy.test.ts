@@ -196,7 +196,7 @@ describe('apps deploy', () => {
     expect(rb.createdIds).toEqual(['0oaNEW'])
   })
 
-  it('captures the OIDC client secret Okta only ever returns once, on create', async () => {
+  it('retains only the public OIDC client ID', async () => {
     const result = await withFetch(
       [
         EMPTY_LIST,
@@ -218,9 +218,8 @@ describe('apps deploy', () => {
     }).capturedCredentials
     expect(captured).toHaveLength(1)
     expect(captured[0].client_id).toBe('0oaCID')
-    expect(captured[0].client_secret).toBe('s3cr3t')
-    expect(result.message).toMatch(/only once, on create/)
-    // The app's own secret is an artifact by design; the ADMIN token never is.
+    expect(JSON.stringify(result).includes('s3cr3t')).toBe(false)
+    expect(result.message).toContain('Only public')
     expect(leaksToken(result)).toBe(false)
   })
 

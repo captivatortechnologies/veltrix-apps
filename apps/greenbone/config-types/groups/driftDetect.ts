@@ -17,7 +17,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!credential || !credential.username || !credential.password) return { hasDrift: false, diffs }
+  if (!credential || !credential.username || !credential.password) return { hasDrift: false, diffs, checked: false }
 
   let live
   try {
@@ -27,7 +27,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       async (session) => parseGroups(await session.send(buildGetGroupsCommand())),
     )
   } catch {
-    return { hasDrift: false, diffs } // best-effort: can't read groups, no drift asserted
+    return { hasDrift: false, diffs, checked: false } // best-effort: can't read groups, no drift asserted
   }
 
   for (const item of items) {

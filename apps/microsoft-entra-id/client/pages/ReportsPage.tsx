@@ -3,9 +3,10 @@ import { runOperation } from '@veltrixsecops/app-sdk/client'
 import { Alert, Button, Card, CardBody, Input, PageHeader, Select } from '@veltrixsecops/app-sdk/ui'
 import { ENTRA_REPORTS } from '../../lib/reportDefinitions'
 import { useEntraConnections } from '../hooks/useEntraConnections'
+import { DefinitionFields, DefinitionSearch } from '../components/DefinitionSearch'
 import { ConnectionSelect } from '../components/ConnectionSelect'
 import { ReportResults, type ReportData } from '../components/ReportResults'
-import { FORM_STACK, PAGE_STACK } from '../components/layout'
+import { PAGE_STACK } from '../components/layout'
 
 const APP_ID = 'microsoft-entra-id'
 const TIME_RANGE_KEYS = ['from', 'to']
@@ -70,31 +71,34 @@ export default function ReportsPage() {
       />
       <Card>
         <CardBody>
-          <form onSubmit={loadReport} style={FORM_STACK} aria-label="Report options">
-            <ConnectionSelect id="report-connection" accessibleName="Report connection" source={connections} value={credentialId} onChange={setCredentialId} />
-            <Select
-              label="Report"
-              id="report-kind"
-              aria-label="Report"
-              value={reportId}
-              onChange={chooseReport}
-              options={REPORT_OPTIONS}
-              helperText={`Needs the Microsoft Graph application permission ${definition.permission}.`}
-            />
-            {(definition.parameters ?? []).map((field) => (
-              <Input key={field.key} id={`report-${field.key}`} label={field.label} required value={params[field.key] ?? ''} onChange={(event) => setParam(field.key, event.target.value)} />
-            ))}
-            {definition.timeField ? (
-              <>
-                <Input id="report-from" type="datetime-local" label="From" helperText="Your local time. Defaults to 24 hours ago." value={params.from ?? ''} onChange={(event) => setParam('from', event.target.value)} />
-                <Input id="report-to" type="datetime-local" label="To" helperText="Your local time. Defaults to now. The range can span at most 90 days." value={params.to ?? ''} onChange={(event) => setParam('to', event.target.value)} />
-              </>
-            ) : null}
-            <div>
-              <Button type="submit" isLoading={isLoading} loadingText="Loading report…" disabled={isLoading || !credentialId}>
-                Load report
-              </Button>
-            </div>
+          <DefinitionSearch label="reports" definitions={ENTRA_REPORTS} disabled={isLoading} onChoose={chooseReport} />
+          <form aria-busy={isLoading} onSubmit={loadReport} aria-label="Report options">
+            <DefinitionFields busy={isLoading}>
+              <ConnectionSelect id="report-connection" accessibleName="Report connection" source={connections} value={credentialId} onChange={(id) => { setCredentialId(id); setParams({}); setLoad({ status: 'idle' }) }} />
+              <Select
+                label="Report"
+                id="report-kind"
+                aria-label="Report"
+                value={reportId}
+                onChange={chooseReport}
+                options={REPORT_OPTIONS}
+                helperText={`Needs the Microsoft Graph application permission ${definition.permission}.`}
+              />
+              {(definition.parameters ?? []).map((field) => (
+                <Input key={field.key} id={`report-${field.key}`} label={field.label} required value={params[field.key] ?? ''} onChange={(event) => setParam(field.key, event.target.value)} />
+              ))}
+              {definition.timeField ? (
+                <>
+                  <Input id="report-from" type="datetime-local" label="From" helperText="Your local time. Defaults to 24 hours ago." value={params.from ?? ''} onChange={(event) => setParam('from', event.target.value)} />
+                  <Input id="report-to" type="datetime-local" label="To" helperText="Your local time. Defaults to now. The range can span at most 90 days." value={params.to ?? ''} onChange={(event) => setParam('to', event.target.value)} />
+                </>
+              ) : null}
+              <div>
+                <Button type="submit" isLoading={isLoading} loadingText="Loading report…" disabled={isLoading || !credentialId}>
+                  Load report
+                </Button>
+              </div>
+            </DefinitionFields>
           </form>
         </CardBody>
       </Card>

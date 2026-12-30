@@ -285,10 +285,11 @@ describe('idps deploy', () => {
     })
   })
 
-  it('treats a 404 on the lifecycle transition as already-in-that-state', async () => {
+  it('fails when a lifecycle response cannot confirm the resource exists', async () => {
     await withFetch([ok([LIVE_IDP]), ok({}), notFound()], async () => {
       const result = await deploy(deployContext({ sections: [idp({ status: 'INACTIVE' })] }))
-      expect(result.success).toBe(true)
+      expect(result.success).toBe(false)
+        expect(result.rollbackData).toBeDefined()
     })
   })
 

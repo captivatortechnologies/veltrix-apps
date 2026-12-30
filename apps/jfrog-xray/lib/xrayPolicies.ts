@@ -79,19 +79,40 @@ export interface PolicyRollbackEntry<TCriteria = Record<string, unknown>> {
 
 // --- CRUD primitives -------------------------------------------------------------
 
-export async function listPolicies<TCriteria = Record<string, unknown>>(client: XrayClient): Promise<XrayPolicy<TCriteria>[]> {
-  return client.getJson<XrayPolicy<TCriteria>[]>(POLICIES_PATH)
+export async function listPolicies<TCriteria = Record<string, unknown>>(
+  client: XrayClient,
+): Promise<XrayPolicy<TCriteria>[]> {
+  const rows = await client.getJson<XrayPolicy<TCriteria>[]>(POLICIES_PATH)
+  if (
+    !Array.isArray(rows) ||
+    rows.some((row) => typeof row?.name !== 'string' || !row.name.trim()) ||
+    new Set(rows.map((row) => row.name.toLowerCase())).size !== rows.length
+  )
+    throw Error('Incomplete or ambiguous policy inventory')
+  return rows
 }
 
-export async function getPolicyByName<TCriteria = Record<string, unknown>>(client: XrayClient, name: string): Promise<XrayPolicy<TCriteria>> {
-  return client.getJson<XrayPolicy<TCriteria>>(policyPath(name))
+export async function getPolicyByName<TCriteria = Record<string, unknown>>(
+  client: XrayClient,
+  name: string,
+): Promise<XrayPolicy<TCriteria>> {
+  const prior = await client.getJson<XrayPolicy<TCriteria>>(policyPath(name))
+  if (prior?.name !== name || !Array.isArray(prior.rules)) throw Error('Incomplete or mismatched policy')
+  return prior
 }
 
-export async function createPolicy<TCriteria>(client: XrayClient, body: XrayPolicy<TCriteria>): Promise<unknown> {
+export async function createPolicy<TCriteria>(
+  client: XrayClient,
+  body: XrayPolicy<TCriteria>,
+): Promise<unknown> {
   return client.postJson(POLICIES_PATH, body)
 }
 
-export async function putPolicy<TCriteria>(client: XrayClient, name: string, body: XrayPolicy<TCriteria>): Promise<unknown> {
+export async function putPolicy<TCriteria>(
+  client: XrayClient,
+  name: string,
+  body: XrayPolicy<TCriteria>,
+): Promise<unknown> {
   return client.putJson(policyPath(name), body)
 }
 
@@ -105,7 +126,10 @@ export function policyKey(name: string): string {
 }
 
 /** Find a live policy by name (exact match — Xray policy names are case-sensitive). */
-export function findPolicyByName<TCriteria>(policies: XrayPolicy<TCriteria>[], name: string): XrayPolicy<TCriteria> | undefined {
+export function findPolicyByName<TCriteria>(
+  policies: XrayPolicy<TCriteria>[],
+  name: string,
+): XrayPolicy<TCriteria> | undefined {
   const key = policyKey(name)
   return policies.find((p) => policyKey(p.name ?? '') === key)
 }
@@ -196,7 +220,10 @@ export interface PolicyActionIssue {
 }
 
 /** Validate the shared action fields: grace period sanity + email shape. Field-agnostic — callers prefix `fieldSuffix`. */
-export function validatePolicyActionFields(fields: PolicyActionFields): { errors: PolicyActionIssue[]; warnings: PolicyActionIssue[] } {
+export function validatePolicyActionFields(fields: PolicyActionFields): {
+  errors: PolicyActionIssue[]
+  warnings: PolicyActionIssue[]
+} {
   const errors: PolicyActionIssue[] = []
   const warnings: PolicyActionIssue[] = []
 
@@ -219,13 +246,18 @@ export function validatePolicyActionFields(fields: PolicyActionFields): { errors
   }
   fields.mails.forEach((mail, mi) => {
     if (!looksLikeEmail(mail)) {
-      errors.push({ fieldSuffix: `mails[${mi}]`, message: `"${mail}" does not look like an email address.`, code: 'INVALID_EMAIL' })
+      errors.push({
+        fieldSuffix: `mails[${mi}]`,
+        message: `"${mail}" does not look like an email address.`,
+        code: 'INVALID_EMAIL',
+      })
     }
   })
   if (fields.createTicketEnabled) {
     warnings.push({
       fieldSuffix: 'create_ticket_enabled',
-      message: 'Ticket creation requires a Jira integration already configured in Xray (Administration > Integrations).',
+      message:
+        'Ticket creation requires a Jira integration already configured in Xray (Administration > Integrations).',
       code: 'TICKET_REQUIRES_JIRA',
     })
   }
@@ -233,16 +265,30 @@ export function validatePolicyActionFields(fields: PolicyActionFields): { errors
 }
 
 /** Compare two optional booleans, treating `undefined` as `false` (Xray omits false-valued flags). */
-export function diffBool(field: string, desired: boolean | undefined, actual: boolean | undefined): { expected: string; actual: string } | null {
+export function diffBool(
+  field: string,
+  desired: boolean | undefined,
+  actual: boolean | undefined,
+): { expected: string; actual: string } | null {
   const want = desired ?? false
   const have = actual ?? false
   return want === have ? null : { expected: String(want), actual: String(have) }
 }
 
-export type DiffPusher = (field: string, expected: unknown, actual: unknown, severity: 'info' | 'warning' | 'critical') => void
+export type DiffPusher = (
+  field: string,
+  expected: unknown,
+  actual: unknown,
+  severity: 'info' | 'warning' | 'critical',
+) => void
 
 /** Diff the shared, policy-type-agnostic action fields this app manages. */
-export function diffPolicyActions(label: string, desired: XrayPolicyActions, live: XrayPolicyActions, push: DiffPusher): void {
+export function diffPolicyActions(
+  label: string,
+  desired: XrayPolicyActions,
+  live: XrayPolicyActions,
+  push: DiffPusher,
+): void {
   const boolFields: Array<[string, keyof XrayPolicyActions]> = [
     ['fail_build', 'fail_build'],
     ['block_release_bundle_distribution', 'block_release_bundle_distribution'],
@@ -253,7 +299,11 @@ export function diffPolicyActions(label: string, desired: XrayPolicyActions, liv
     ['fail_pull_request', 'fail_pull_request'],
   ]
   for (const [suffix, key] of boolFields) {
-    const diff = diffBool(`${label}.${suffix}`, desired[key] as boolean | undefined, live[key] as boolean | undefined)
+    const diff = diffBool(
+      `${label}.${suffix}`,
+      desired[key] as boolean | undefined,
+      live[key] as boolean | undefined,
+    )
     if (diff) push(`${label}.${suffix}`, diff.expected, diff.actual, 'warning')
   }
 

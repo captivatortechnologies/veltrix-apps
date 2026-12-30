@@ -2,6 +2,18 @@
 
 All notable changes to the Cribl app are documented here.
 
+## 0.4.2 — 2026-12-28
+
+- Verify Git pack installation, health, drift and removal against an isolated Cribl Stream 4.21.2 server.
+- Preserve explicit false flags and omit unset flags. Report incomplete drift checks when Cribl omits a requested install flag.
+
+## 0.4.1 — 2026-12-28
+
+- Verify authenticated health and reject failed inventory reads before deployment.
+- Fetch Grok definitions and CSV lookup contents for drift and rollback. Normalize regex delimiters.
+- Retain the prior values of managed worker group settings and read them back after writes.
+- Leave incomplete checks unverified and report incomplete rollback as a failure.
+
 ## 0.4.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

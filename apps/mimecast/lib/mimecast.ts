@@ -117,7 +117,7 @@ export class MimecastClient {
   }
 
   /** POST an endpoint with a single payload (wrapped in { data: [payload] }). */
-  async request(path: string, payload: Record<string, unknown> = {}): Promise<MimecastResponse> {
+  async request(path: string, payload: Record<string, unknown> = {}, options: {retryTransport?:boolean}={}): Promise<MimecastResponse> {
     const auth = await this.ensureToken()
     if (auth.error || !auth.token) return { status: 0, ok: false, data: [], fail: [], transportError: auth.error }
 
@@ -141,7 +141,7 @@ export class MimecastClient {
         const fail = parsed?.fail ?? []
         return { status: res.status, ok: res.ok && fail.length === 0, data: parsed?.data ?? [], fail }
       } catch (err) {
-        if (attempt === 0) continue
+        if (attempt === 0 && options.retryTransport !== false) continue
         return { status: 0, ok: false, data: [], fail: [], transportError: err instanceof Error ? err.message : 'request error' }
       } finally {
         clearTimeout(timer)

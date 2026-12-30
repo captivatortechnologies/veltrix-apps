@@ -19,7 +19,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   let checkedAll = true
 
   const built = buildGithubClient(component.hostname, credential, settings ?? {})
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const listCache = new Map<string, LiveRuleset[] | null>()
@@ -39,7 +39,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       listCache.set(key, res.ok ? parseJson<LiveRuleset[]>(res.body) ?? [] : null)
     }
     const rulesets = listCache.get(key)
-    if (rulesets == null) continue
+    if (rulesets == null) { checkedAll = false; continue }
 
     const summary = rulesets.find((r) => (r.name ?? '') === desired.name)
     if (!summary || summary.id == null) {

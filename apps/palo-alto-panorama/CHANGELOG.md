@@ -3,6 +3,10 @@
 All notable changes to the Palo Alto Panorama app are documented here. This
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## 1.4.1 — 2026-12-29
+
+- Reject partial, unnamed and ambiguous REST collections before deciding whether to create or update an object.
+
 ## 1.4.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

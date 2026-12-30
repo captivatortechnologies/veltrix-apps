@@ -4,8 +4,7 @@
 # Declares ONE Cloud Risk Management custom compliance rule — an organization-
 # wide, cloud-provider-scoped detection rule evaluated against every connected
 # cloud account for that provider. Users add as many rules as they need. The
-# rule NAME is the stable identity used for upsert and drift (Vision One assigns
-# the rule id on create). Field keys must match
+# vendor rule ID is retained after creation. Field keys must match
 # config-types/custom-compliance-rules/validate.ts.
 #
 # Applied over the Trend Vision One BETA API (/beta/cloudPosture/customRules —
@@ -27,7 +26,7 @@ id: "trend-vision-one-custom-compliance-rules"
 name: "Custom Compliance Rules"
 toolType: "trend-micro-vision-one"
 entityType: "custom-compliance-rules"
-description: "Manage Trend Vision One Cloud Risk Management custom compliance rules — organization-wide cloud-resource detection rules — via the Vision One Cloud Posture beta REST API. Rules are reconciled by name."
+description: "Manage Trend Vision One Cloud Risk Management custom compliance rules — organization-wide cloud-resource detection rules — via the Vision One Cloud Posture beta REST API. Use an existing rule ID or explicitly create a new rule."
 
 item:
   label: "Custom Rule"
@@ -47,6 +46,19 @@ item:
           validation:
             maxLength: 255
           helpText: "The rule's name — its logical identity. Vision One assigns the rule id on create."
+
+        - key: "ruleId"
+          label: "Existing rule ID"
+          fieldType: "text"
+          required: false
+          helpText: "Enter the ID from Vision One for an existing rule. Veltrix reuses the ID after a successful deployment."
+
+        - key: "createNew"
+          label: "Create new rule"
+          fieldType: "checkbox"
+          required: false
+          defaultValue: false
+          helpText: "Only for a new rule with no saved ID. Check Vision One before retrying a failed creation."
 
         - key: "description"
           label: "Description"

@@ -55,7 +55,7 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
       }
     }
     return {
-      success: true,
+      success: skipped === 0,
       message: `Rolled back tools: ${restored} restored, ${skipped} skipped (Velociraptor's inventory API cannot remove a tool it created).`,
     }
   } catch (error) {

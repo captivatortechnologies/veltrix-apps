@@ -12,7 +12,7 @@ import {
 } from '../../../lib/__tests__/fakeCortex'
 
 const CONFIG_TYPE = 'iocs'
-const GET_CHANGES = IOC_ENDPOINTS.getChanges
+const GET_IOCS = '/indicators/get'
 
 function ctx(items: ItemInput[], opts: Record<string, unknown> = {}) {
   return driftContext({ configTypeId: CONFIG_TYPE, items, ...opts })
@@ -58,13 +58,13 @@ describe('cortex-xdr iocs driftDetect handler', () => {
     })
   })
 
-  it('reads the live indicators from epoch 0 once and reports no drift when they match', async () => {
+  it('reads the live indicators by value once and reports no drift when they match', async () => {
     await withFetch([cortexReply({ indicators: [IN_SYNC] })], async (calls) => {
       const result = await driftDetect(ctx([DECLARED]))
 
       expect(calls).toHaveLength(1)
-      expect(calls[0].apiPath).toBe(GET_CHANGES)
-      expect(requestData(calls[0])).toEqual({ ts: 0 })
+      expect(calls[0].apiPath).toBe(GET_IOCS)
+      expect(requestData(calls[0])).toEqual({extended_view:true,filters:[{field:'indicator',operator:'IN',value:[BAD_IP]}]})
       expect(result.hasDrift).toBe(false)
     })
   })

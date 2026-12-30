@@ -65,11 +65,8 @@ const SEARCH_LIMIT = 20
 /** Attribution is best-effort — keep the audit search on a short leash. */
 const AUDIT_TIMEOUT_MS = 8_000
 
-/**
- * Blocking search export endpoints, newest first. splunkd 8.1+ serves the v2
- * path; older releases only have v1, so we fall back to it on a 404.
- */
-const AUDIT_EXPORT_PATHS = ['/services/search/v2/jobs/export', '/services/search/jobs/export']
+// The original search export endpoint is disabled on current Splunk releases.
+const AUDIT_EXPORT_PATH = '/services/search/v2/jobs/export'
 
 /**
  * Splunk's own principals — never a human manual change. The connection's own
@@ -186,28 +183,20 @@ export function buildSplunkAuditClient(
  * headers (the drift handlers do). Kept separate so the network mechanism has a
  * single definition.
  */
-export function auditClientFromBase(
-  baseUrl: string,
-  auth: Record<string, string>,
-): SplunkAuditClient {
+export function auditClientFromBase(baseUrl: string, auth: Record<string, string>): SplunkAuditClient {
   return {
     async searchExport(search, params) {
       const form = new URLSearchParams({ search, ...params })
-      for (const path of AUDIT_EXPORT_PATHS) {
-        try {
-          const res = await splunkFetch(`${baseUrl}${path}`, {
-            method: 'POST',
-            headers: { ...auth, 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: form.toString(),
-            timeoutMs: AUDIT_TIMEOUT_MS,
-          })
-          if (res.ok) return { ok: true, body: await res.text() }
-          // Only an older splunkd (no v2 export) warrants trying the next path.
-          if (res.status === 404) continue
-          return { ok: false, body: '' }
-        } catch {
-          // Try the fallback path; if that also throws we return not-ok below.
-        }
+      try {
+        const res = await splunkFetch(`${baseUrl}${AUDIT_EXPORT_PATH}`, {
+          method: 'POST',
+          headers: { ...auth, 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: form.toString(),
+          timeoutMs: AUDIT_TIMEOUT_MS,
+        })
+        if (res.ok) return { ok: true, body: await res.text() }
+      } catch {
+        // Attribution is optional when the management API is unavailable.
       }
       return { ok: false, body: '' }
     },
@@ -310,9 +299,7 @@ export async function attachDriftActor(
  * connection's credential authenticates our deploys, so its username is the
  * identity our own changes appear under in the `_audit` log.
  */
-export function veltrixActorLogins(
-  credential: { username?: string | null } | null | undefined,
-): string[] {
+export function veltrixActorLogins(credential: { username?: string | null } | null | undefined): string[] {
   const username = credential?.username?.trim()
   return username ? [username] : []
 }

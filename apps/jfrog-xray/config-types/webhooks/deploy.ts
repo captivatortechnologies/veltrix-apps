@@ -1,6 +1,6 @@
 import type { DeployContext, DeployResult } from '@veltrixsecops/app-sdk'
 import { buildXrayClient, parseJson, xrayErrorMessage } from '../../lib/xrayApi'
-import { buildWebhookBody, extractWebhookSpecs, type XrayWebhook } from './_shared'
+import { isWebhook, buildWebhookBody, extractWebhookSpecs, type XrayWebhook } from './_shared'
 
 export const WEBHOOKS_CREATE_PATH = '/api/v1/webhooks'
 export const webhookPath = (name: string): string => `${WEBHOOKS_CREATE_PATH}/${encodeURIComponent(name)}`
@@ -50,14 +50,34 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       const getRes = await client.request('GET', webhookPath(spec.name))
 
       if (getRes.ok) {
-        const prior = parseJson<XrayWebhook>(getRes.body) ?? ({ name: spec.name, url: spec.url } as XrayWebhook)
-        rollbackState.push({ name: spec.name, existed: true, prior })
+        const prior = parseJson<XrayWebhook>(getRes.body)
+        if (!isWebhook(prior, spec.name)) throw Error('Incomplete or mismatched webhook snapshot')
+        if (
+          prior.password ||
+          prior.user_name ||
+          Object.entries(prior.headers ?? {}).some(
+            ([k, v]) =>
+              /authorization|token|secret|key|cookie|pass/i.test(k) || /^(?:\*+|\[redacted\])$/i.test(v),
+          )
+        )
+          throw Error(
+            'Cannot safely restore an existing webhook with credentials or masked headers. Review its secret settings in Xray.',
+          )
         const putRes = await client.request('PUT', webhookPath(spec.name), desired)
-        if (!putRes.ok) throw new Error(`Failed to update webhook "${spec.name}": HTTP ${putRes.status}: ${xrayErrorMessage(putRes)}`)
-      } else {
-        rollbackState.push({ name: spec.name, existed: false })
+        if (!putRes.ok)
+          throw new Error(
+            `Failed to update webhook "${spec.name}": HTTP ${putRes.status}: ${xrayErrorMessage(putRes)}`,
+          )
+        rollbackState.push({ name: spec.name, existed: true, prior })
+      } else if (getRes.status === 404) {
         const postRes = await client.request('POST', WEBHOOKS_CREATE_PATH, desired)
-        if (!postRes.ok) throw new Error(`Failed to create webhook "${spec.name}": HTTP ${postRes.status}: ${xrayErrorMessage(postRes)}`)
+        if (!postRes.ok)
+          throw new Error(
+            `Failed to create webhook "${spec.name}": HTTP ${postRes.status}: ${xrayErrorMessage(postRes)}`,
+          )
+        rollbackState.push({ name: spec.name, existed: false })
+      } else {
+        throw Error('Cannot read webhook before deploy (HTTP ' + getRes.status + ')')
       }
       deployed.push(spec.name)
     }

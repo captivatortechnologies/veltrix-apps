@@ -141,13 +141,13 @@ test('userCreateVQL omits the password argument when none is given', () => {
 
 test('userGrantVQL / userDeleteVQL name the user', () => {
   assert.match(userGrantVQL('a@x.com', ['reader']), /user_grant\(user='a@x\.com', roles=\['reader'\]\)/)
-  assert.match(userDeleteVQL('a@x.com'), /user_delete\(user='a@x\.com'\)/)
+  assert.match(userDeleteVQL('a@x.com'), /user_delete\(user='a@x\.com', really_do_it=TRUE\)/)
 })
 
 test('userCreateVQL escapes single quotes in inputs', () => {
   const vql = userCreateVQL("o'brien", ['reader'], "pa'ss")
-  assert.match(vql, /user='o''brien'/)
-  assert.match(vql, /password='pa''ss'/)
+  assert.match(vql, /user='o\\'brien'/)
+  assert.match(vql, /password='pa\\'ss'/)
 })
 
 test('GUI_USERS_VQL selects from gui_users()', () => {

@@ -115,7 +115,12 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   // Reconcile: unassign entries THIS app added previously but no longer declares.
   const declaredKeys = new Set(entries.map((e) => e.key))
   for (const p of prior) {
-    if (p.existed || declaredKeys.has(p.key)) continue
+    if (failures.length) break
+    if (p.existed !== false || !p.key || declaredKeys.has(p.key)) continue
+    if (!p.policyId || !p.originId) {
+      failures.push('Incomplete previous assignment')
+      continue
+    }
     const res = await client.delete(policyIdentityPath(p.policyId, p.originId))
     if (!res.ok && res.status !== 404) {
       failures.push(`unassign "${p.identityName}" from ${p.policyType} policy "${p.policyName}": ${umbrellaErrorMessage(res)}`)

@@ -16,9 +16,10 @@ import { extractIgnoreRuleSpecs } from './_shared'
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
   const built = buildXrayClient(ctx.component.hostname, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const specs = extractIgnoreRuleSpecs(ctx.deployedConfig).filter((s) => s.notes && s.itemId)
@@ -30,23 +31,23 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     const data = prev?.rollbackData as { entries?: IgnoreRuleEntry[] } | undefined
     prior = Array.isArray(data?.entries) ? data!.entries : []
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
   const byItem = new Map(prior.filter((e) => e.itemId && e.ruleId).map((e) => [e.itemId, e]))
 
   for (const spec of specs) {
     const entry = byItem.get(spec.itemId as string)
-    if (!entry) continue // never deployed — nothing to compare against
+    if (!entry) { checkedAll = false; continue }
 
     try {
       const res = await client.request('GET', ignoreRulePath(entry.ruleId))
-      if (!res.ok) {
+      if (res.status === 404) {
         diffs.push({ field: spec.notes, expected: 'exists', actual: 'missing', severity: 'critical' })
-      }
+      } else if (!res.ok) checkedAll = false
     } catch {
-      // transport failure for this one item — skip rather than false-positive
+      checkedAll = false
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

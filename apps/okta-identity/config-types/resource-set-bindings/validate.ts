@@ -84,7 +84,7 @@ export function splitList(value: unknown): string[] {
 }
 
 /** Each canvas item describes one (resourceSet, role) binding. */
-export function extractBindingSpecs(canvas: CanvasSnapshot): BindingSpec[] {
+export function extractBindingSpecs(canvas: CanvasSnapshot, origin?: string): BindingSpec[] {
   return (canvas.sections ?? []).map((section) => {
     const fields = section.fields ?? {}
     return {
@@ -92,7 +92,15 @@ export function extractBindingSpecs(canvas: CanvasSnapshot): BindingSpec[] {
       resourceSet: typeof fields.resourceSet === 'string' ? fields.resourceSet.trim() : '',
       role: typeof fields.role === 'string' ? fields.role.trim() : '',
       // De-dupe the member set so reconciliation math is stable.
-      members: [...new Set(splitList(fields.members))],
+      members: [
+        ...new Set(
+          splitList(fields.members).map((ref) => {
+            // Saved canvas references resolve to destination IDs before deploy and drift.
+            if (!origin || !/^00[ug][A-Za-z0-9_-]+$/.test(ref)) return ref
+            return origin + '/api/v1/' + (ref.startsWith('00u') ? 'users/' : 'groups/') + ref
+          }),
+        ),
+      ],
     }
   })
 }
@@ -167,7 +175,7 @@ export default async function validate(ctx: PipelineContext): Promise<Validation
         })
       }
       for (const ref of spec.members) {
-        if (!MEMBER_REFERENCE_PATTERN.test(ref)) {
+        if (!MEMBER_REFERENCE_PATTERN.test(ref) && !/^00[ug][A-Za-z0-9_-]+$/.test(ref)) {
           warnings.push({
             field: `${prefix}.members`,
             message: `"${ref}" does not look like an Okta user/group REST URL or an ORN — Okta will reject an invalid member reference at deploy time`,

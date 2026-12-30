@@ -13,9 +13,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, settings, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
   const built = buildGithubClient(component.hostname, credential, settings ?? {})
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const listCache = new Map<string, CodeSecurityConfiguration[] | null>()
@@ -30,7 +31,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       listCache.set(desired.org, res.ok ? parseJson<CodeSecurityConfiguration[]>(res.body) ?? [] : null)
     }
     const configs = listCache.get(desired.org)
-    if (configs == null) continue // can't list — assert no drift
+    if (configs == null) { checkedAll = false; continue }
 
     const live = configs.find((c) => (c.name ?? '') === desired.name)
     if (!live) {
@@ -49,5 +50,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

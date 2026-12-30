@@ -20,9 +20,10 @@ import {
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const items = ctx.canvas.items ?? ctx.canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
   const built = buildImpervaClient(ctx.component.hostname, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const rulesBySite = new Map<string, WafRuleStatus[]>()
@@ -43,7 +44,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     if (!fields.siteId || !kind) continue
 
     const rules = await loadRules(fields.siteId)
-    if (!rules) continue
+    if (!rules) { checkedAll = false; continue }
     const match = findWafRule(rules, fields.ruleId)
     if (!match) continue
 
@@ -59,5 +60,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

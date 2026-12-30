@@ -13,20 +13,20 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { credential, settings, canvas } = ctx
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const built = buildSemgrepClient(credential, settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
-  if (!client.hasSlug) return { hasDrift: false, diffs }
+  if (!client.hasSlug) return { hasDrift: false, diffs, checked: false }
 
   let deploymentId: number
   try {
     const resolved = await client.resolveDeploymentId()
-    if ('error' in resolved) return { hasDrift: false, diffs }
+    if ('error' in resolved) return { hasDrift: false, diffs, checked: false }
     deploymentId = resolved.id
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   const specs = extractRemediationPolicySpecs(canvas).filter(isCompleteSpec)
@@ -35,9 +35,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     res = await client.getRemediationPolicies(deploymentId)
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
-  if (!res.ok) return { hasDrift: false, diffs }
+  if (!res.ok) return { hasDrift: false, diffs, checked: false }
 
   const live = remediationPoliciesBundleFromResponse(res)
   if (!live) return { hasDrift: false, diffs }

@@ -19,7 +19,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   let checkedAll = true
 
   const built = buildOrcaClient(ctx.component.hostname, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const previousData = await readPriorRollback<OrcaTagRule>(ctx)
@@ -28,10 +28,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     const itemId = item.id ?? ''
     const name = String(item.fields.name ?? '').trim()
     const knownId = priorServerId(previousData.previous, itemId, name)
-    if (!knownId) continue
+    if (!knownId) { checkedAll = false; continue }
 
     const live = await readTagRule(client, knownId)
-    if (!live) continue
+    if (!live) { checkedAll = false; continue }
 
     const bodyResult = buildCustomTagRuleBody(item.fields)
     if (!bodyResult.ok) {

@@ -3,17 +3,7 @@ import { buildTeleportClient } from '../../lib/teleport'
 import { getDiscoveryConfig } from './deploy'
 import { extractDiscoveryConfigSpecs, parseMatcherJson } from './validate'
 
-function stableJson(value: unknown): string {
-  return JSON.stringify(value ?? [])
-}
-
-/**
- * Detect drift between the deployed discovery config and live Teleport state.
- * Compares discoveryGroup and each cloud's matcher array (order-sensitive
- * JSON comparison — Teleport does not guarantee matcher ordering is
- * preserved, so a reordered-but-otherwise-identical matcher list may read as
- * drift; this is a conservative choice over silently ignoring a real change).
- */
+import { matchesManaged } from '../../lib/managed'
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const diffs: DriftDiff[] = []
 
@@ -25,6 +15,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
 
   const specs = extractDiscoveryConfigSpecs(ctx.deployedConfig).filter((s) => s.name && s.discoveryGroup)
 
+  let checked = specs.length > 0 && specs.length === ctx.deployedConfig.sections?.length
   for (const spec of specs) {
     try {
       const live = await getDiscoveryConfig(client, spec.name)
@@ -51,21 +42,25 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       ]
       for (const [specKey, label, liveValue] of matcherFields) {
         const parsed = parseMatcherJson((spec as unknown as Record<string, string>)[specKey])
-        const expected = stableJson(parsed.ok ? parsed.value : [])
-        const actual = stableJson(liveValue)
-        if (expected !== actual) {
-          diffs.push({ field: `${spec.name}.${label}`, expected, actual, severity: 'critical' })
+        if (!parsed.ok) throw new Error('Invalid matcher declaration')
+        if (!matchesManaged(normalizeTags(parsed.value), normalizeTags(liveValue ?? []))) {
+          diffs.push({ field: spec.name + '.' + label, expected: 'Deployed matchers', actual: 'Matchers differ', severity: 'critical' })
         }
       }
-    } catch (error) {
-      diffs.push({
-        field: spec.name,
-        expected: 'reachable',
-        actual: `unreachable: ${error instanceof Error ? error.message : 'unknown'}`,
-        severity: 'critical',
-      })
+    } catch {
+      checked = false
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, checked }
+}
+
+// Teleport serializes singleton AWS tag values as scalars.
+function normalizeTags(items: unknown[]) {
+  return items.map(value => {
+    const item = value as Record<string, unknown>
+    if (!item?.tags || typeof item.tags !== 'object') return value
+    return { ...item, tags: Object.fromEntries(Object.entries(item.tags).map(([name, v]) =>
+      [name, typeof v === 'string' ? [v] : v])) }
+  })
 }

@@ -12,15 +12,15 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = ctx.deployedConfig.items ?? ctx.deployedConfig.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!hasUsableCredential(credential)) return { hasDrift: false, diffs }
+  if (!hasUsableCredential(credential)) return { hasDrift: false, diffs, checked: false }
 
   const settings = readPfsenseSettings(ctx.settings)
   const built = buildPfsenseClient(component, connectivity, credential, settings, connectivityProvider)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const auth = await client.authenticate()
-  if (auth.error) return { hasDrift: false, diffs }
+  if (auth.error) return { hasDrift: false, diffs, checked: false }
 
   const specs = extractSpecs(items).filter((s) => s.domain && s.ip.length > 0)
   if (specs.length === 0) return { hasDrift: false, diffs }

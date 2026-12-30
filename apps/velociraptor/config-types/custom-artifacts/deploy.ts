@@ -6,7 +6,8 @@ import {
   findArtifact,
   definitionOf,
   vqlTimeoutMs,
-  type Artifact,
+  validateArtifactDefinition,
+  normalizeDefinition,
 } from './_shared'
 
 /**
@@ -19,8 +20,7 @@ import {
  * the PRIOR definition YAML (null when it did not exist) so rollback can restore
  * it or delete the one we created.
  *
- * VERIFY against a live Velociraptor server: artifact_set() upsert semantics and
- * the artifact_definitions() raw-source column (flagged in lib/velociraptorApi.ts).
+ * Tested against Velociraptor 0.77.6.
  */
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {
   const { component, credential, connectivity, canvas, settings } = ctx
@@ -43,22 +43,25 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 
   try {
     const names = items.map((item) => String(item.fields.name ?? '').trim()).filter(Boolean)
-    let live: Artifact[] = []
-    try {
-      live = artifactsFromRows(await client.runVQL(artifactDefinitionsVQL(names), { timeoutMs }))
-    } catch {
-      live = [] // best-effort: without prior state, created artifacts roll back via delete
+    if (!names.length || names.length !== items.length || new Set(names).size !== names.length) {
+      throw new Error('Each artifact must have a unique name')
     }
-
+    const live = artifactsFromRows(await client.runVQL(artifactDefinitionsVQL(names), { timeoutMs }))
     for (const item of items) {
       const name = String(item.fields.name ?? '').trim()
       const definition = String(item.fields.definition ?? '')
-      if (!name || !definition.trim()) continue
+      const check = validateArtifactDefinition(definition)
+      if (!check.ok || check.name !== name) throw new Error('Artifact definition does not match the configured name')
 
       const existing = findArtifact(live, name)
-      previous.push({ name, definition: existing ? definitionOf(existing) || null : null })
+      if (existing && !definitionOf(existing).trim()) throw new Error('Missing prior artifact definition')
+      previous.push({ name, definition: existing ? definitionOf(existing) : null })
 
       await client.runVQL(artifactSetVQL(definition), { timeoutMs })
+      const saved = findArtifact(artifactsFromRows(await client.runVQL(artifactDefinitionsVQL([name]), {timeoutMs})),name)
+      if (!saved || normalizeDefinition(definitionOf(saved)) !== normalizeDefinition(definition)) {
+        throw new Error('Could not verify the saved artifact')
+      }
       applied.push(name)
     }
 

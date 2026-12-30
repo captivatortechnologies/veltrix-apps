@@ -3,15 +3,20 @@ import { SetupGuide, type SetupGuideStep } from '@veltrixsecops/app-sdk/ui'
 
 const STEPS: SetupGuideStep[] = [
   {
-    title: 'Create an API token in Okta',
+    title: 'Choose how to connect to Okta',
     content: (
       <>
         <p>
-          In the Okta Admin console, go to <strong>Security &gt; API &gt; Tokens</strong> and
-          create a token. An Okta API token inherits the permissions of the admin who created it,
-          so create it as an admin scoped to what this app manages.
+          <strong>OAuth</strong> works when your administrator has registered Veltrix in Okta.
+          Check that the app is assigned to you and have your verification method ready.
+          A connection with only <code>okta.orgs.read</code> can verify the org.
+          Deployments need extra permissions for the resources you manage.
         </p>
-        <p>Copy the token value — Okta shows it once.</p>
+        <p>
+          <strong>API token</strong> connections use the permissions of the Okta admin who created the token.
+          Use a dedicated admin with only the permissions you need. Create a token under
+          <strong> Security &gt; API &gt; Tokens</strong> and store it securely. Okta shows it once.
+        </p>
       </>
     ),
   },
@@ -30,19 +35,18 @@ const STEPS: SetupGuideStep[] = [
     title: 'Add a connection',
     content: (
       <>
-        <p>On the Connections page, add a connection with:</p>
-        <ul>
-          <li>
-            <strong>Endpoint</strong> — your Okta org domain (e.g. <code>dev-12345.okta.com</code> or{' '}
-            <code>acme.oktapreview.com</code>)
-          </li>
-          <li>
-            <strong>API token (SSWS)</strong> — the Okta API token. No username is required.
-          </li>
-        </ul>
         <p>
-          The app authenticates every request with <code>Authorization: SSWS &lt;token&gt;</code>.
-          Saving the connection also registers the <strong>okta-org</strong> deploy target.
+          Choose the environment and enter your org domain, such as <code>dev-12345.okta.com</code>.
+          Use the org domain without the Admin Console suffix.
+        </p>
+        <p>
+          For <strong>Connect Okta (OAuth)</strong>, finish sign-in and review the permissions
+          in the same browser. If Okta asks you to set up a security method, complete that
+          step in Okta. To renew read-only access after expiry, use the same name, environment and org.
+        </p>
+        <p>
+          For <strong>Add connection</strong>, select API token (SSWS) and leave the username blank.
+          Run <strong>Test</strong> and check the <strong>okta-org</strong> deployment target.
         </p>
       </>
     ),

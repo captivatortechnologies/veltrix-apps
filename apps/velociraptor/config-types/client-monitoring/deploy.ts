@@ -5,7 +5,7 @@ import {
   vqlTimeoutMs,
   readClientMonitoring,
   mergeClientMonitoring,
-  setClientMonitoringVQL,
+  applyMonitoring,
   GET_CLIENT_MONITORING_VQL,
   ALL_CLIENTS_LABEL,
   type ClientMonitoringConfig,
@@ -17,12 +17,10 @@ import {
  *   read (rollback base): SELECT get_client_monitoring()               — prior table
  *   set (idempotent):     SELECT set_client_monitoring(value=<merged>) — one write
  *
- * The full prior ClientEventTable is snapshotted into rollbackData so rollback can
- * restore it verbatim. Each authored group upserts by its label; the merge is
+ * Save the prior client settings without generated queries or revision numbers. Each authored group upserts by its label; the merge is
  * applied in-memory and written once.
  *
- * VERIFY against a live Velociraptor server: get_client_monitoring() /
- * set_client_monitoring() and the ClientEventTable value shape (see ./_shared.ts).
+ * Tested against Velociraptor 0.77.6.
  */
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {
   const { component, credential, connectivity, canvas, settings } = ctx
@@ -40,14 +38,10 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
     return { success: false, message: `Could not connect to Velociraptor: ${error instanceof Error ? error.message : 'Unknown error'}` }
   }
 
+  let previousConfig: ClientMonitoringConfig | null = null
   try {
-    let previousConfig: ClientMonitoringConfig | null = null
-    try {
-      previousConfig = readClientMonitoring(await client.runVQL(GET_CLIENT_MONITORING_VQL, { timeoutMs }))
-    } catch {
-      previousConfig = null // best-effort: without prior state, rollback has nothing to restore
-    }
-
+    previousConfig = readClientMonitoring(await client.runVQL(GET_CLIENT_MONITORING_VQL, { timeoutMs }))
+    if (!previousConfig) throw new Error('Missing client monitoring rollback snapshot')
     const groups: MonitoringGroup[] = items.map((item) => ({
       label: String(item.fields.label ?? '').trim() || ALL_CLIENTS_LABEL,
       artifacts: splitList(item.fields.artifacts),
@@ -55,7 +49,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
     }))
 
     const merged = mergeClientMonitoring(previousConfig, groups)
-    await client.runVQL(setClientMonitoringVQL(JSON.stringify(merged)), { timeoutMs })
+    await applyMonitoring(client, merged, timeoutMs)
 
     const applied = groups.map((g) => g.label)
     return {
@@ -68,7 +62,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
     return {
       success: false,
       message: `Client-monitoring deploy failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
-      rollbackData: { previousConfig: null },
+      rollbackData: { previousConfig },
     }
   } finally {
     await client.close().catch(() => {})

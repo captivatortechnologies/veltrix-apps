@@ -3,7 +3,7 @@
 #
 # Declares ONE platform's session-management (PSM) policy — the item. Users
 # add as many as they need, one per platform. GET/PUT
-# .../Platforms/Targets/{platformId}/PrivilegedSessionManagement/ is a
+# .../Platforms/Targets/{platformId}/PrivilegedSessionManagement is a
 # SINGLETON per platform — every valid platform has exactly one; there is no
 # create or delete, only read-then-replace. identityField is platform_id.
 #
@@ -35,7 +35,7 @@ item:
           label: "Platform ID"
           fieldType: "text"
           required: true
-          helpText: "The existing target platform's PlatformID (e.g. WinServerLocal). The platform must already exist."
+          helpText: "Enter the existing PlatformID, such as WinServerLocal. Veltrix looks up the numeric ID before reading or updating the session policy."
 
     - name: "PSM Server"
       icon: "server"

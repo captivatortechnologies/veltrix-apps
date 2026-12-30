@@ -16,7 +16,7 @@ const sdk = createRequire(new URL('../sdk/package.json', import.meta.url))
 const { JSDOM } = sdk('jsdom')
 const reactDir = dirname(sdk.resolve('react/package.json'))
 const reactDomDir = dirname(sdk.resolve('react-dom/package.json'))
-const skip = new Set(['cloud-governance'])
+const checkedApps = new Set()
 const alias = {
   react: reactDir,
   'react-dom': reactDomDir,
@@ -39,7 +39,7 @@ async function smokeOtherPages(app, dir) {
   const pagesDir = join(dir, 'client/pages')
   if (!existsSync(pagesDir)) return
   const pages = readdirSync(pagesDir).filter(
-    (file) => /Page\.tsx$/.test(file) && !['SetupGuidePage.tsx', 'OverviewPage.tsx'].includes(file),
+    (file) => /Page\.tsx$/.test(file) && (!checkedApps.has(app) || !['SetupGuidePage.tsx', 'OverviewPage.tsx'].includes(file)),
   )
   if (pages.length === 0) return
   const imports = pages.map((file, i) => `import P${i} from './client/pages/${file.replace(/\.tsx$/, '')}';`).join('')
@@ -63,7 +63,12 @@ async function smokeOtherPages(app, dir) {
   })
   const dom = new JSDOM('<!doctype html><body></body>', { runScripts: 'outside-only', url: 'https://veltrix.example' })
   dom.window.console.error = () => {}
-  dom.window.fetch = async () => new dom.window.Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } })
+  dom.window.fetch = async url => {
+    const body = String(url).includes('/cloud-governance/runs/summary')
+      ? { since: '', recentRuns: 0, matchedInLatestPreviews: 0, latestByPolicy: [] }
+      : []
+    return Response.json(body)
+  }
   dom.window.eval(result.outputFiles[0].text)
   await new Promise((resolve) => setTimeout(resolve, 50))
   const crashed = dom.window.pages
@@ -74,11 +79,12 @@ async function smokeOtherPages(app, dir) {
   dom.window.close()
   const problems = [...crashed.map(([name, crash]) => `${name} crashed: ${crash.slice(0, 160)}`), ...empty.map((name) => `${name} rendered nothing`)]
   if (problems.length) throw new Error(problems.join(' | '))
+  checkedApps.add(app)
 }
 
 for (const app of readdirSync(join(root, 'apps')).sort()) {
   const dir = join(root, 'apps', app)
-  if (skip.has(app) || !existsSync(join(dir, 'client/pages/SetupGuidePage.tsx'))) continue
+  if (!existsSync(join(dir, 'client/pages/SetupGuidePage.tsx'))) continue
   try {
     const result = await build({
       stdin: {
@@ -103,6 +109,7 @@ for (const app of readdirSync(join(root, 'apps')).sort()) {
     if (overview.length < 60) problems.push('empty overview')
     if (/undefined|\[object Object\]/.test(dom.window.setup.textContent + overview)) problems.push('undefined in text')
     if (problems.length) { failures++; console.log(`FAIL ${app}: ${problems.join(' | ')}`) }
+    checkedApps.add(app)
     rendered++
     dom.window.close()
   } catch (error) {
@@ -118,5 +125,5 @@ for (const app of readdirSync(join(root, 'apps')).sort()) {
     console.log(`FAIL ${app}: ${String(error.message).slice(0, 400)}`)
   }
 }
-console.log(`rendered ${rendered} apps and ${smoked} other pages, ${failures} failing`)
+console.log(`rendered ${checkedApps.size} apps (${rendered} overview and setup guide pairs, ${smoked} additional pages), ${failures} failing`)
 if (failures) process.exit(1)

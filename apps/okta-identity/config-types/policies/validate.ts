@@ -6,8 +6,8 @@ import { buildOktaClient } from '../../lib/okta'
 /** Upper bound on live group-existence checks per validate, to bound latency. */
 export const MAX_LIVE_GROUP_CHECKS = 50
 
-/** The three policy types this config type manages (canvas select values). */
-export const POLICY_TYPES = ['OKTA_SIGN_ON', 'PASSWORD', 'MFA_ENROLL'] as const
+/** The policy types this config type manages (canvas select values). */
+export const POLICY_TYPES = ['OKTA_SIGN_ON', 'PASSWORD', 'MFA_ENROLL', 'ACCESS_POLICY', 'PROFILE_ENROLLMENT'] as const
 export type PolicyType = (typeof POLICY_TYPES)[number]
 
 /** A policy is ACTIVE or INACTIVE; status is changed via the lifecycle endpoint. */
@@ -257,6 +257,9 @@ export default async function validate(ctx: PipelineContext): Promise<Validation
       }
     }
 
+    if (['ACCESS_POLICY', 'PROFILE_ENROLLMENT'].includes(spec.type) && spec.groupIncludeIds.length) {
+      errors.push({field: prefix + '.groupIncludeIds', message: 'Scope this policy through its rules or app assignments.', code: 'invalid_group_scope'})
+    }
     // status — optional on the canvas (defaults to ACTIVE at deploy); when set
     // it must be ACTIVE or INACTIVE.
     if (spec.status && !(POLICY_STATUSES as readonly string[]).includes(spec.status)) {

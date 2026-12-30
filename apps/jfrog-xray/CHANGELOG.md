@@ -3,6 +3,10 @@
 All notable changes to the JFrog Xray app are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.4.1 — 2026-12-29
+
+- Only create webhooks after an explicit 404. Require valid prior state and keep rejected writes out of rollback.
+
 ## 0.4.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

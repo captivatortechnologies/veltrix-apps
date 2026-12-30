@@ -228,7 +228,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         // duplicate mapping; the record itself is already written, so this is
         // reported rather than thrown.
         failures.push(`${spec.name}: could not read the existing event mappings, so none were changed`)
-        entries.push({ itemId: spec.itemId, name: spec.name, existed, id: recordId, priorState, mappings: [] })
+        entries.push({ itemId: spec.itemId, name: spec.name, logSourceType: spec.logSourceType, existed, id: recordId, prior: priorState, mappings: [] })
         continue
       }
       const liveByKey = new Map(liveMappings.map((m) => [mappingKey(m.log_source_event_id ?? '', m.log_source_event_category ?? ''), m]))

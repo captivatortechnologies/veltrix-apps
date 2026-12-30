@@ -57,12 +57,14 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       }
     }
   } catch (error) {
+    await client.logoff()
     diffs.push({
       field: 'cyberark',
       expected: 'reachable',
       actual: `unreachable: ${error instanceof Error ? error.message : 'unknown'}`,
       severity: 'critical',
     })
+    return { checked: false, hasDrift: false, diffs }
   }
 
   await client.logoff()

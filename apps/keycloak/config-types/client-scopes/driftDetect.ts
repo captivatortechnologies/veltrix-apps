@@ -22,8 +22,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, canvas, settings } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
-  if (!resolveGrant(credential)) return { hasDrift: false, diffs }
+  if (!resolveGrant(credential)) return { hasDrift: false, diffs, checked: false }
 
   const admin = buildAdminClient({ component, connectivity, connectivityProvider, credential, settings })
 
@@ -34,10 +35,11 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     let match: KeycloakClientScopeRep | null
     try {
       const res = await admin.get('/client-scopes')
-      if (!res.ok) continue // best-effort: can't read, don't assert drift
+      if (!res.ok) { incomplete = true; continue } // best-effort: can't read, don't assert drift
       const list = parseJson<KeycloakClientScopeRep[]>(res.body) ?? []
       match = findClientScopeByName(list, name)
     } catch {
+      incomplete = true
       continue
     }
     if (!match || !match.id) continue
@@ -101,5 +103,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

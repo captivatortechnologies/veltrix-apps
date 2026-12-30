@@ -67,8 +67,8 @@ test('labelSetVQL / labelRemoveVQL name the client id, label and op', () => {
 })
 
 test('labelSetVQL escapes single quotes in inputs', () => {
-  assert.match(labelSetVQL("C.o'brien", "label's"), /client_id='C\.o''brien'/)
-  assert.match(labelSetVQL("C.o'brien", "label's"), /labels=\['label''s'\]/)
+  assert.match(labelSetVQL("C.o'brien", "label's"), /client_id='C\.o\\'brien'/)
+  assert.match(labelSetVQL("C.o'brien", "label's"), /labels=\['label\\'s'\]/)
 })
 
 test('clientsByLabelVQL filters clients() by the label search prefix', () => {

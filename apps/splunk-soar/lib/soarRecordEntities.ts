@@ -238,7 +238,7 @@ export async function driftRecords(
   const diffs: DriftDiff[] = []
   const identityKey = desc.identityKey ?? 'name'
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildSoarUrl(component, connectivity)
   const headers = buildAuthHeader(credential)
@@ -247,7 +247,7 @@ export async function driftRecords(
   try {
     live = await listAll<SoarRecord>(base, headers, desc.resource, desc.listParams ?? '')
   } catch {
-    return { hasDrift: false, diffs } // best-effort: can't read the collection, no drift asserted
+    return { hasDrift: false, diffs, checked: false } // best-effort: can't read the collection, no drift asserted
   }
 
   for (const item of items) {

@@ -58,7 +58,6 @@ test('buildPackSpec builds the install body', () => {
   assert.deepEqual(spec.body, {
     id: 'observability-pack',
     source: good.source,
-    disabled: false,
     spec: '^1.3.0',
     displayName: 'Apache Logs',
     description: 'Apache pack',
@@ -79,4 +78,19 @@ test('upgradeQuery builds only the provided params', () => {
 test('PACK_ID_RE accepts valid ids and rejects spaces', () => {
   assert.ok(PACK_ID_RE.test('my-pack_1'))
   assert.ok(!PACK_ID_RE.test('my pack'))
+})
+
+test('optional install flags preserve explicit false and omit absent values', () => {
+  const absent = buildPackSpec(good).body!
+  assert.ok(!('disabled' in absent) && !('allowCustomFunctions' in absent))
+  const explicit = buildPackSpec({ ...good, disabled: 'false', allow_custom_functions: false }).body!
+  assert.equal(explicit.disabled, false)
+  assert.equal(explicit.allowCustomFunctions, false)
+  assert.ok(buildPackSpec({ ...good, disabled: 'unknown' }).error)
+})
+
+test('alerts operators when explicitly managing install flags', async () => {
+  const v = await validate(ctxOf([{ ...good, disabled: false }]))
+  assert.equal(v.valid, true)
+  assert.ok(v.warnings.some((warning) => warning.code === 'VERIFY_INSTALL_FLAGS'))
 })

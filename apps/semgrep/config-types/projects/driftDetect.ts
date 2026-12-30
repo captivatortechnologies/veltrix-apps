@@ -16,12 +16,12 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   // and clears any outstanding drift record for the component.
   let checkedAll = true
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const built = buildSemgrepClient(credential, settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
-  if (!client.hasSlug) return { hasDrift: false, diffs }
+  if (!client.hasSlug) return { hasDrift: false, diffs, checked: false }
 
   const specs = extractProjectSpecs(canvas).filter((s) => s.projectName)
 

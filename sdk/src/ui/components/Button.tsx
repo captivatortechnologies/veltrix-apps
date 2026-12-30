@@ -59,6 +59,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>((props, r
         padding: '6px 14px',
         borderRadius: 6,
         border: '1px solid currentColor',
+        color: 'inherit',
         background: 'transparent',
         cursor: disabled || isLoading ? 'not-allowed' : 'pointer',
         width: fullWidth ? '100%' : undefined,

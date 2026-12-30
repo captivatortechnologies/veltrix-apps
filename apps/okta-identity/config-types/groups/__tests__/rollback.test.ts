@@ -93,6 +93,21 @@ describe('groups rollback', () => {
     expect(String(result.message).includes(API_TOKEN)).toBe(false)
   })
 
+  it('checks every entry before making any rollback changes', async () => {
+    for (const invalid of [
+      { name: 'Missing flag', id: '00gother' },
+      created({ id: '00gNEW' }),
+      updated({ prior: undefined }),
+      created({ id: 'malformed' }),
+    ]) {
+      await withFetch([], async calls => {
+        const result = await rollback(rollbackContext({ previousState: [created(), invalid] }))
+        expect(result.success).toBe(false)
+        expect(calls).toHaveLength(0)
+      })
+    }
+  })
+
   it('deletes a group this deploy created', async () => {
     await withFetch([ok({})], async (calls) => {
       const result = await rollback(rollbackContext({ previousState: [created()] }))
@@ -115,7 +130,7 @@ describe('groups rollback', () => {
   it('does nothing for a created entry whose id was never captured', async () => {
     await withFetch([], async (calls) => {
       const result = await rollback(rollbackContext({ previousState: [created({ id: undefined })] }))
-      expect(result.success).toBe(true)
+      expect(result.success).toBe(false)
       expect(calls).toHaveLength(0)
     })
   })
@@ -148,7 +163,7 @@ describe('groups rollback', () => {
       const result = await rollback(
         rollbackContext({ previousState: [updated({ prior: undefined })] }),
       )
-      expect(result.success).toBe(true)
+      expect(result.success).toBe(false)
       expect(calls).toHaveLength(0)
     })
   })
@@ -194,7 +209,7 @@ describe('groups rollback', () => {
     )
   })
 
-  it('still re-adds the prior members when the member read 404s', async () => {
+  it('stops before changing membership when the group cannot be read', async () => {
     await withFetch([ok({}), notFound(), ok({})], async (calls) => {
       const result = await rollback(
         rollbackContext({
@@ -202,9 +217,9 @@ describe('groups rollback', () => {
         }),
       )
 
-      expect(result.success).toBe(true)
+      expect(result.success).toBe(false)
       expect(calls.some((c) => c.path === '/groups/00gLIVE/users/00uOLD' && c.method === 'PUT')).toBe(
-        true,
+        false,
       )
     })
   })

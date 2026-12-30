@@ -188,8 +188,7 @@ export function buildLogStreamBody(
 
 /**
  * Converge a stream's lifecycle status via the activate/deactivate endpoints —
- * status is not settable through the body. No-op when already matching; a 404
- * (stream gone) is tolerated.
+ * status is not settable through the body. No-op when already matching.
  */
 export async function reconcileStreamStatus(
   client: OktaClient,
@@ -204,7 +203,7 @@ export async function reconcileStreamStatus(
 
   const action = desired === 'ACTIVE' ? 'activate' : 'deactivate'
   const res = await client.request('POST', `/logStreams/${streamId}/lifecycle/${action}`)
-  if (!res.ok && res.status !== 404) {
+  if (!res.ok) {
     throw new Error(`Failed to ${action} log stream ${streamId}: ${oktaErrorMessage(res)}`)
   }
 }

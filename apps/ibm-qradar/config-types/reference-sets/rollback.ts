@@ -25,7 +25,7 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
   for (const e of entries) {
     if (!e.existed) {
       // We created this one — remove it.
-      const resp = await client.deleteSet(e.name)
+      const resp = await client.deleteSet(e.name, e.setId)
       if (!resp.ok && resp.status !== 202 && resp.status !== 404) failures.push(`delete ${e.name}: ${qradarErrorMessage(resp)}`)
       else deleted++
     } else {
@@ -34,6 +34,10 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
       const getRes = await client.getSet(e.name)
       if (!getRes.ok) {
         failures.push(`restore ${e.name}: ${qradarErrorMessage(getRes)}`)
+        continue
+      }
+      if (client.usesCollections && client.setId(e.name) !== e.setId) {
+        failures.push('Set ID missing or changed, refusing restore')
         continue
       }
       const live = parseJson<LiveReferenceSet>(getRes.body)

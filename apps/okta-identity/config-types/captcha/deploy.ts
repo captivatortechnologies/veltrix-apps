@@ -19,7 +19,7 @@ export interface CaptchaRollbackData {
 }
 
 /** Server-managed fields Okta returns on a CAPTCHA instance but that must never be sent back. */
-export const READONLY_CAPTCHA_FIELDS = ['id', '_links'] as const
+export const READONLY_CAPTCHA_FIELDS = ['id', '_links', 'secretKey'] as const
 
 /**
  * Deploy the org's CAPTCHA. An org supports AT MOST ONE instance, so there is no
@@ -48,6 +48,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   }
   const spec = specs[0]
 
+  let changed: CaptchaRollbackData | undefined
   try {
     // Capture prior org-wide settings first — restored on rollback and needed to
     // detach a created instance before it can be deleted.
@@ -87,6 +88,8 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       rollbackData.instanceId = created.id
     }
 
+    // Preserve the instance rollback even if the second write fails.
+    changed = rollbackData
     // Org-wide enablement — full replace. Empty pages disables the CAPTCHA org-wide.
     const orgBody =
       spec.enabledPages.length > 0
@@ -110,6 +113,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       success: false,
       message: `CAPTCHA deployment failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
       artifacts: { baseUrl },
+      ...(changed ? { rollbackData: changed } : {}),
     }
   }
 }

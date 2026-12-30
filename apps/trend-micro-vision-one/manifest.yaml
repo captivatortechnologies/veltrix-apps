@@ -1,6 +1,6 @@
 id: trend-micro-vision-one
 name: Trend Micro Vision One
-version: "0.4.0"
+version: "0.5.0"
 vendor: Veltrix
 description: >
   Manage Trend Micro Vision One threat intelligence, identity and response
@@ -143,7 +143,7 @@ pipeline:
         organization-wide, cloud-provider-scoped detection rules evaluated
         against every connected cloud account — over the Vision One Cloud
         Posture beta REST API (/beta/cloudPosture/customRules). Reconciled by
-        name.
+        vendor rule ID.
       canvasTemplate: config-types/custom-compliance-rules/canvas.yaml
       defaultConfig: config-types/custom-compliance-rules/defaults.yaml
       handlers:

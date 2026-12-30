@@ -26,7 +26,14 @@ export interface BrandRollbackEntry {
 export const READONLY_BRAND_FIELDS = ['id', 'isDefault', '_links', '_embedded'] as const
 
 /** Server-managed fields Okta returns on a theme but that must never be sent back (logos are binary). */
-export const READONLY_THEME_FIELDS = ['id', 'logo', 'favicon', 'backgroundImage', '_links', '_embedded'] as const
+export const READONLY_THEME_FIELDS = [
+  'id',
+  'logo',
+  'favicon',
+  'backgroundImage',
+  '_links',
+  '_embedded',
+] as const
 
 /**
  * Deploy brands to an Okta org. NO UPSERT exists, so for each declared brand:
@@ -69,6 +76,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         entry.existed = true
         entry.id = existing.id
         entry.priorBrand = stripReadOnlyBrandFields(existing)
+        rollbackState.push(entry)
         const res = await client.request('PUT', `/brands/${existing.id}`, { body: buildBrandBody(spec) })
         if (!res.ok) {
           throw new Error(`Failed to update brand "${spec.name}": ${oktaErrorMessage(res)}`)
@@ -87,6 +95,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         brandId = created.id
         entry.id = created.id
         createdIds.push(created.id)
+        rollbackState.push(entry)
         const putRes = await client.request('PUT', `/brands/${brandId}`, { body: buildBrandBody(spec) })
         if (!putRes.ok) {
           throw new Error(`Failed to apply settings to new brand "${spec.name}": ${oktaErrorMessage(putRes)}`)
@@ -109,7 +118,6 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         }
       }
 
-      rollbackState.push(entry)
       deployed.push(spec.name)
     }
 

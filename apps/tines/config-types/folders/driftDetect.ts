@@ -11,9 +11,10 @@ import { listFolders } from './deploy'
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
   const built = buildTinesClient(ctx.component?.hostname, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const specs = extractFolderSpecs(ctx.deployedConfig).filter((s) => s.name && s.teamId && s.contentType)
@@ -28,6 +29,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
         live = await listFolders(client, spec.teamId, spec.contentType)
         cache.set(key, live)
       } catch {
+        checkedAll = false
         continue // best-effort: can't read this scope, no drift asserted for it
       }
     }
@@ -40,5 +42,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

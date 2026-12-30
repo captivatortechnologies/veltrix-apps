@@ -11,7 +11,7 @@ import { item } from '../../../lib/__tests__/fakeIsc'
 
 export const METHOD = 'okta-verify'
 export const CONFIG_PATH = `/v3/mfa/${METHOD}/config`
-export const DELETE_PATH = `/v3/mfa/${METHOD}/config/delete`
+export const DELETE_PATH = `/v3/mfa/${METHOD}/delete`
 
 export function mfaItem(fields: Record<string, unknown> = {}) {
   return item('Okta Verify', {

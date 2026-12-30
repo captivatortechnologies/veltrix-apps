@@ -21,18 +21,18 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = ctx.deployedConfig.items ?? ctx.deployedConfig.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!hasUsableCredential(credential)) return { hasDrift: false, diffs }
+  if (!hasUsableCredential(credential)) return { hasDrift: false, diffs, checked: false }
 
   const settings = readPfsenseSettings(ctx.settings)
   const built = buildPfsenseClient(component, connectivity, credential, settings, connectivityProvider)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const auth = await client.authenticate()
-  if (auth.error) return { hasDrift: false, diffs }
+  if (auth.error) return { hasDrift: false, diffs, checked: false }
 
   const specs = extractSpecs(items).filter((s) => s.itemId && s.type)
-  if (specs.length === 0) return { hasDrift: false, diffs }
+  if (specs.length === 0) return { hasDrift: false, diffs, checked: false }
 
   const prior = await loadPriorEntries(ctx.platform, ctx.deployedConfig)
   const priorByItemId = new Map(prior.map((p) => [p.itemId, p]))
@@ -41,7 +41,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     live = await client.listFirewallRules()
   } catch {
-    return { hasDrift: false, diffs: [{ field: 'pfsense', expected: 'reachable', actual: 'unreachable', severity: 'critical' }] }
+    return { hasDrift: false, diffs: [], checked: false }
   }
   const liveById = new Map(live.filter((r) => r.id !== undefined).map((r) => [String(r.id), r]))
 

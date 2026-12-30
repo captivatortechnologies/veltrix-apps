@@ -12,12 +12,13 @@ import { entriesFromList, findEntry, normalizeEntry } from './_shared'
  * only (not description/expiry/source metadata). Verify against a live Darktrace.
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
-  const { component, credential, connectivity, connectivityProvider, canvas } = ctx
+  const { component, credential, connectivity, connectivityProvider } = ctx
+  const canvas = ctx.deployedConfig ?? ctx.canvas
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
   const auth = darktraceAuthFrom(credential)
-  if (!auth) return { hasDrift: false, diffs }
+  if (!auth) return { hasDrift: false, diffs, checked: false }
 
   const base = buildDarktraceUrl(component, connectivity, connectivityProvider)
 
@@ -25,7 +26,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     live = entriesFromList(await dtGetJson<unknown>(base, '/intelfeed', { fulldetails: true }, auth))
   } catch {
-    return { hasDrift: false, diffs } // best-effort: can't read the feed, no drift asserted
+    return { hasDrift: false, diffs, checked: false } // best-effort: can't read the feed, no drift asserted
   }
 
   for (const item of items) {

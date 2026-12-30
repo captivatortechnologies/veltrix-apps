@@ -53,7 +53,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     live = await getJson<LiveIpList[]>(`${base}${secPolicyDraftPath(settings, 'ip_lists')}?max_results=${LIST_MAX_RESULTS}`, headers, opts)
   } catch {
-    return { hasDrift: false, diffs: [] }
+    return { hasDrift: false, diffs: [], checked: false }
   }
   const liveByName = new Map(live.filter((l) => l.name).map((l) => [l.name!.toLowerCase(), l]))
 

@@ -16,10 +16,11 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, canvas, settings } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
   const headers = buildAuthHeaders(credential)
-  if (Object.keys(headers).length !== 2) return { hasDrift: false, diffs }
+  if (Object.keys(headers).length !== 2) return { hasDrift: false, diffs, checked: false }
 
   const base = buildAxoniusUrl(component, connectivity, connectivityProvider)
   const labelCache = new Map<TagEntity, string[] | null>()
@@ -38,6 +39,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
           ),
         )
       } catch {
+        incomplete = true
         labelCache.set(entity, null) // best-effort: can't read labels for this module
       }
     }
@@ -49,5 +51,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

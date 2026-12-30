@@ -103,9 +103,7 @@ describe('cortex-xdr alert-exclusions deploy handler', () => {
     await withFetch([cortexReply({ exclusions: [LIVE_EXCLUSION] }), cortexReply({})], async () => {
       const result = await deploy(ctx([DECLARED]))
 
-      expect(previousOf(result)).toEqual([
-        { name: 'Suppress backup agent', prior: LIVE_EXCLUSION },
-      ])
+      expect(previousOf(result)).toEqual([{ name: 'Suppress backup agent', prior: LIVE_EXCLUSION }])
     })
   })
 
@@ -138,25 +136,22 @@ describe('cortex-xdr alert-exclusions deploy handler', () => {
   })
 
   it('reports the vendor reason and stops at the first rejected exclusion', async () => {
-    await withFetch(
-      [EMPTY_REPLY, cortexReply({}), cortexError('unknown endpoint', 404)],
-      async (calls) => {
-        const result = await deploy(
-          ctx([
-            { fields: { name: 'First', filter: '{"a":1}' } },
-            { fields: { name: 'Second', filter: '{"a":2}' } },
-          ]),
-        )
+    await withFetch([EMPTY_REPLY, cortexReply({}), cortexError('unknown endpoint', 404)], async (calls) => {
+      const result = await deploy(
+        ctx([
+          { fields: { name: 'First', filter: '{"a":1}' } },
+          { fields: { name: 'Second', filter: '{"a":2}' } },
+        ]),
+      )
 
-        expect(result.success).toBe(false)
-        expect(result.message).toMatch(/Second/)
-        expect(result.message).toMatch(/unknown endpoint/)
-        // The honest caveat travels with the failure.
-        expect(result.message).toMatch(/speculative/)
-        expect(result.artifacts?.applied).toEqual(['First'])
-        expect(callsTo(calls, CREATE)).toHaveLength(2)
-      },
-    )
+      expect(result.success).toBe(false)
+      expect(result.message).toMatch(/Second/)
+      expect(result.message).toMatch(/unknown endpoint/)
+      // The honest caveat travels with the failure.
+      expect(result.message).toMatch(/speculative/)
+      expect(result.artifacts?.applied).toEqual(['First'])
+      expect(callsTo(calls, CREATE)).toHaveLength(2)
+    })
   })
 
   it('returns a failed result rather than throwing on an unparseable filter', async () => {
@@ -187,4 +182,19 @@ describe('cortex-xdr alert-exclusions deploy handler', () => {
       expect(mentionsApiKey(result.rollbackData)).toBe(false)
     })
   })
+})
+
+it('stops before writing if the previous state is unknown or ambiguous', async () => {
+  for (const response of [
+    cortexError('unavailable', 404),
+    cortexReply({}),
+    cortexReply([{ name: 'A' }, { name: 'A' }]),
+  ]) {
+    await withFetch([response], async (calls) => {
+      const result = await deploy(ctx([DECLARED]))
+      expect(result.success).toBe(false)
+      expect(calls.length).toBe(1)
+      expect(previousOf(result)).toEqual([])
+    })
+  }
 })

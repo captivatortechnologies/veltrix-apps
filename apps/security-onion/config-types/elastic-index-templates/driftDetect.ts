@@ -16,8 +16,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const esUrl = buildEsUrl(component, connectivity, connectivityProvider)
   const auth = buildAuthHeader(credential)
@@ -31,6 +32,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       const res = await getJson<IndexTemplateGetResponse>(`${esUrl}/_index_template/${encodeURIComponent(templateName)}?flat_settings=true`, auth)
       live = res.index_templates?.find((t) => t.name === templateName)?.index_template ?? null
     } catch {
+      incomplete = true
       continue // best-effort: skip a template we can't read
     }
     if (!live) continue
@@ -73,5 +75,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

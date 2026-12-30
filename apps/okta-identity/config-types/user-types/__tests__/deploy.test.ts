@@ -230,6 +230,7 @@ describe('user-types deploy', () => {
     expect(result.message).toMatch(/0 of 1/)
     expect(result.message).toMatch(/Failed to create user type "contractor"/)
     expect(result.message).toMatch(/already in use/)
+    expect(result.rollbackData).toBeUndefined()
   })
 
   it('returns a FAILED result rather than throwing when the update is rejected', async () => {

@@ -51,6 +51,10 @@ item:
               value: "PASSWORD"
             - label: "Authenticator Enrollment (MFA_ENROLL)"
               value: "MFA_ENROLL"
+            - label: "Application sign-in"
+              value: "ACCESS_POLICY"
+            - label: "Profile enrollment"
+              value: "PROFILE_ENROLLMENT"
           helpText: >
             The policy type. Part of the logical identity — a policy is matched by
             (type, name). OKTA_SIGN_ON is the Global Session policy (session/MFA

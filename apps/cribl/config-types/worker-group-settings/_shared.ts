@@ -14,9 +14,7 @@
 // authenticate, which TLS versions they accept, and API availability itself.
 // A bad deploy could disrupt connectivity to the very endpoint this app talks
 // to. The platform's human approval gate (required for production) is the
-// primary safeguard; deploy() also snapshots the FULL live settings object
-// before patching so rollback can restore an exact prior state regardless of
-// PATCH's merge semantics.
+// primary safeguard. Deployment saves only managed fields for rollback.
 //
 // NOTE: field shapes follow the documented SystemSettingsConf schema. Verify
 // against a live Cribl.
@@ -43,6 +41,7 @@ export function parseSettings(raw: unknown): ParsedSettings {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return { settings: null, error: 'settings must be a JSON object.' }
   }
+  if (Object.keys(parsed).length === 0) return { settings: null, error: 'Provide at least one worker setting.' }
   return { settings: parsed as Record<string, unknown>, error: null }
 }
 

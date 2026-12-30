@@ -1,30 +1,14 @@
-// Shared helpers for the Trend Vision One Cloud Risk Management Custom Rules
-// config type — organization-wide custom compliance/detection rules evaluated
-// against connected cloud accounts — deploy + rollback + drift.
-//
-// Endpoint paths + body shapes are CONFIRMED against the official Trend
-// `vision-one-mcp-server` Go client (trendmicro/vision-one-mcp-server,
-// internal/v1client/cloudposture.go): list is
-// `GET beta/cloudPosture/customRules`, create is
-// `POST beta/cloudPosture/customRules`, update is
-// `PATCH beta/cloudPosture/customRules/{id}` and delete is
-// `DELETE beta/cloudPosture/customRules/{id}`. These hang off the BETA api
-// prefix, not v3.0 — see lib/visionOneApi.ts `getBeta`/`postBeta`/`patchBeta`/
-// `delBeta`. Reconciled by NAME (list, match by name, update or create) — the
-// same shape Cisco Meraki's group-policies config type uses, since the rule id
-// is server-assigned. VERIFY the list-response envelope against a live Vision
-// One tenant; the `beta` prefix signals this surface may still change shape.
+// Trend Micro's provider uses a single-rule GET and records the Location header on create.
+// https://github.com/trendmicro/terraform-provider-vision-one/blob/HEAD/internal/trendmicro/cloud_risk_management/api/custom_rule.go
+export const CUSTOM_RULE_ENDPOINTS = { create: '/cloudPosture/customRules' } as const
 
-export const CUSTOM_RULE_ENDPOINTS = {
-  /** List custom rules. GET; returns { items: [...], nextLink } (assumed — VERIFY). */
-  list: '/cloudPosture/customRules',
-  /** Create a custom rule. POST; body is the full CustomRuleInput. CONFIRMED. */
-  create: '/cloudPosture/customRules',
-} as const
+export function validRuleId(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,255}$/.test(value)
+}
 
-/** Per-rule path used for update (PATCH) and delete (DELETE). CONFIRMED. */
 export function customRuleItemPath(id: string): string {
-  return `/cloudPosture/customRules/${encodeURIComponent(id)}`
+  if (!validRuleId(id)) throw Error('Invalid custom rule ID.')
+  return CUSTOM_RULE_ENDPOINTS.create + '/' + id
 }
 
 /** Accepted rule categories. CONFIRMED (vision-one-mcp-server tool enum). */
@@ -41,11 +25,6 @@ export const RISK_LEVELS = new Set(['LOW', 'MEDIUM', 'HIGH', 'VERY_HIGH', 'EXTRE
 /** Accepted cloud providers. CONFIRMED (vision-one-mcp-server tool enum). */
 export const PROVIDERS = new Set(['aws', 'azure', 'gcp', 'oci', 'alibabaCloud'])
 
-/**
- * A Cloud Risk Management custom rule as read back from the list endpoint. Field
- * names are per the confirmed Go client request/response shapes — VERIFY the
- * exact list envelope against a live Vision One tenant.
- */
 export interface CustomRule {
   id?: string
   name?: string
@@ -68,28 +47,6 @@ export function normalizeName(value: unknown): string {
   return String(value ?? '').trim().toLowerCase()
 }
 
-/**
- * Vision One list responses carry rules on `items` (with a `nextLink` for
- * pagination), matching every other list in this app. Accept either that shape
- * or a bare array. VERIFY against live Vision One.
- */
-export function rulesFromResponse(json: unknown): CustomRule[] {
-  if (Array.isArray(json)) return json as CustomRule[]
-  if (json && typeof json === 'object') {
-    const items = (json as Record<string, unknown>).items
-    if (Array.isArray(items)) return items as CustomRule[]
-  }
-  return []
-}
-
-/** Find a live rule by its (normalized) name — the config-as-code identity. */
-export function findRuleByName(rules: CustomRule[], name: string): CustomRule | null {
-  const target = normalizeName(name)
-  if (!target) return null
-  return rules.find((r) => normalizeName(r.name) === target) ?? null
-}
-
-/** Parse a multiselect / comma-or-newline-separated field into a de-duplicated string array. */
 export function readStringArray(value: unknown): string[] {
   const raw: string[] = Array.isArray(value)
     ? value.map((v) => (typeof v === 'string' ? v : String(v ?? '')))

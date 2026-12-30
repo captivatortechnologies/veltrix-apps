@@ -62,9 +62,7 @@ describe('resource-set-bindings deploy', () => {
 
   it('refuses when the credential exists but carries no SSWS token', async () => {
     await withFetch([], async (calls) => {
-      const result = await deploy(
-        deployContext({ sections: [binding()], credential: emptyCredential() }),
-      )
+      const result = await deploy(deployContext({ sections: [binding()], credential: emptyCredential() }))
       expect(result.success).toBe(false)
       expect(calls).toHaveLength(0)
     })
@@ -114,6 +112,20 @@ describe('resource-set-bindings deploy', () => {
     })
   })
 
+  it('binds saved user and group IDs to the selected tenant exactly once', async () => {
+    await withFetch([notFound(), ok({ id: 'bnd1' })], async (calls) => {
+      const origin = 'https://qa-destination.okta.com/api/v1'
+      const ctx = deployContext({
+        hostname: 'qa-destination.okta.com',
+        sections: [binding({ members: ['00gTEST', '00uTEST', origin + '/groups/00gTEST'] })],
+      })
+      expect((await deploy(ctx)).success).toBe(true)
+      expect(writeCalls(calls)[0].json.members).toEqual([
+        origin + '/groups/00gTEST',
+        origin + '/users/00uTEST',
+      ])
+    })
+  })
   it('de-duplicates the declared member list before granting it', async () => {
     await withFetch([notFound(), ok({ id: 'bnd1' })], async (calls) => {
       await deploy(deployContext({ sections: [binding({ members: [GROUP, GROUP, USER] })] }))
@@ -159,8 +171,7 @@ describe('resource-set-bindings deploy', () => {
     )
 
     expect(result.success).toBe(true)
-    const entry = (result.rollbackData as { previousState: Array<Record<string, unknown>> })
-      .previousState[0]
+    const entry = (result.rollbackData as { previousState: Array<Record<string, unknown>> }).previousState[0]
     expect(entry.existed).toBe(true)
     expect(entry.priorMembers).toEqual([GROUP, CONTRACTOR])
     expect((result.rollbackData as { createdIds: string[] }).createdIds).toEqual([])
@@ -340,13 +351,16 @@ describe('resource-set-bindings deploy', () => {
   })
 
   it('never enumerates or touches a binding the canvas does not declare', async () => {
-    await withFetch([ok({ id: 'bnd1' }), membersList([member('mem-1', GROUP), member('mem-2', USER)])], async (calls) => {
-      await deploy(deployContext({ sections: [binding()] }))
+    await withFetch(
+      [ok({ id: 'bnd1' }), membersList([member('mem-1', GROUP), member('mem-2', USER)])],
+      async (calls) => {
+        await deploy(deployContext({ sections: [binding()] }))
 
-      for (const call of calls) {
-        expect(call.path.startsWith(BINDING_PATH)).toBe(true)
-      }
-      expect(calls.some((c) => c.path === BINDINGS_PATH)).toBe(false)
-    })
+        for (const call of calls) {
+          expect(call.path.startsWith(BINDING_PATH)).toBe(true)
+        }
+        expect(calls.some((c) => c.path === BINDINGS_PATH)).toBe(false)
+      },
+    )
   })
 })

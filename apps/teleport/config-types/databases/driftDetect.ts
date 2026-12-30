@@ -29,6 +29,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
 
   const specs = extractDatabaseSpecs(ctx.deployedConfig).filter((s) => s.name && s.protocol && s.uri)
 
+  let checked = specs.length > 0 && specs.length === ctx.deployedConfig.sections?.length
   for (const spec of specs) {
     try {
       const live = await getDatabase(client, spec.name)
@@ -50,15 +51,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       if (expectedLabels !== actualLabels) {
         diffs.push({ field: `${spec.name}.labels`, expected: expectedLabels, actual: actualLabels, severity: 'warning' })
       }
-    } catch (error) {
-      diffs.push({
-        field: spec.name,
-        expected: 'reachable',
-        actual: `unreachable: ${error instanceof Error ? error.message : 'unknown'}`,
-        severity: 'critical',
-      })
+    } catch {
+      checked = false
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, checked }
 }

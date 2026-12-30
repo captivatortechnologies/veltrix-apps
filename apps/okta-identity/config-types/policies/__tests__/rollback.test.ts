@@ -136,7 +136,7 @@ describe('policies rollback', () => {
   // visible and removable by hand; the cost of the other direction is deleting
   // an Okta system policy and breaking authentication for the whole org.
   it('refuses to delete when the system check is FORBIDDEN, rather than assuming it is safe', async () => {
-    await withFetch([apiError(403, 'Insufficient permissions')], async (calls) => {
+    await withFetch([apiError('Insufficient permissions', 403)], async (calls) => {
       const result = await rollback(rollbackContext({ previousState: [created()] }))
 
       expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
@@ -145,7 +145,7 @@ describe('policies rollback', () => {
   })
 
   it('refuses to delete when the system check ERRORS, rather than assuming it is safe', async () => {
-    await withFetch([apiError(500, 'Internal error')], async (calls) => {
+    await withFetch([apiError('Internal error', 500)], async (calls) => {
       const result = await rollback(rollbackContext({ previousState: [created()] }))
 
       expect(calls.some((c) => c.method === 'DELETE')).toBe(false)

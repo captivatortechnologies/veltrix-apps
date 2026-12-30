@@ -127,5 +127,7 @@ test('findIoc matches case-insensitively on the indicator value', () => {
 test('iocsFromReply unwraps both the array and { indicators } shapes', () => {
   assert.equal(iocsFromReply([{ indicator: 'a' }]).length, 1)
   assert.equal(iocsFromReply({ indicators: [{ indicator: 'b' }, { indicator: 'c' }] }).length, 2)
-  assert.equal(iocsFromReply(null).length, 0)
+  assert.equal(iocsFromReply({objects_count:1,objects:[{indicator:'example'}]}).length,1)
+  assert.throws(()=>iocsFromReply({objects_count:1,objects:[]}))
+  assert.throws(()=>iocsFromReply(null))
 })

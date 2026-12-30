@@ -3,7 +3,7 @@
 #
 # Declares ONE saved osquery query (the item). Users add as many as they need.
 # Field keys must match config-types/queries/validate.ts. Applied via the Fleet
-# REST API (/api/v1/fleet/queries). Verify field semantics against a live Fleet
+# REST API (/api/v1/fleet/reports). Verify field semantics against a live Fleet
 # (fleetdm) instance.
 # =============================================================================
 
@@ -11,7 +11,7 @@ id: "fleet-queries"
 name: "Saved Queries"
 toolType: "fleet"
 entityType: "queries"
-description: "Manage Fleet saved osquery queries — SQL, schedule interval, target platform and observer access — via the Fleet REST API (/api/v1/fleet/queries)"
+description: "Manage Fleet saved osquery queries — SQL, schedule interval, target platform and observer access — via the Fleet REST API (/api/v1/fleet/reports)"
 
 item:
   label: "Saved Query"

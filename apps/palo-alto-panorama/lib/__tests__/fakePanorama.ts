@@ -222,14 +222,7 @@ function parseCall(rawUrl: string, method: string, rawBody: unknown, headers: un
   return call
 }
 
-/**
- * What a queue that has run out answers with: HTTP 200 and an empty body.
- *
- * Empty parses as an empty REST collection and as an XML response with no job,
- * so an unfixtured call never blocks on a poll. Every suite still asserts its
- * exact call sequence, so this default cannot silently absorb a call the handler
- * should not have made.
- */
+/** Exhaustion simulates an unreadable HTTP 200 response. */
 const EXHAUSTED: CannedResponse = { status: 200, body: '' }
 
 /** Replace global fetch with a queue of canned responses, recording every call. */

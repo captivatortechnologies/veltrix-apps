@@ -18,6 +18,7 @@ async function main(): Promise<void> {
 
   if (config.http) {
     startHttpServer({
+      edition: config.edition,
       apiUrl: config.apiUrl,
       fallbackApiKey: config.apiKey,
       port: config.httpPort,
@@ -28,15 +29,15 @@ async function main(): Promise<void> {
     return;
   }
 
-  if (!isVeltrixApiKey(config.apiKey)) {
+  if (!isVeltrixApiKey(config.apiKey, config.edition)) {
     console.error(
-      'VELTRIX_API_KEY is required in stdio mode and must be a Veltrix API key (vltx_...). Create a role-bound ' +
+      'VELTRIX_API_KEY is required in stdio mode and must match VELTRIX_EDITION. Create a role-bound ' +
         'key in the Veltrix portal (Settings -> API Keys) and set it in your MCP client configuration.',
     );
     process.exit(1);
   }
 
-  const server = buildMcpServer({ apiUrl: config.apiUrl, apiKey: config.apiKey, timeoutMs: config.apiTimeoutMs });
+  const server = buildMcpServer({ edition: config.edition, apiUrl: config.apiUrl, apiKey: config.apiKey, timeoutMs: config.apiTimeoutMs });
   await server.connect(new StdioServerTransport());
   // stdout belongs to the protocol in stdio mode — log to stderr only.
   console.error(`Veltrix MCP server ${SERVER_VERSION} running on stdio -> ${config.apiUrl}`);

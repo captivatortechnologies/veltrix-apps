@@ -93,6 +93,16 @@ afterEach(() => {
 })
 
 describe('ConnectionsManager — removing a connection', () => {
+  it('isolates incomplete connections and toggles back to the complete list', async () => {
+    api.listCredentials.mockResolvedValue([PROD, { ...STAGING, hasSecret: false }])
+    await renderManager()
+    fireEvent.click(screen.getByRole('button', { name: 'Needs setup (1)' }))
+    await waitFor(() => expect(screen.queryByText('prod-eu')).toBeNull())
+    expect(screen.getByText('staging')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Needs setup (1)' }))
+    expect(await screen.findByText('prod-eu')).toBeTruthy()
+  })
+
   it('keeps the table and reports a failed removal in place, naming the connection', async () => {
     api.removeCredential.mockRejectedValue(new Error("Access denied: You don't have permission to write credential"))
     await renderManager()
@@ -170,8 +180,9 @@ describe('ConnectionsManager — connection test result', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Test prod-eu' }))
 
-    const message = await screen.findByText(new RegExp(`end of message · 812 ms$`))
-    expect(message.textContent).toBe(`${longMessage} · 812 ms`)
+    const message = await screen.findByText(/end of message$/)
+    expect(message.textContent).toBe(longMessage)
+    expect(screen.getByText('812 ms')).toBeTruthy()
     expect(message.style.textOverflow).toBe('')
     expect(message.style.whiteSpace).not.toBe('nowrap')
 

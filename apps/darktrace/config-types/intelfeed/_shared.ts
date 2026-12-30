@@ -31,7 +31,9 @@ export interface IntelfeedEntry {
 /** Coerce a canvas checkbox / string flag into a boolean. */
 export function normalizeBool(value: unknown): boolean {
   if (typeof value === 'boolean') return value
-  const s = String(value ?? '').trim().toLowerCase()
+  const s = String(value ?? '')
+    .trim()
+    .toLowerCase()
   return s === 'true' || s === '1' || s === 'yes' || s === 'on'
 }
 
@@ -46,9 +48,15 @@ export function normalizeEntry(value: unknown): string {
  * fulldetails=true; both land on IntelfeedEntry here.
  */
 export function entriesFromList(list: unknown): IntelfeedEntry[] {
-  if (!Array.isArray(list)) return []
+  if (
+    !Array.isArray(list) ||
+    list.some((row) =>
+      typeof row === 'string' ? !row.trim() : typeof row?.name !== 'string' || !row.name.trim(),
+    )
+  )
+    throw Error('Incomplete Darktrace intel feed')
   return list.map((row) =>
-    typeof row === 'string' ? { name: row } : (row && typeof row === 'object' ? (row as IntelfeedEntry) : {}),
+    typeof row === 'string' ? { name: row } : row && typeof row === 'object' ? (row as IntelfeedEntry) : {},
   )
 }
 
@@ -56,7 +64,14 @@ export function entriesFromList(list: unknown): IntelfeedEntry[] {
 export function findEntry(entries: IntelfeedEntry[], entry: string): IntelfeedEntry | null {
   const e = entry.trim().toLowerCase()
   if (!e) return null
-  return entries.find((x) => String(x.name ?? '').trim().toLowerCase() === e) ?? null
+  return (
+    entries.find(
+      (x) =>
+        String(x.name ?? '')
+          .trim()
+          .toLowerCase() === e,
+    ) ?? null
+  )
 }
 
 /**

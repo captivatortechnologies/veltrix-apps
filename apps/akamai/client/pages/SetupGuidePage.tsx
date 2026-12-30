@@ -1,5 +1,5 @@
 import React from 'react'
-import { SetupGuide, type SetupGuideStep } from '@veltrixsecops/app-sdk/ui'
+import { AppLink, SetupGuide, type SetupGuideStep } from '@veltrixsecops/app-sdk/ui'
 
 const STEPS: SetupGuideStep[] = [
   {
@@ -64,8 +64,9 @@ const STEPS: SetupGuideStep[] = [
           the pipeline. Drift detection and rollback are handled per type.
         </p>
         <p>
-          Activating a list to STAGING / PRODUCTION is a separate Akamai step and is out of scope for
-          this version — the app manages list content only.
+          To activate the deployed list, open{' '}
+          <AppLink page="/config/network-list-activation">Network List Activation</AppLink>{' '}
+          and select the list and target network. Verify the staging result before activating in production.
         </p>
       </>
     ),

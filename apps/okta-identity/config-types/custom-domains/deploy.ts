@@ -61,6 +61,9 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 
   try {
     for (const spec of specs) {
+      if (spec.domain.toLowerCase() === new URL(baseUrl).hostname) {
+        throw new Error('The built-in Okta org domain cannot be managed as a custom domain.')
+      }
       const existing = await findCustomDomain(client, spec.domain)
 
       if (existing && existing.id) {
@@ -168,7 +171,8 @@ export async function findCustomDomain(client: OktaClient, domain: string): Prom
   }
   const parsed = parseJson<{ domains?: LiveCustomDomain[] }>(res.body)
   const target = domain.trim().toLowerCase()
-  return (parsed?.domains ?? []).find((d) => (d.domain ?? '').toString().trim().toLowerCase() === target) ?? null
+  if (!Array.isArray(parsed?.domains)) throw new Error('Okta returned an invalid domains list')
+  return parsed.domains.find((d) => (d.domain ?? '').toString().trim().toLowerCase() === target) ?? null
 }
 
 /** Fetch a single custom domain by id; null on 404. */

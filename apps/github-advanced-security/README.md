@@ -82,7 +82,7 @@ token, a classic PAT, or a GitHub App installation token. It is sent as:
 ```
 Authorization: Bearer <token>
 Accept: application/vnd.github+json
-X-GitHub-Api-Version: 2022-11-28
+X-GitHub-Api-Version: 2026-03-10
 User-Agent: veltrix-github-advanced-security
 ```
 
@@ -136,7 +136,7 @@ node ../../scripts/test-apps.mjs github-advanced-security
 ## Coverage (v0.3.0)
 
 Coverage was audited against the GitHub REST API reference
-(docs.github.com/rest, `X-GitHub-Api-Version: 2022-11-28`) for the full
+(docs.github.com/rest, `X-GitHub-Api-Version: 2026-03-10`) for the full
 security-config surface: code scanning, secret scanning, rulesets/branch
 protection, Dependabot, Actions permissions, organization policy, custom
 roles, autolinks and webhooks.
@@ -211,3 +211,5 @@ reconciles across that asymmetry explicitly (see each type's `_shared.ts`).
 Primary references: [GitHub REST API docs](https://docs.github.com/en/rest)
 and each endpoint cited in `lib/githubApi.ts` and every config type's
 `_shared.ts` header comment.
+
+Self-hosted Enterprise Server connections retain the 2022-11-28 REST contract.

@@ -15,10 +15,7 @@ export interface FleetPolicy {
   critical?: boolean
 }
 
-/** GET /api/v1/fleet/global/policies response shape: { policies: FleetPolicy[] }. */
-interface FleetPolicyListResponse {
-  policies?: FleetPolicy[]
-}
+
 
 /**
  * Fleet stores a policy's platform as a comma-separated string ('' = all
@@ -37,20 +34,21 @@ export function normalizeCritical(value: unknown): boolean {
   return s === 'yes' || s === 'true' || s === '1'
 }
 
-/**
- * Find a global policy by exact name in the live Fleet list (best-effort).
- * Returns null when it does not exist or the list can't be read — callers treat
- * that as "new policy". Fleet has no documented get-by-name, so we list and match.
- */
+// Check every matching page before inferring absence.
 export async function findPolicyByName(
   base: string,
   headers: Record<string, string>,
   name: string,
 ): Promise<FleetPolicy | null> {
-  try {
-    const res = await getJson<FleetPolicyListResponse>(`${base}${FLEET_API_BASE}/global/policies`, headers)
-    return (res.policies ?? []).find((p) => p.name === name) ?? null
-  } catch {
-    return null
+  for (let page = 0; page < 100; page++) {
+    const path = FLEET_API_BASE + '/global/policies?per_page=100&page=' + page + '&query=' + encodeURIComponent(name)
+    const res = await getJson<{ policies: Array<FleetPolicy & { fleet_id?: number | null }>; meta?: { has_next_results?: boolean } }>(base + path, headers)
+    const rows = res?.policies
+    if (!Array.isArray(rows) || rows.some(row => !row?.name || !Number.isSafeInteger(row.id) || row.id < 1))
+      throw new Error('Invalid Fleet policies response')
+    const item = rows.find(row => row.name === name && row.fleet_id == null)
+    if (item) return item
+    if (!(res.meta?.has_next_results ?? rows.length === 100)) return null
   }
+  throw new Error('Fleet search did not finish')
 }

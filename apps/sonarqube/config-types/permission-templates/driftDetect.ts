@@ -22,8 +22,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildSonarqubeUrl(component, connectivity, connectivityProvider)
   const headers = buildAuthHeader(credential)
@@ -36,6 +37,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     try {
       match = findTemplate(templatesFromSearch(await getJson<unknown>(`${base}/api/permissions/search_templates?q=${enc(name)}`, headers)), name)
     } catch {
+      incomplete = true
       continue // can't read templates — skip rather than assert drift
     }
     if (!match) {
@@ -59,6 +61,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       try {
         live = groupPermsFromTemplateGroups(await getJson<unknown>(`${base}/api/permissions/template_groups?templateName=${enc(name)}&ps=100`, headers))
       } catch {
+        incomplete = true
         continue // can't read group grants — skip rather than assert drift
       }
       const { toAdd, toRemove } = reconcileGroupPerms(grants, live)
@@ -71,5 +74,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

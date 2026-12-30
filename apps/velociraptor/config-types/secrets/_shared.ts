@@ -98,7 +98,17 @@ function stringArrayOrNull(value: unknown): string[] | null {
 
 /** Map secrets() rows into LiveSecret, tolerant of column naming/casing. */
 export function readSecrets(rows: VqlRow[]): LiveSecret[] {
+  // 0.77 groups grant metadata under each secret type. Older servers returned flat rows.
   return rows
+    .flatMap((row): VqlRow[] => {
+      if (!('secrets' in row)) return [row]
+      if (row.secrets == null) return []
+      if (!Array.isArray(row.secrets)) throw new Error('Invalid secret inventory')
+      return row.secrets.map((item) => {
+        if (!item || typeof item.name !== 'string' || !item.name.trim()) throw new Error('Invalid secret entry')
+        return { ...item, type_name: item.type_name ?? row.type_name }
+      })
+    })
     .map((row) => ({
       name: String(row['name'] ?? row['Name'] ?? '').trim(),
       type: String(row['type'] ?? row['Type'] ?? row['type_name'] ?? '').trim(),
@@ -115,10 +125,10 @@ export function readSecrets(rows: VqlRow[]): LiveSecret[] {
 }
 
 /** Find a live secret by exact (case-insensitive) name. */
-export function findSecret(secrets: LiveSecret[], name: string): LiveSecret | null {
+export function findSecret(secrets: LiveSecret[], name: string, type?: string): LiveSecret | null {
   const n = name.trim().toLowerCase()
   if (!n) return null
-  return secrets.find((s) => s.name.toLowerCase() === n) ?? null
+  return secrets.find((s) => s.name.toLowerCase() === n && (!type || s.type === type)) ?? null
 }
 
 /**

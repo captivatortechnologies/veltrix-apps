@@ -16,8 +16,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, canvas, settings } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
-  if (!resolveGrant(credential)) return { hasDrift: false, diffs }
+  if (!resolveGrant(credential)) return { hasDrift: false, diffs, checked: false }
 
   const admin = buildAdminClient({ component, connectivity, connectivityProvider, credential, settings })
 
@@ -28,9 +29,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     let match: KeycloakRequiredActionRep | null
     try {
       const res = await admin.get(`/authentication/required-actions/${encodeURIComponent(alias)}`)
-      if (!res.ok) continue // best-effort: can't read (incl. not-yet-registered), don't assert drift
+      if (!res.ok) { incomplete = true; continue } // best-effort: can't read (incl. not-yet-registered), don't assert drift
       match = parseJson<KeycloakRequiredActionRep>(res.body)
     } catch {
+      incomplete = true
       continue
     }
     if (!match) continue
@@ -67,5 +69,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

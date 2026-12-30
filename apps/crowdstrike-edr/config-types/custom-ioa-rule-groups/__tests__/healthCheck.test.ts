@@ -132,7 +132,7 @@ test('custom-ioa-rule-groups healthCheck: does not look for groups when the tena
       'an unreadable tenant must not be reported as the group being absent',
     )
     assert.equal(
-      calls.filter((c) => c.url.includes('/ioarules/combined/rule-groups')).length,
+      calls.filter((c) => c.url.includes('/ioarules/queries/rule-groups-full')).length,
       0,
       'no per-group lookup may follow a failed reachability probe',
     )

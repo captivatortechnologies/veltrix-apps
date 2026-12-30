@@ -55,7 +55,7 @@ describe('policies healthCheck', () => {
   })
 
   it('probes the org with the SSWS token before checking any policy', async () => {
-    await withFetch([ok({ companyName: 'Acme' }), ok([LIVE])], async (calls) => {
+    await withFetch([ok({ id: 'org1', companyName: 'Acme' }), ok([LIVE])], async (calls) => {
       await healthCheck(healthContext({ sections: [policy('Corporate sign-on')] }))
 
       expect(calls[0].path).toBe('/org')
@@ -102,7 +102,7 @@ describe('policies healthCheck', () => {
   it('passes a check per declared policy and scores 100 when all are present', async () => {
     const result = await withFetch(
       [
-        ok({ companyName: 'Acme' }),
+        ok({ id: 'org1', companyName: 'Acme' }),
         ok([LIVE]),
         ok([{ id: 'pol-2', type: 'PASSWORD', name: 'Strong passwords' }]),
       ],
@@ -126,7 +126,7 @@ describe('policies healthCheck', () => {
 
   it('fails the check for a declared policy that no longer exists in the org', async () => {
     const result = await withFetch(
-      [ok({ companyName: 'Acme' }), ok([LIVE]), EMPTY_LIST],
+      [ok({ id: 'org1', companyName: 'Acme' }), ok([LIVE]), EMPTY_LIST],
       async () =>
         healthCheck(
           healthContext({
@@ -146,7 +146,7 @@ describe('policies healthCheck', () => {
 
   it('turns a per-policy lookup error into a failed check instead of throwing', async () => {
     const result = await withFetch(
-      [ok({ companyName: 'Acme' }), apiError('Insufficient permissions', 403)],
+      [ok({ id: 'org1', companyName: 'Acme' }), apiError('Insufficient permissions', 403)],
       async () => healthCheck(healthContext({ sections: [policy('Corporate sign-on')] })),
     )
 
@@ -158,7 +158,7 @@ describe('policies healthCheck', () => {
 
   it('does not confuse a same-named policy of another type for the declared one', async () => {
     const result = await withFetch(
-      [ok({ companyName: 'Acme' }), ok([{ id: 'pol-x', type: 'OKTA_SIGN_ON', name: 'Other' }])],
+      [ok({ id: 'org1', companyName: 'Acme' }), ok([{ id: 'pol-x', type: 'OKTA_SIGN_ON', name: 'Other' }])],
       async () => healthCheck(healthContext({ sections: [policy('Corporate sign-on')] })),
     )
 
@@ -166,7 +166,7 @@ describe('policies healthCheck', () => {
   })
 
   it('is healthy with just the org probe when the canvas declares no policies', async () => {
-    const result = await withFetch([ok({ subdomain: 'dev-12345' })], async (calls) => {
+    const result = await withFetch([ok({ id: 'org1', subdomain: 'dev-12345' })], async (calls) => {
       const res = await healthCheck(healthContext({ sections: [] }))
       expect(calls).toHaveLength(1)
       return res
@@ -178,7 +178,7 @@ describe('policies healthCheck', () => {
   })
 
   it('skips a section with no type or name rather than checking a nameless policy', async () => {
-    const result = await withFetch([ok({ companyName: 'Acme' })], async (calls) => {
+    const result = await withFetch([ok({ id: 'org1', companyName: 'Acme' })], async (calls) => {
       const res = await healthCheck(
         healthContext({ sections: [{ name: 'Blank', fields: { type: '', name: '' } }] }),
       )

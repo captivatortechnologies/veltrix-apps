@@ -106,12 +106,20 @@ export function projectAttributesFromLive(group: KeycloakGroupRep): Record<strin
 // --- Realm role-mapping reconciliation (network) -----------------------------
 // Shared by deploy (apply desired state) and rollback (restore prior state).
 
-/** Read the realm role NAMES currently mapped to a group. Best-effort ([] on error). */
-export async function fetchGroupRealmRoleNames(admin: KeycloakAdminClient, groupId: string): Promise<string[]> {
+/** Never treat an unreadable mapping as an empty set during deploy or recovery. */
+export async function fetchGroupRealmRoles(admin: KeycloakAdminClient, groupId: string): Promise<KeycloakRoleRef[]> {
   const res = await admin.get(`/groups/${encodeURIComponent(groupId)}/role-mappings/realm`)
-  if (!res.ok) return []
-  const roles = parseJson<KeycloakRoleRef[]>(res.body) ?? []
-  return roles.map((r) => String(r.name ?? '').trim()).filter(Boolean)
+  if (!res.ok) throw new Error(`Read group roles failed (HTTP ${res.status})`)
+  const roles = parseJson<KeycloakRoleRef[]>(res.body)
+  if (!Array.isArray(roles) || roles.some(role => !role?.id || !role.name)) {
+    throw new Error('Incomplete group role mapping response')
+  }
+  return roles
+}
+
+export async function fetchGroupRealmRoleNames(admin: KeycloakAdminClient, groupId: string): Promise<string[]> {
+  const roles = await fetchGroupRealmRoles(admin, groupId)
+  return roles.map(role => String(role.name).trim())
 }
 
 /** Resolve a realm role name to its {id, name} ref, or null when it does not exist. */
@@ -133,9 +141,9 @@ export async function reconcileRealmRoles(
   admin: KeycloakAdminClient,
   groupId: string,
   desired: string[],
+  snapshot?: KeycloakRoleRef[],
 ): Promise<{ priorNames: string[]; added: string[]; removed: string[] }> {
-  const currentRes = await admin.get(`/groups/${encodeURIComponent(groupId)}/role-mappings/realm`)
-  const current: KeycloakRoleRef[] = currentRes.ok ? parseJson<KeycloakRoleRef[]>(currentRes.body) ?? [] : []
+  const current = snapshot ?? await fetchGroupRealmRoles(admin, groupId)
   const currentNames = current.map((r) => String(r.name ?? '').trim()).filter(Boolean)
   const desiredSet = new Set(desired)
   const currentSet = new Set(currentNames)

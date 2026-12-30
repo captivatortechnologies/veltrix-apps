@@ -438,7 +438,10 @@ export default function VersionsPage() {
               data={pageRows}
               rowKey={(row) => row.id}
               isLoading={isLoading}
-              emptyState={{
+              emptyState={versions.length ? {
+                title: 'No matching versions',
+                description: 'Clear your filters or try a different search.',
+              } : {
                 title: 'No versions tracked',
                 description: 'Add a version with “New version”, or reinstall to reseed the release lines.',
               }}

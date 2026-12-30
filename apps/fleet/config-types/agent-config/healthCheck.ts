@@ -3,8 +3,7 @@ import { buildFleetUrl, buildAuthHeader, fleetRequest, FLEET_API_BASE } from '..
 
 /**
  * Health for agent-config = the Fleet server answers on its REST API with the
- * configured credential. Read-only: GET /api/v1/fleet/version. Any response below
- * 500 counts as reachable (auth/permission nuances surface at deploy time, not
+ * configured credential. Read-only: GET /api/v1/fleet/version. Only successful HTTP responses count as reachable (auth/permission nuances surface at deploy time, not
  * here). Verify the endpoint against a live Fleet (fleetdm) instance.
  */
 export default async function healthCheck(ctx: HealthCheckContext): Promise<HealthCheckResult> {
@@ -21,7 +20,7 @@ export default async function healthCheck(ctx: HealthCheckContext): Promise<Heal
   const started = Date.now()
   try {
     const res = await fleetRequest(`${base}${FLEET_API_BASE}/version`, { headers, timeoutMs: 8000 })
-    const passed = res.status > 0 && res.status < 500
+    const passed = res.ok
     checks.push({
       name: 'fleet_reachable',
       passed,

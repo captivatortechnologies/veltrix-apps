@@ -151,3 +151,17 @@ describe('OnePasswordClient', () => {
     )
   })
 })
+
+it('routes SCIM resources and health checks to distinct paths', async () => {
+  const original=globalThis.fetch
+  const paths:string[]=[]
+  globalThis.fetch=async (url)=>{paths.push(new URL(String(url)).pathname);return Response.json({})}
+  try {
+    for(const suffix of ['', '/scim/']){
+      const client=new OnePasswordClient({baseUrl:'https://example.invalid'+suffix,token:'fixture',timeoutMs:2000})
+      for (const path of ['/Users','/Groups/123','/health'])await client.request('GET',path)
+    }
+    const expected=['/scim/Users','/scim/Groups/123','/health']
+    expect(paths).toEqual([...expected,...expected])
+  } finally {globalThis.fetch=original}
+})

@@ -27,6 +27,13 @@ export default async function validate(ctx: PipelineContext): Promise<Validation
       errors.push({ field: `items[${i}]`, message: spec.error, code: 'INVALID' })
       return
     }
+    if (spec.body && ('disabled' in spec.body || 'allowCustomFunctions' in spec.body)) {
+      warnings.push({
+        field: `items[${i}].id`,
+        message: 'Cribl may omit install flags on read. Check disabled status and custom function access in Cribl after installation.',
+        code: 'VERIFY_INSTALL_FLAGS',
+      })
+    }
     const group = groupOf(item.fields, settings)
     const scopedId = `${group}/${spec.id}`
     if (seen.has(scopedId)) {

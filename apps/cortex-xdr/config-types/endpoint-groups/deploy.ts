@@ -1,19 +1,19 @@
 import type { DeployContext, DeployResult } from '@veltrixsecops/app-sdk'
-import { buildCortexClient, cortexWriteError, type CortexXdrClient } from '../../lib/cortexXdrApi'
+import { buildCortexClient, cortexWriteError } from '../../lib/cortexXdrApi'
 import {
   ENDPOINT_GROUP_ENDPOINTS,
   buildEndpointGroupBody,
   findGroupByName,
-  groupsFromReply,
+  listGroups,
   type CortexEndpointGroup,
 } from './_shared'
 
 /**
  * Deploy Cortex XDR endpoint groups over the public REST API:
- *   read (rollback): POST /endpoints/get_endpoint_groups/  → REAL prior snapshot
+ *   read (rollback): POST /endpoints/get_endpoint_groups/  → unconfirmed prior snapshot
  *   upsert:          POST /endpoints/create_endpoint_group/ per group  → FLAGGED
  *
- * The READ is real (get_endpoint_groups is the app's health probe). The CREATE
+ * Both operations require tenant verification. The CREATE
  * path is BEST-EFFORT / FLAGGED — the Cortex XDR public API does not document a
  * create-endpoint-group operation, so this call may 404 on a live tenant. Deploy
  * upserts by group NAME. rollbackData records, per group, the prior group body
@@ -22,16 +22,6 @@ import {
  * VERIFY the create endpoint path + request envelope against a live Cortex XDR
  * tenant before relying on write.
  */
-async function listGroups(client: CortexXdrClient): Promise<CortexEndpointGroup[]> {
-  try {
-    const res = await client.call(ENDPOINT_GROUP_ENDPOINTS.list, {})
-    if (!res.ok) return []
-    return groupsFromReply(res.reply)
-  } catch {
-    return []
-  }
-}
-
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {
   const { component, credential, settings, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []

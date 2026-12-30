@@ -24,7 +24,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const token = resolveRestToken(ctx.credential)
   if (!token) {
     // Without a token there is nothing to compare against.
-    return { hasDrift: false, diffs: [] }
+    return { hasDrift: false, diffs: [], checked: false }
   }
 
   const spec = extractSsoSpec(ctx.deployedConfig)

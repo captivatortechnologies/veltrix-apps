@@ -11,8 +11,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildVectraApiBase(component, connectivity, connectivityProvider)
   const headers = buildAuthHeader(credential)
@@ -26,6 +27,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     try {
       actual = tagsFromGet(await getJson<unknown>(`${base}${taggingPath(entityType, entityId)}`, headers))
     } catch {
+      incomplete = true
       continue
     }
 
@@ -40,5 +42,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

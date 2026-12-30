@@ -121,6 +121,8 @@ const SUPPORTED_SOURCES = new Set([
   'users',
   'zones',
   'oauthClients',
+  'resourceUrls',
+  'principalUrls',
   'mappingEndpoints',
   'roles',
   ...Object.keys(SIMPLE_SOURCES),
@@ -152,8 +154,26 @@ const oktaOptions: OptionsProvider = async (ctx): Promise<OptionItem[]> => {
     throw new Error(built.error)
   }
   const { client } = built
-  const query = (ctx.query ?? '').trim()
+  const query = (ctx.query ?? '').trim().replace(/^[@/]/, '').trim()
 
+  if (ctx.source === 'resourceUrls' || ctx.source === 'principalUrls') {
+    // IAM stores canonical resource URLs, not bare object IDs. The URL origin
+    // must come from the bound connection, never a label or the search text.
+    const [groups, others] = await Promise.all([
+      listGroups(client, query),
+      ctx.source === 'principalUrls' ? listUsers(client, query) : listSimple(client, SIMPLE_SOURCES.apps, query),
+    ])
+    const references = (items: OptionItem[], kind: string, path: string) =>
+      items.map(item => ({
+        value: built.baseUrl + '/api/v1/' + path + '/' + encodeURIComponent(item.value),
+        label: kind + ' · ' + item.label,
+        description: item.value,
+      }))
+    return [
+      ...references(groups, 'Group', 'groups'),
+      ...(ctx.source === 'principalUrls' ? references(others, 'User', 'users') : references(others, 'App', 'apps')),
+    ]
+  }
   if (ctx.source === 'users') return listUsers(client, query)
   if (ctx.source === 'zones') return listZones(client, query)
   if (ctx.source === 'groups') return listGroups(client, query)
@@ -161,6 +181,16 @@ const oktaOptions: OptionsProvider = async (ctx): Promise<OptionItem[]> => {
   if (ctx.source === 'mappingEndpoints') return listMappingEndpoints(client, query)
   if (ctx.source === 'roles') return listRoles(client, query)
   return listSimple(client, SIMPLE_SOURCES[ctx.source], query)
+}
+
+// A missing collection is not evidence that an organization has no matching objects.
+function optionRows<T>(body: string, wrapperKey?: string): T[] {
+  const parsed = parseJson<Record<string, unknown> | unknown[]>(body)
+  const rows = wrapperKey && parsed && !Array.isArray(parsed) ? parsed[wrapperKey] : parsed
+  if (!Array.isArray(rows) || rows.some(row => !row || typeof row !== 'object' || Array.isArray(row))) {
+    throw new Error('Invalid Okta options response. Check the connection and retry.')
+  }
+  return rows as T[]
 }
 
 async function listGroups(client: OktaClient, query: string): Promise<OptionItem[]> {
@@ -174,7 +204,7 @@ async function listGroups(client: OktaClient, query: string): Promise<OptionItem
   if (!res.ok) {
     throw new Error(`Failed to list Okta groups: ${oktaErrorMessage(res)}`)
   }
-  const groups = parseJson<LiveGroup[]>(res.body) ?? []
+  const groups = optionRows<LiveGroup>(res.body)
   return groups
     .filter((g) => g.type === OKTA_GROUP_TYPE && g.id && g.profile?.name)
     .map((g) => ({ value: g.id as string, label: g.profile?.name as string, description: g.id }))
@@ -189,7 +219,7 @@ async function listUsers(client: OktaClient, query: string): Promise<OptionItem[
   if (!res.ok) {
     throw new Error(`Failed to list Okta users: ${oktaErrorMessage(res)}`)
   }
-  const users = parseJson<LiveUser[]>(res.body) ?? []
+  const users = optionRows<LiveUser>(res.body)
   return users
     .filter((u) => u.id)
     .map((u) => ({ value: u.id as string, label: userLabel(u), description: u.id }))
@@ -202,7 +232,7 @@ async function listZones(client: OktaClient, query: string): Promise<OptionItem[
     throw new Error(`Failed to list Okta network zones: ${oktaErrorMessage(res)}`)
   }
   const q = query.toLowerCase()
-  const zones = parseJson<LiveZone[]>(res.body) ?? []
+  const zones = optionRows<LiveZone>(res.body)
   return zones
     .filter((z) => z.id && z.name && (!q || z.name.toLowerCase().includes(q)))
     .map((z) => ({ value: z.id as string, label: z.name as string, description: z.type ?? z.id }))
@@ -222,13 +252,7 @@ async function listSimple(
     throw new Error(`Failed to list Okta options (${spec.path}): ${oktaErrorMessage(res)}`)
   }
 
-  const parsed = parseJson<unknown>(res.body)
-  const rows: Array<Record<string, unknown>> = Array.isArray(parsed)
-    ? (parsed as Array<Record<string, unknown>>)
-    : spec.wrapperKey && parsed && typeof parsed === 'object'
-      ? (((parsed as Record<string, unknown>)[spec.wrapperKey] as Array<Record<string, unknown>>) ?? [])
-      : []
-
+  const rows = optionRows<Record<string, unknown>>(res.body, spec.wrapperKey)
   const needle = query.toLowerCase()
   const items = rows.map(spec.toOption).filter((o): o is OptionItem => o !== null)
   // Endpoints without server-side `q` are filtered on the label in memory.
@@ -249,7 +273,10 @@ function filterByLabel(items: OptionItem[], query: string): OptionItem[] {
  * apps. Multi-value; the stored value is the app/client id OR "ALL_CLIENTS".
  */
 async function listOAuthClients(client: OktaClient, query: string): Promise<OptionItem[]> {
-  const apps = await listSimple(client, SIMPLE_SOURCES.apps, query)
+  const apps = await listSimple(client, {
+    ...SIMPLE_SOURCES.apps,
+    toOption: a => a.signOnMode === 'OPENID_CONNECT' ? SIMPLE_SOURCES.apps.toOption(a) : null,
+  }, query)
   const sentinel = filterByLabel([ALL_CLIENTS_OPTION], query)
   return [...sentinel, ...apps]
 }

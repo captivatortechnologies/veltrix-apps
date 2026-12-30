@@ -18,11 +18,7 @@ interface GrokPatternCreateResponse {
 }
 
 async function listGrokPatterns(base: string, headers: Record<string, string>): Promise<GraylogGrokPattern[]> {
-  try {
-    return grokPatternsFromList(await getJson<unknown>(`${base}/api/system/grok`, headers))
-  } catch {
-    return []
-  }
+  return grokPatternsFromList(await getJson<unknown>(`${base}/api/system/grok`, headers))
 }
 
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {

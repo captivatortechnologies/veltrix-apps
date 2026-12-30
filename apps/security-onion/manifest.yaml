@@ -1,6 +1,6 @@
 id: security-onion
 name: Security Onion
-version: "0.7.0"
+version: "0.8.0"
 vendor: Veltrix
 description: >
   Manage Security Onion (open-source NSM / SIEM) as code. Author Suricata NIDS
@@ -294,8 +294,7 @@ client:
       nav: sidebar
       group: settings
 
-# Connection-level connectivity test: verifies a Connection's endpoint + credential
-# against the SOC console (HTTPS 443 /login).
+# Test console availability or the optional authenticated Connect API.
 connectivity:
   testHandler: handlers/testConnection
 
@@ -306,6 +305,12 @@ hooks:
   onWebhook: hooks/onWebhook
 
 settings:
+  - key: soc_connect_api
+    type: boolean
+    label: Verify with Security Onion Connect
+    description: Use an access token and a trusted HTTPS certificate to read grid information. Requires Connect access. Otherwise only check the public sign-in page.
+    default: false
+    required: false
   - key: soc_port
     type: number
     label: SOC Console Port

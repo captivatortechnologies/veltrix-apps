@@ -130,8 +130,8 @@ export function created(body: unknown = {}): CannedResponse {
 
 // --- Call predicates ----------------------------------------------------------
 
-const LOGON_RE = /\/PasswordVault\/API\/auth\/[^/]+\/Logon$/
-const LOGOFF_RE = /\/PasswordVault\/API\/auth\/Logoff$/
+const LOGON_RE = /\/PasswordVault\/API\/Auth\/[^/]+\/Logon$/
+const LOGOFF_RE = /\/PasswordVault\/API\/Auth\/Logoff$/
 
 export function isLogon(call: RecordedCall): boolean {
   return LOGON_RE.test(call.url)

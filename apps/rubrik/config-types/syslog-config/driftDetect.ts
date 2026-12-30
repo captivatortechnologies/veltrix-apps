@@ -13,21 +13,21 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!resolveServiceAccount(credential)) return { hasDrift: false, diffs }
+  if (!resolveServiceAccount(credential)) return { hasDrift: false, diffs, checked: false }
   if (items.length === 0) return { hasDrift: false, diffs }
 
   let conn
   try {
     conn = await rubrikConnect(component, credential, settings)
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   let live: RubrikSyslogConfig | null
   try {
     live = currentSyslogConfig(await getJson<unknown>(conn, '/api/internal/syslog'))
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   const expected = summarizeSyslog(buildSyslogBody(items[0].fields) as RubrikSyslogConfig)

@@ -23,7 +23,7 @@ function priorBody(p: FleetPolicy): Record<string, unknown> {
 
 export default async function rollback(ctx: RollbackContext): Promise<RollbackResult> {
   const { component, credential, connectivity, connectivityProvider } = ctx
-  const data = (ctx.rollbackData ?? {}) as { previous?: Array<{ name: string; policy: FleetPolicy | null }> }
+  const data = (ctx.rollbackData ?? {}) as { previous?: Array<{ name: string; policy: FleetPolicy | null; createdId?: number }> }
   const previous = data.previous ?? []
   if (previous.length === 0) return { success: true, message: 'Nothing to roll back.' }
 
@@ -37,12 +37,13 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
   const createdIds: number[] = []
   let restored = 0
   try {
-    for (const { name, policy } of previous) {
+    for (const { name, policy, createdId } of [...previous].reverse()) {
       if (policy) {
         await sendJson('PATCH', `${base}${FLEET_API_BASE}/global/policies/${policy.id}`, headers, priorBody(policy))
         restored++
       } else {
         const live = await findPolicyByName(base, headers, name)
+        if (live && live.id !== createdId) throw new Error('Cannot verify the created policy ID.')
         if (live) createdIds.push(live.id)
       }
     }

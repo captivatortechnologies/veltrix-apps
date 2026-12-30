@@ -2,6 +2,10 @@
 
 All notable changes to the Tanium app are documented here.
 
+## 0.4.1 — 2026-12-29
+
+- Protect existing objects against incomplete lookups and retain recovery records after partial replacements.
+
 ## 0.4.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

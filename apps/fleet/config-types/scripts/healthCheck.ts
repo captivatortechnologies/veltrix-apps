@@ -22,7 +22,7 @@ export default async function healthCheck(ctx: HealthCheckContext): Promise<Heal
   const started = Date.now()
   try {
     const res = await fleetRequest(`${base}${FLEET_API_BASE}/version`, { headers, timeoutMs: 8000 })
-    const passed = res.status > 0 && res.status < 500
+    const passed = res.ok
     checks.push({
       name: 'fleet_reachable',
       passed,

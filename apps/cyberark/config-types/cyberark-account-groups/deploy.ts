@@ -56,7 +56,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       const existedBefore = !!live
 
       if (!live) {
-        const res = await client.request('POST', '/AccountGroups/', {
+        const res = await client.request('POST', '/AccountGroups', {
           body: { GroupName: spec.groupName, GroupPlatformID: spec.groupPlatformId, Safe: spec.safeName },
         })
         if (!res.ok) throw new Error(`Failed to create account group "${label}": ${cyberArkErrorMessage(res)}`)
@@ -112,21 +112,23 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 // --- Helpers ---
 
 /** List account groups for one safe; [] (not throw) on a non-OK response. */
-export async function listGroupsBySafe(client: CyberArkClient, safeName: string): Promise<LiveAccountGroup[]> {
+export async function listGroupsBySafe(client: CyberArkClient, safeName: string, strict = false): Promise<LiveAccountGroup[]> {
   const res = await client.request('GET', '/AccountGroups', { query: { Safe: safeName } })
+  if (strict && !res.ok) throw new Error('Could not read account groups')
   if (!res.ok) return []
   return parseCollectionArray<LiveAccountGroup>(res.body, ['value', 'AccountGroups', 'GetAccountGroupsResult'])
 }
 
 /** Index one safe's account groups by GroupName (lower-cased). */
-export async function mapGroupsBySafe(client: CyberArkClient, safeName: string): Promise<Map<string, LiveAccountGroup>> {
-  const groups = await listGroupsBySafe(client, safeName)
+export async function mapGroupsBySafe(client: CyberArkClient, safeName: string, strict = false): Promise<Map<string, LiveAccountGroup>> {
+  const groups = await listGroupsBySafe(client, safeName, strict)
   return new Map(groups.filter((g) => typeof g.GroupName === 'string' && g.GroupName).map((g) => [(g.GroupName as string).toLowerCase(), g]))
 }
 
 /** List a group's member AccountIDs; [] (not throw) on a non-OK response. */
-export async function listGroupMemberIds(client: CyberArkClient, groupId: string): Promise<string[]> {
+export async function listGroupMemberIds(client: CyberArkClient, groupId: string, strict = false): Promise<string[]> {
   const res = await client.request('GET', `/AccountGroups/${encodeURIComponent(groupId)}/Members/`)
+  if (strict && !res.ok) throw new Error('Could not read account groups')
   if (!res.ok) return []
   const entries = parseCollectionArray<unknown>(res.body, ['value', 'GroupMembers', 'Members'])
   return entries

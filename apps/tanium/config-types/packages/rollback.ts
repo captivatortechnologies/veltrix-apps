@@ -7,7 +7,7 @@ import { PACKAGES_RESOURCE, restorePackageBody, type TaniumPackage } from './_sh
  * Undo a packages deploy from rollbackData.previous (written by deploy()):
  *   - a package that existed before → delete the replacement, recreate the prior.
  *   - a package this deploy created → delete it.
- *   - an entry whose id we never learned → looked up by name, else left in place.
+ *   - an unresolved ID never allows deletion by name.
  * Applied over the Tanium REST v2 API (443) via delete + recreate.
  */
 export default async function rollback(ctx: RollbackContext): Promise<RollbackResult> {
@@ -26,7 +26,7 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
   let left = 0
   try {
     const session = await resolveTaniumSession(base, credential)
-    for (const record of previous) {
+    for (const record of [...previous].reverse()) {
       const outcome = await rollbackEntity(base, session, PACKAGES_RESOURCE, record, restorePackageBody)
       if (outcome === 'restored') restored++
       else if (outcome === 'deleted') deleted++
@@ -36,6 +36,9 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
     if (left) parts.push(`${left} left in place`)
     return { success: true, message: `Rolled back packages: ${parts.join(', ')}.` }
   } catch (error) {
-    return { success: false, message: `Rollback failed: ${error instanceof Error ? error.message : 'Unknown error'}` }
+    return {
+      success: false,
+      message: `Rollback failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+    }
   }
 }

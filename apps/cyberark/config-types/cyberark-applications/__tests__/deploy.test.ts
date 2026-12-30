@@ -46,7 +46,7 @@ describe('CyberArk Applications Deploy Handler', () => {
       await deploy(deployContext([APP]))
 
       expect(isLogon(fake.calls[0])).toBe(true)
-      expect(fake.calls[0].url).toMatch(`${API_URL}/auth/`)
+      expect(fake.calls[0].url).toMatch(`${API_URL}/Auth/`)
       expect(fake.calls[0].authorization).toBeNull()
 
       // The classic Applications endpoints predate /PasswordVault/API and share

@@ -12,5 +12,5 @@ registerHealthCheckContract({
   label: 'non-employee-sources',
   handler: healthCheck,
   checkName: 'isc-non-employee-sources',
-  path: '/beta/non-employee-sources',
+  path: '/v2026/non-employee-sources',
 })

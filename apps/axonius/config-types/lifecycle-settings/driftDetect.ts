@@ -16,12 +16,12 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const diffs: DriftDiff[] = []
   if (!item) return { hasDrift: false, diffs }
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
   const headers = buildAuthHeaders(credential)
-  if (Object.keys(headers).length !== 2) return { hasDrift: false, diffs }
+  if (Object.keys(headers).length !== 2) return { hasDrift: false, diffs, checked: false }
 
   const overrides = parseOverrides(item.fields.overrides)
-  if (!overrides.ok || Object.keys(overrides.value).length === 0) return { hasDrift: false, diffs }
+  if (!overrides.ok || Object.keys(overrides.value).length === 0) return { hasDrift: false, diffs, checked: false }
 
   const base = buildAxoniusUrl(component, connectivity, connectivityProvider)
 
@@ -29,7 +29,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     live = configFromResponse(await getJson<unknown>(apiUrl(base, settings, LIFECYCLE_SETTINGS_RESOURCE), headers, { verifyTls: verifyTls(settings) }))
   } catch {
-    return { hasDrift: false, diffs } // best-effort: can't read settings, no drift asserted
+    return { hasDrift: false, diffs, checked: false } // best-effort: can't read settings, no drift asserted
   }
 
   for (const [key, expected] of Object.entries(overrides.value)) {

@@ -36,6 +36,7 @@ import {
  *  - quotas, search time window ....................... info
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
+  if (!ctx.credential) return { hasDrift: false, diffs: [], checked: false }
   const diffs: DriftDiff[] = []
   const specs = extractRoleSpecs(ctx.deployedConfig).filter((s) => s.name)
 

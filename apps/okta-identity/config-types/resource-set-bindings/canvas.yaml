@@ -69,6 +69,7 @@ item:
         - key: "members"
           label: "Members"
           fieldType: "tags"
+          optionsSource: "principalUrls"
           required: true
           helpText: >
             One or more Okta principals granted the role, each an Okta user/group

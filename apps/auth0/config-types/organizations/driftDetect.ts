@@ -16,7 +16,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const diffs: DriftDiff[] = []
 
   const creds = resolveClientCredentials(credential)
-  if (!creds) return { hasDrift: false, diffs }
+  if (!creds) return { hasDrift: false, diffs, checked: false }
 
   const domain = resolveDomain(component, connectivity, connectivityProvider)
   const base = buildApiBase(domain)
@@ -27,7 +27,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     accessToken = (await fetchManagementToken({ domain, clientId: creds.clientId, clientSecret: creds.clientSecret })).accessToken
     live = await listAllPages<Auth0Organization>((page) => `${base}/organizations?per_page=100&page=${page}`, accessToken)
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   for (const item of items) {

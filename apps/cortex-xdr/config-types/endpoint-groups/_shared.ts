@@ -1,14 +1,9 @@
+import type { CortexXdrClient } from '../../lib/cortexXdrApi'
+
 // Shared helpers for the Cortex XDR Endpoint Groups config type
 // (deploy + rollback + drift).
 //
-// READ is real: Cortex XDR documents POST /endpoints/get_endpoint_groups/ (it is
-// this app's connectivity/health probe), so drift, identity matching and rollback
-// snapshots can read live groups. WRITE is NOT: the Cortex XDR public API does
-// NOT document a create/update/delete endpoint-group operation (confirmed against
-// the Response Action reference + PANW LIVEcommunity). The create/delete paths
-// below are therefore BEST-EFFORT and FLAGGED — deploy attempts them so the type
-// works the moment a tenant/version exposes them, but they are unverified and may
-// 404. Do not treat them as confirmed.
+// Endpoint group reads and writes are unverified. The connectivity check uses asset groups.
 //
 // VERIFY every endpoint path, request/response shape and enum value against a live
 // Cortex XDR tenant.
@@ -16,7 +11,7 @@
 // --- Cortex XDR endpoint-group endpoints -------------------------------------
 // All POST under /public_api/v1. The client prepends the base + /public_api/v1.
 export const ENDPOINT_GROUP_ENDPOINTS = {
-  /** REAL — list endpoint groups. Body: { request_data: {} }. Also the health probe. */
+  /** Unverified list operation. */
   list: '/endpoints/get_endpoint_groups/',
   /** FLAGGED — no confirmed public create endpoint. Body: { request_data: { <group> } }. VERIFY. */
   create: '/endpoints/create_endpoint_group/',
@@ -97,4 +92,18 @@ export function buildEndpointGroupBody(fields: Record<string, unknown>): CortexE
   const filter = parseFilterJson(fields.filter)
   if (filter !== null) group.filter = filter
   return group
+}
+
+/** Require an unambiguous, complete snapshot for both deployment and drift detection. */
+export async function listGroups(client: CortexXdrClient): Promise<CortexEndpointGroup[]> {
+  const res = await client.call(ENDPOINT_GROUP_ENDPOINTS.list, {})
+  if (!res.ok) throw Error('Cannot capture the prior groups (HTTP ' + res.status + ')')
+  const reply = res.reply as Record<string, unknown> | null
+  const rows = Array.isArray(reply) ? reply : (reply?.groups ?? reply?.endpoint_groups ?? reply?.data)
+  if (!Array.isArray(rows) || (reply?.total_count !== undefined && reply.total_count !== rows.length))
+    throw Error('Incomplete groups response')
+  const names = rows.map((row) => normalizeName(row?.name ?? row?.group_name))
+  if (names.some((name) => !name) || new Set(names).size !== names.length)
+    throw Error('Invalid or ambiguous groups response')
+  return rows
 }

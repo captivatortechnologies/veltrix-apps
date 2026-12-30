@@ -1,3 +1,4 @@
+import { readList } from './lookups'
 // =============================================================================
 // Shared engine for QRadar custom properties (regex property + its expressions).
 //
@@ -469,7 +470,8 @@ export function makeDriftDetect(base: PropertyBase) {
     const client = buildQRadarClient(cred, settings)
 
     const specs = extractCustomPropertySpecs(ctx.deployedConfig).filter((s) => s.name)
-    const live = await listRegexProperties(client, base)
+    const live = await readList<LiveRegexProperty>(client, regexPath(base))
+    if (!live) return { hasDrift: false, diffs: [], checked: false }
     const byName = new Map(live.filter((p) => p.name).map((p) => [String(p.name).toLowerCase(), p]))
 
     const diffs: DriftResult['diffs'] = []

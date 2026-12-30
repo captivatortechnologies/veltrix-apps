@@ -104,7 +104,12 @@ test('tagsFromList normalizes a bare array and a { tags: [...] } envelope', () =
   const enveloped = tagsFromList({ tags: [{ tid: 2, name: 'B' }] })
   assert.equal(enveloped.length, 1)
   assert.equal(enveloped[0].name, 'B')
-  assert.equal(tagsFromList(null).length, 0)
+  assert.throws(()=>tagsFromList(null))
+  assert.throws(()=>tagsFromList({tags:[],total:1}))
+  assert.throws(()=>tagsFromList([{name:'X',tid:2},{name:'x',tid:3}]))
+  assert.throws(()=>tagsFromList([{name:'X'}]))
+  assert.equal(tidFrom([1,2]),null)
+  assert.equal(tidFrom(-1),null)
 })
 
 test('findTag matches case-insensitively', () => {

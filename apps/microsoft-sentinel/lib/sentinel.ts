@@ -15,9 +15,9 @@
 // The service principal needs the "Microsoft Sentinel Contributor" role
 // (Microsoft.SecurityInsights/*) scoped to the workspace's resource group.
 //
-// api-version is pinned app-wide to the GA release 2024-09-01 — GA for alert
+// api-version is pinned app-wide to the GA release 2025-09-01 — GA for alert
 // rules, automation rules and watchlists (watchlist PUT/DELETE became
-// asynchronous at 2024-09-01, which the provisioning-state poller handles).
+// asynchronous at 2025-09-01, which the provisioning-state poller handles).
 //
 // Handlers run in-process, so this uses fetch with an AbortController timeout,
 // never throws on an HTTP error status, and honors 429 Retry-After.
@@ -31,15 +31,15 @@ const MAX_RATE_LIMIT_WAIT_MS = 30_000
 const TOKEN_EXPIRY_BUFFER_MS = 60_000
 
 /** Pinned GA api-version for all Microsoft.SecurityInsights resources. */
-export const SENTINEL_API_VERSION = '2024-09-01'
+export const SENTINEL_API_VERSION = '2025-09-01'
 /**
  * api-version used ONLY for NRT (Near-Real-Time) analytics rules. The `kind: NRT`
- * alertRule subtype is not part of the stable 2024-09-01 contract — the stable
+ * alertRule subtype is not part of the stable 2025-09-01 contract — the stable
  * polymorphic AlertRule only defines Fusion / MicrosoftSecurityIncidentCreation /
  * Scheduled — so NRT rules must be written against a preview api-version that
  * declares NrtAlertRule. Scheduled rules continue to use SENTINEL_API_VERSION.
  */
-export const SENTINEL_NRT_API_VERSION = '2024-01-01-preview'
+export const SENTINEL_NRT_API_VERSION = '2025-10-01-preview'
 /**
  * api-version for Log Analytics saved searches (hunting queries live here as
  * Microsoft.OperationalInsights/workspaces/savedSearches, NOT under

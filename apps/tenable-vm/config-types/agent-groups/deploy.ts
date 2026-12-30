@@ -122,7 +122,9 @@ export async function findAgentGroup(
       `Failed to list agent groups on scanner ${scannerId} while resolving "${name}": ${tenableErrorMessage(res)}`,
     )
   }
-  const groups = parseJson<{ groups?: LiveAgentGroup[] }>(res.body)?.groups ?? []
-  // The name is the logical identity within a scanner — match it exactly.
-  return groups.find((g) => g.name === name) ?? null
+  const groups = parseJson<{ groups?: LiveAgentGroup[] }>(res.body)?.groups
+  if (!Array.isArray(groups) || groups.some(g=>!g?.name || g.id == null)) throw Error('Invalid Tenable group list')
+  const matches = groups.filter(g=>g.name===name)
+  if(matches.length>1)throw Error('Ambiguous Tenable group name')
+  return matches[0] ?? null
 }

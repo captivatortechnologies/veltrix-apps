@@ -117,7 +117,11 @@ export async function getTimelineTemplate(client: ElasticClient, templateTimelin
   if (!res.ok) {
     throw new Error(`Failed to read timeline template "${templateTimelineId}": ${elasticErrorMessage(res)}`)
   }
-  return parseJson<LiveTimeline>(res.body)
+  const live = parseJson<LiveTimeline>(res.body)
+  if (!live || !live.savedObjectId || live.templateTimelineId !== templateTimelineId) {
+    throw new Error('Kibana returned an unverified timeline identity')
+  }
+  return live
 }
 
 /** Build the `timeline` object sent on both create (POST) and update (PATCH). */

@@ -39,7 +39,7 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
       }
     }
     const skippedNote = skipped ? ` ${skipped} pack(s) could not be pinned back (no prior version was captured) — left as-is.` : ''
-    return { success: true, message: `Rolled back Packs: ${downgraded} downgraded, ${uninstalled} uninstalled.${skippedNote}` }
+    return { success: skipped === 0, message: `Rolled back Packs: ${downgraded} downgraded, ${uninstalled} uninstalled.${skippedNote}` }
   } catch (error) {
     return { success: false, message: `Rollback failed: ${error instanceof Error ? error.message : 'Unknown error'}` }
   }

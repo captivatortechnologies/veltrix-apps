@@ -34,7 +34,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       const name = String(item.fields.name ?? '').trim()
       if (!name) continue
       const body = buildSavedQuestionBody(item.fields)
-      previous.push(await upsertEntity<TaniumSavedQuestion>(base, session, SAVED_QUESTIONS_RESOURCE, name, body))
+      await upsertEntity<TaniumSavedQuestion>(base, session, SAVED_QUESTIONS_RESOURCE, name, body, previous)
       applied.push(name)
     }
 

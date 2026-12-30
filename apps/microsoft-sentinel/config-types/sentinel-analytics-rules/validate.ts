@@ -11,7 +11,7 @@ export const TRIGGER_OPERATORS = ['GreaterThan', 'LessThan', 'Equal', 'NotEqual'
  */
 export const RULE_KINDS = ['Scheduled', 'NRT'] as const
 export type RuleKind = (typeof RULE_KINDS)[number]
-/** Microsoft.SecurityInsights AttackTactic enum (api-version 2024-09-01). */
+/** Microsoft.SecurityInsights AttackTactic enum (api-version 2025-09-01). */
 export const ATTACK_TACTICS = [
   'Reconnaissance', 'ResourceDevelopment', 'InitialAccess', 'Execution', 'Persistence',
   'PrivilegeEscalation', 'DefenseEvasion', 'CredentialAccess', 'Discovery', 'LateralMovement',

@@ -1,3 +1,4 @@
+import { readXsoarSettings } from '../../lib/xsoar'
 import type { CanvasSnapshot, PipelineContext, ValidationResult } from '@veltrixsecops/app-sdk'
 import { readBool, readOptionalString, readString, readStringArray } from '../../lib/fields'
 
@@ -75,6 +76,8 @@ export default async function validate(ctx: PipelineContext): Promise<Validation
     return { valid: false, errors, warnings }
   }
 
+  const settings = readXsoarSettings(ctx.settings ?? {})
+  const publicJobs = settings.apiBasePath?.endsWith('/xsoar/public/v1') ?? (settings.authId !== null)
   const specs = extractJobSpecs(ctx.canvas)
   const seen = new Set<string>()
 
@@ -94,6 +97,10 @@ export default async function validate(ctx: PipelineContext): Promise<Validation
       })
     }
     seen.add(spec.name)
+
+    if (publicJobs && (spec.disabled || spec.tags.length)) {
+      errors.push({ field: prefix, message: 'XSOAR 8 public job creation cannot safely map disabled jobs or text tags.', code: 'unsupported_job_fields' })
+    }
 
     if (spec.recurrent && !spec.cron) {
       errors.push({

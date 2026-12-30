@@ -107,6 +107,7 @@ export function describeDriftContract(fx: ConfigFixture, driftDetect: DriftHandl
       assert.equal(result.diffs.length, 1)
       assert.equal(result.diffs[0].field, 'panorama')
       assert.equal(result.diffs[0].expected, 'reachable')
+      assert.equal(result.checked, false)
       assert.match(String(result.diffs[0].actual), /HTTP 403/)
       assert.equal(result.diffs[0].severity, 'critical')
       assert.equal(leaksSecret(result), false)
@@ -119,7 +120,8 @@ export function describeDriftContract(fx: ConfigFixture, driftDetect: DriftHandl
 
       assert.equal(result.hasDrift, true, 'an unreachable Panorama is surfaced, not swallowed')
       assert.equal(result.diffs[0].field, 'panorama')
-      assert.match(result.diffs[0].actual, /unreachable/i)
+      assert.equal(result.checked, false)
+      assert.match(String(result.diffs[0].actual), /unreachable/i)
     })
   })
 

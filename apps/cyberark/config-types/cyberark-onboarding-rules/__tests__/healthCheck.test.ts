@@ -35,7 +35,7 @@ describe('CyberArk Onboarding Rules Health Check Handler', () => {
       expect(result.healthy).toBe(true)
       expect(result.score).toBe(100)
       expect(result.checks).toHaveLength(3)
-      expect(vendorCalls(fake.calls)[0].url).toBe(`${API_URL}/AutomaticOnboardingRules/`)
+      expect(vendorCalls(fake.calls)[0].url).toBe(`${API_URL}/AutomaticOnboardingRules`)
     } finally {
       fake.restore()
     }

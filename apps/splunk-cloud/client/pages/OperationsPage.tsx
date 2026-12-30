@@ -29,6 +29,7 @@ export default function OperationsPage() {
   const [loading, setLoading] = useState(true)
   const [exportAppName, setExportAppName] = useState('')
   const [results, setResults] = useState<Record<string, OpState>>({})
+  const running = Object.values(results).some(state => 'loading' in state)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -37,7 +38,8 @@ export default function OperationsPage() {
       const tool = await resolveTool(APP_NAME)
       const creds = tool ? await listCredentials(tool.id) : []
       setConnections(creds)
-      setCredentialId((prev) => prev || (creds[0]?.id ?? ''))
+      setCredentialId((prev) => creds.some(c => c.id === prev) ? prev : (creds[0]?.id ?? ''))
+      setResults({})
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -144,7 +146,7 @@ export default function OperationsPage() {
     <Card variant="bordered">
       <CardHeader
         actions={
-          <Button variant="secondary" size="sm" onClick={() => void load()} isLoading={loading}>
+          <Button variant="secondary" size="sm" disabled={running} onClick={() => void load()} isLoading={loading}>
             Refresh
           </Button>
         }
@@ -161,7 +163,8 @@ export default function OperationsPage() {
                 label="Connection"
                 options={connectionOptions}
                 value={credentialId}
-                onChange={setCredentialId}
+                disabled={running || loading}
+                onChange={id => { setCredentialId(id); setResults({}); setExportAppName('') }}
                 helperText="The Splunk Cloud connection (stack + JWT) each operation authenticates with. ACS operations need a paid multi-search-head stack."
                 fullWidth
               />
@@ -176,7 +179,7 @@ export default function OperationsPage() {
                 <Button
                   variant="danger"
                   size="sm"
-                  isLoading={isRunning('restart')}
+                  disabled={loading || !credentialId} isLoading={isRunning('restart')}
                   onClick={() =>
                     void run(
                       'restart',
@@ -200,7 +203,7 @@ export default function OperationsPage() {
             >
               <div>
                 <ResultLine opId="retry-failed" />
-                <Button variant="secondary" size="sm" isLoading={isRunning('retry-failed')} onClick={() => void run('retry-failed')}>
+                <Button variant="secondary" size="sm" disabled={loading || !credentialId} isLoading={isRunning('retry-failed')} onClick={() => void run('retry-failed')}>
                   Retry
                 </Button>
               </div>
@@ -217,6 +220,7 @@ export default function OperationsPage() {
                   <Input
                     label="App name"
                     value={exportAppName}
+                    disabled={isRunning('export-app')}
                     onChange={(e) => setExportAppName(e.target.value)}
                     placeholder="e.g. my_custom_app"
                     fullWidth
@@ -227,7 +231,7 @@ export default function OperationsPage() {
                 <Button
                   variant="primary"
                   size="sm"
-                  isLoading={isRunning('export-app')}
+                  disabled={loading || !credentialId} isLoading={isRunning('export-app')}
                   onClick={() => void run('export-app', { appName: exportAppName.trim() })}
                 >
                   Export &amp; Download

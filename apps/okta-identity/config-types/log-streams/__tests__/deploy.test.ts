@@ -310,12 +310,13 @@ describe('log-streams deploy', () => {
     })
   })
 
-  it('treats a 404 on the lifecycle transition as the stream already being gone', async () => {
+  it('fails when a lifecycle response cannot confirm the resource exists', async () => {
     await withFetch(
       [ok([LIVE_STREAM]), ok(LIVE_STREAM), { status: 404, body: { errorSummary: 'Not found' } }],
       async () => {
         const result = await deploy(deployContext({ sections: [stream({ status: 'INACTIVE' })] }))
-        expect(result.success).toBe(true)
+        expect(result.success).toBe(false)
+        expect(result.rollbackData).toBeDefined()
       },
     )
   })

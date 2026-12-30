@@ -13,20 +13,20 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!resolveServiceAccount(credential)) return { hasDrift: false, diffs }
+  if (!resolveServiceAccount(credential)) return { hasDrift: false, diffs, checked: false }
 
   let conn
   try {
     conn = await rubrikConnect(component, credential, settings)
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   let live
   try {
     live = organizationsFromList(await getJson<unknown>(conn, '/api/internal/organization'))
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   for (const item of items) {

@@ -55,7 +55,7 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
       restored++
     }
     return {
-      success: true,
+      success: restored === 0,
       message: `Rolled back secrets: ${deleted} deleted, ${restored} grant(s) restored. Content changes are never reverted (never readable).`,
     }
   } catch (error) {

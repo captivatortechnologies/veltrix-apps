@@ -11,6 +11,8 @@ export interface ConnectionListView {
   setEnvironmentFilter: (value: string | null) => void
   authTypeFilter: string | null
   setAuthTypeFilter: (value: string | null) => void
+  attentionOnly: boolean
+  setAttentionOnly: (value: boolean) => void
   clearFilters: () => void
   sortField: string
   sortDir: ConnectionSortDirection
@@ -24,6 +26,9 @@ export interface ConnectionListView {
   pageRows: CredentialSummary[]
 }
 
+export const needsAttention = (row: CredentialSummary): boolean =>
+  !row.hasSecret || !row.tags?.length || !row.endpoint?.trim()
+
 const environmentName = (row: CredentialSummary): string => row.tags?.[0]?.name ?? ''
 
 /** Client-side search, filtering, sorting and paging over the loaded connections. */
@@ -31,6 +36,7 @@ export function useConnectionListView(connections: CredentialSummary[]): Connect
   const [search, setSearch] = useState('')
   const [environmentFilter, setEnvironmentFilter] = useState<string | null>(null)
   const [authTypeFilter, setAuthTypeFilter] = useState<string | null>(null)
+  const [attentionOnly, setAttentionOnly] = useState(false)
   const [sortField, setSortField] = useState('name')
   const [sortDir, setSortDir] = useState<ConnectionSortDirection>('asc')
   const [page, setPage] = useState(1)
@@ -39,11 +45,12 @@ export function useConnectionListView(connections: CredentialSummary[]): Connect
   const filteredSorted = useMemo(() => {
     const term = search.trim().toLowerCase()
     const rows = connections.filter((row) => {
+      if (attentionOnly && !needsAttention(row)) return false
       if (term) {
-        const haystack = `${row.name ?? ''} ${row.username ?? ''} ${row.endpoint ?? ''}`.toLowerCase()
+        const haystack = `${row.name ?? ''} ${row.username ?? ''} ${row.endpoint ?? ''} ${row.tags?.map(tag => tag.name).join(' ') ?? ''}`.toLowerCase()
         if (!haystack.includes(term)) return false
       }
-      if (environmentFilter && row.tags?.[0]?.id !== environmentFilter) return false
+      if (environmentFilter && !row.tags?.some(tag => tag.id === environmentFilter)) return false
       if (authTypeFilter && fromCredentialType(row.type) !== authTypeFilter) return false
       return true
     })
@@ -59,7 +66,10 @@ export function useConnectionListView(connections: CredentialSummary[]): Connect
           return (a.name ?? '').localeCompare(b.name ?? '') * dir
       }
     })
-  }, [connections, search, environmentFilter, authTypeFilter, sortField, sortDir])
+  }, [connections, search, environmentFilter, authTypeFilter, attentionOnly, sortField, sortDir])
+
+  const lastPage = Math.max(1, Math.ceil(filteredSorted.length / pageSize))
+  useEffect(() => { setPage(current => Math.min(current, lastPage)) }, [lastPage])
 
   const pageRows = useMemo(
     () => filteredSorted.slice((page - 1) * pageSize, page * pageSize),
@@ -68,12 +78,13 @@ export function useConnectionListView(connections: CredentialSummary[]): Connect
 
   useEffect(() => {
     setPage(1)
-  }, [search, environmentFilter, authTypeFilter, sortField, sortDir])
+  }, [search, environmentFilter, authTypeFilter, attentionOnly, sortField, sortDir])
 
   const clearFilters = useCallback(() => {
     setSearch('')
     setEnvironmentFilter(null)
     setAuthTypeFilter(null)
+    setAttentionOnly(false)
   }, [])
 
   const setSort = useCallback((field: string, direction: ConnectionSortDirection) => {
@@ -88,6 +99,8 @@ export function useConnectionListView(connections: CredentialSummary[]): Connect
     setEnvironmentFilter,
     authTypeFilter,
     setAuthTypeFilter,
+    attentionOnly,
+    setAttentionOnly,
     clearFilters,
     sortField,
     sortDir,

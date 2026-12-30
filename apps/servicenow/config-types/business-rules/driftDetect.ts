@@ -29,7 +29,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   let checkedAll = true
 
   const built = buildServiceNowClient(component?.hostname, credential, settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   for (const item of items) {

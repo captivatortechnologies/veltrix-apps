@@ -58,7 +58,17 @@ function globToRegExp(pattern) {
 const regexes = patterns.map(globToRegExp)
 let listing = []
 try {
-  listing = await readdir('apps', { recursive: true })
+  // Installed dependencies can contain millions of entries and unrelated test suites.
+  async function visit(dir) {
+    for (const entry of await readdir(join('apps', dir), { withFileTypes: true })) {
+      if (entry.name === 'node_modules' || entry.name === '.git') continue
+      if (!dir && only.length && !only.includes(entry.name)) continue
+      const path = join(dir, entry.name)
+      if (entry.isDirectory()) await visit(path)
+      else if (entry.name.endsWith('.test.ts')) listing.push(path)
+    }
+  }
+  await visit('')
 } catch {
   listing = []
 }

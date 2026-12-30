@@ -12,7 +12,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const diffs: DriftDiff[] = []
 
   const built = buildSophosClient(ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const specs = extractPolicySpecs(ctx.deployedConfig).filter((s) => s.name && s.type)
@@ -22,7 +22,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     live = await listPolicies(client)
   } catch {
-    return { hasDrift: false, diffs: [] }
+    return { hasDrift: false, diffs: [], checked: false }
   }
   const liveByKey = new Map(live.filter((p) => p.name && p.type).map((p) => [policyKey(p.name, p.type), p] as const))
 

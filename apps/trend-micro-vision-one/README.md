@@ -58,7 +58,9 @@ A user account is an **email** (its identity), an **auth type** (`local` / `saml
 `samlGroup`, used on invite only), a **role** and an optional **status**
 (`enabled` / `disabled`) and **description**.
 
-A custom compliance rule is a **name** (its identity), a **description**, one or
+For existing rules, enter the **rule ID** or reuse a saved deployment ID. Select **Create new rule** only when the rule does not already exist. With no saved ID, check Vision One before retrying a partial deployment. The [Trend Micro provider](https://github.com/trendmicro/terraform-provider-vision-one/blob/HEAD/internal/trendmicro/cloud_risk_management/api/custom_rule.go) reads rules by ID and obtains created IDs from the Location header.
+
+A custom compliance rule has a **name**, a **description**, one or
 more **categories**, a **risk level**, a **cloud provider**, a **service** +
 **resource type**, an **enabled** flag, and the rule's logic as two JSON arrays —
 **attributes** to extract from a matched resource and **event rules** — the
@@ -78,8 +80,8 @@ pass/fail conditions evaluated over them.
 | Update / download / delete custom script | `POST /v3.0/response/customScripts/{id}/update` (multipart) · `GET` / `DELETE /v3.0/response/customScripts/{id}` | — |
 | List / invite user accounts | `GET` / `POST /v3.0/iam/accounts` | invite: `{ email, role, authType, description? }` |
 | Update / delete user account | `PATCH` / `DELETE /v3.0/iam/accounts/{id}` | update: `{ role?, status?, description? }` |
-| List / create custom compliance rules | `GET` / `POST /beta/cloudPosture/customRules` | create: `{ name, description, categories[], riskLevel, provider, enabled, service, resourceType, attributes[], eventRules[], resolutionReferenceLink?, remediationNote? }` |
-| Update / delete custom compliance rule | `PATCH` / `DELETE /beta/cloudPosture/customRules/{id}` | update: any subset of the create fields |
+| Create custom compliance rule | `POST /beta/cloudPosture/customRules` | create: `{ name, description, categories[], riskLevel, provider, enabled, service, resourceType, attributes[], eventRules[], resolutionReferenceLink?, remediationNote? }` |
+| Read / update / delete custom compliance rule | `GET` / `PATCH` / `DELETE /beta/cloudPosture/customRules/{id}` | update: any subset of the create fields |
 
 The identifier for a suspicious object or exception is keyed by the object type —
 e.g. a domain is sent as `{ "domain": "evil.example.com", ... }`, a URL as
@@ -114,7 +116,7 @@ are writable.
 | Exception List | list / add / remove `/v3.0/threatintel/suspiciousObjectExceptions` |
 | Custom Scripts | list / add / update / download / delete `/v3.0/response/customScripts` |
 | User Accounts | list / invite / update / delete `/v3.0/iam/accounts` |
-| Custom Compliance Rules | list / create / update / delete `/beta/cloudPosture/customRules` |
+| Custom Compliance Rules | create and read / update / delete by ID at `/beta/cloudPosture/customRules` |
 
 ### Intentionally excluded
 

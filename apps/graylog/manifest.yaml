@@ -1,6 +1,6 @@
 id: graylog
 name: Graylog
-version: "0.5.0"
+version: "0.6.0"
 vendor: Veltrix
 description: >
   Manage Graylog (open-source SIEM / log management) as code. Author message

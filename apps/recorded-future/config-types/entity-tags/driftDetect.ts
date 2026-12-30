@@ -32,12 +32,12 @@ async function liveTags(
   entityRef: string,
 ): Promise<{ found: boolean; tags: Set<string> }> {
   const search = await client.post(entityTagPaths.search, { name: listName, type: COMPANY_LIST_TYPE, limit: 100 })
-  if (!search.ok) return { found: false, tags: new Set() }
+  if (!search.ok) throw new Error('Unable to read entity tags')
   const list = findCompanyList(listsFromResponse(search.json), listName)
   if (!list?.id) return { found: false, tags: new Set() }
 
   const rows = await client.get(entityTagPaths.entitiesWithTags(String(list.id)))
-  if (!rows.ok) return { found: false, tags: new Set() }
+  if (!rows.ok) throw new Error('Unable to read entity tags')
   const row = findTaggedEntity(taggedEntitiesFromResponse(rows.json), matchBy, entityRef)
   if (!row) return { found: false, tags: new Set() }
   return { found: true, tags: tagsOf(row) }
@@ -47,11 +47,12 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { credential, settings, component, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const built = buildRecordedFutureClient(credential, settings, component?.hostname)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   for (const item of items) {
@@ -66,6 +67,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     try {
       state = await liveTags(client, listName, matchBy, entityRef)
     } catch {
+      checkedAll = false
       continue // best-effort: transient error — no drift asserted for this target
     }
 
@@ -86,5 +88,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

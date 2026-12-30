@@ -5,10 +5,7 @@
 # group NAME is the stable identity used for upsert and drift. Field keys must
 # match config-types/endpoint-groups/validate.ts.
 #
-# NOTE on the API surface: LISTING groups is a real Cortex XDR public endpoint
-# (get_endpoint_groups) so drift + health work; CREATING / DELETING groups is NOT
-# documented in the public API — deploy/rollback attempt it best-effort against
-# FLAGGED paths and may be unsupported on your tenant. VERIFY the group_type
+# List, create and delete operations require tenant verification. VERIFY the group_type
 # values, the filter shape and the create/delete paths against a live Cortex XDR
 # tenant.
 # =============================================================================
@@ -17,7 +14,7 @@ id: "cortex-xdr-endpoint-groups"
 name: "Cortex XDR Endpoint Groups"
 toolType: "cortex-xdr"
 entityType: "endpoint-groups"
-description: "Define Cortex XDR endpoint groups (static membership or a dynamic filter) as code. Listing is a real public endpoint; create/delete are best-effort (unverified) — see the app README."
+description: "Define Cortex XDR endpoint groups (static membership or a dynamic filter) as code. Verify list, create and delete operations on your tenant before use."
 
 item:
   label: "Endpoint Group"

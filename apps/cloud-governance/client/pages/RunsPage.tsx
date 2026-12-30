@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { Button, DataTable, EmptyState, Select, StatusLine, type DataTableColumn } from '@veltrixsecops/app-sdk/ui'
+import { Button, DataTable, EmptyState, SearchBox, Select, StatusLine, type DataTableColumn } from '@veltrixsecops/app-sdk/ui'
 import { RUN_LIST_LIMIT, api, useLoad, type PolicyDto, type RunDto } from '../lib/api'
 import { EvaluationIndicator, RunStatusPill } from '../lib/RunBadges'
 import { RunDetailPanel } from '../lib/RunDetailPanel'
@@ -13,6 +13,7 @@ const ALL = ''
 const STATUS_OPTIONS = [{ value: ALL, label: 'All statuses' }, ...Object.entries(RUN_STATUS).map(([value, { label }]) => ({ value, label }))]
 
 export default function RunsPage() {
+  const [query, setQuery] = useState('')
   const [policyId, setPolicyId] = useState(ALL)
   const [status, setStatus] = useState(ALL)
   const [openId, setOpenId] = useState<string | null>(null)
@@ -29,7 +30,11 @@ export default function RunsPage() {
     () => [{ value: ALL, label: 'All policies' }, ...(policies.data ?? []).map((p) => ({ value: p.id, label: p.name }))],
     [policies.data],
   )
-  const rows = useMemo(() => (runs.data ?? []).filter((r) => !status || r.status === status), [runs.data, status])
+  const filtered = Boolean(status || policyId || query.trim())
+  const rows = useMemo(() => (runs.data ?? []).filter(run =>
+    (!status || run.status === status) &&
+    [policyNames.get(run.policyId), run.kind, run.status, run.id].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
+  ), [runs.data, status, query, policyNames])
   const polling = runs.data?.some(isActive) ?? false
   const capped = (runs.data?.length ?? 0) >= RUN_LIST_LIMIT
 
@@ -48,10 +53,17 @@ export default function RunsPage() {
     <div style={PAGE}>
       <div style={TOOLBAR}>
         <div style={ROW}>
+          <SearchBox aria-label="Find runs" value={query} onChange={setQuery} placeholder="Find a policy, run ID or kind" />
           <Select aria-label="Filter by policy" options={policyOptions} value={policyId} onChange={setPolicyId} />
           <Select aria-label="Filter by status" options={STATUS_OPTIONS} value={status} onChange={setStatus} />
         </div>
         <div style={ROW}>
+          {filtered && <Button variant="secondary" size="sm" onClick={() => {
+            setQuery('')
+            setPolicyId(ALL)
+            setStatus(ALL)
+          }}>Reset filters</Button>}
+          {runs.data && <span role="status">{rows.length} {rows.length === 1 ? 'run' : 'runs'}</span>}
           {polling && <StatusLine tone="loading">Refreshing every 10 seconds</StatusLine>}
           <Button variant="secondary" size="sm" leftIcon={<RefreshIcon />} onClick={() => void runs.reload()}>Refresh</Button>
         </div>
@@ -68,7 +80,7 @@ export default function RunsPage() {
           rowKey={(r) => r.id}
           isLoading={runs.loading && !runs.data}
           onRowClick={(r) => setOpenId(r.id)}
-          emptyState={{ title: 'No runs yet', description: 'Start a preview run from the Overview page and it will appear here.' }}
+          emptyState={filtered ? { title: 'No matching runs', description: 'Reset the filters to see recent runs.' } : { title: 'No runs yet', description: 'Start a preview run from the Overview page and it will appear here.' }}
         />
       )}
 

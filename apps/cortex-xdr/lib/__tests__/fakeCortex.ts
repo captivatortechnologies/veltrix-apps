@@ -47,7 +47,7 @@ export const API_KEY_ID = '1471'
 export const API_KEY = 'cortex-xdr-api-key-must-not-leak'
 
 /** The health / endpoint-group list probe every healthCheck in this app uses. */
-export const HEALTH_PATH = '/endpoints/get_endpoint_groups/'
+export const HEALTH_PATH = '/asset-groups'
 
 // --- Recorded calls ----------------------------------------------------------
 

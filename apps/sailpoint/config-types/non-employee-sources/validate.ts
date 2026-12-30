@@ -18,7 +18,7 @@ export interface NonEmployeeSourceSpec {
   accountManagers: string[]
 }
 
-/** A non-employee source as returned by GET /beta/non-employee-sources. */
+/** A non-employee source as returned by GET /v2026/non-employee-sources. */
 export interface LiveNonEmployeeSource {
   id?: string
   name?: string

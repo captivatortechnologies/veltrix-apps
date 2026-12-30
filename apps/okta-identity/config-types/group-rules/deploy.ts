@@ -20,6 +20,7 @@ export interface GroupRuleRollbackEntry {
    * the rule already had (rollback restores it in place).
    */
   liveId?: string
+  removeAssignedUsers?: boolean
   /**
    * Prior live rule (full body incl. status) for `updated` and `rebuilt`, so
    * rollback can restore it in place (updated) or recreate it (rebuilt). Absent
@@ -70,7 +71,12 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       if (!existing || !existing.id) {
         // BRANCH 1 — absent. POST creates the rule INACTIVE; activate if desired.
         const created = await createRule(client, spec)
-        rollbackState.push({ name: spec.name, action: 'created', liveId: created.id })
+        rollbackState.push({
+          name: spec.name,
+          action: 'created',
+          liveId: created.id,
+          removeAssignedUsers: spec.status === 'ACTIVE',
+        })
         createdRuleIds.push(created.id)
         if (spec.status === 'ACTIVE') {
           await lifecycleTransition(client, created.id, 'activate', label)
@@ -202,14 +208,25 @@ export async function lifecycleTransition(
  * DELETE it — a group rule must be INACTIVE before it can be deleted. A 404 on
  * the delete means the rule is already gone, which is the desired end state.
  */
-export async function deleteGroupRule(client: OktaClient, id: string, label: string): Promise<void> {
+export async function deleteGroupRule(
+  client: OktaClient,
+  id: string,
+  label: string,
+  removeAssignedUsers = false,
+): Promise<void> {
   const deactivate = await client.request('POST', `/groups/rules/${id}/lifecycle/deactivate`)
   // Tolerate a non-OK deactivate: the rule may already be INACTIVE (or gone).
   // The DELETE below fails loudly if it is somehow still active.
   if (!deactivate.ok && deactivate.status !== 404 && deactivate.status !== 400) {
-    throw new Error(`Failed to deactivate group rule "${label}" before delete: ${oktaErrorMessage(deactivate)}`)
+    throw new Error(
+      `Failed to deactivate group rule "${label}" before delete: ${oktaErrorMessage(deactivate)}`,
+    )
   }
-  const res = await client.request('DELETE', `/groups/rules/${id}`)
+  const res = await client.request(
+    'DELETE',
+    `/groups/rules/${id}`,
+    removeAssignedUsers ? { query: { removeUsers: true } } : undefined,
+  )
   if (res.status !== 404 && !res.ok) {
     throw new Error(`Failed to delete group rule "${label}": ${oktaErrorMessage(res)}`)
   }

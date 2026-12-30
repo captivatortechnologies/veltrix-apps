@@ -2,6 +2,15 @@
 
 All notable changes to the Keycloak app are documented here.
 
+## 0.5.1 — 2026-12-28
+
+### Fixed
+
+- Read full group attributes and verify existing role mappings before updating a group. Preserve rollback data if role assignment fails after a group change.
+- Send the request body length on role removals so Keycloak processes the DELETE payload.
+- Recognize the inherited UserInfo claim on user attribute mappers while reporting explicit overrides.
+- Mark incomplete group or mapper comparisons as unverified.
+
 ## 0.5.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

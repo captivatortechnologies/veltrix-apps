@@ -3,6 +3,10 @@
 All notable changes to the Splunk Enterprise app are documented here. This
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.25.1] - 2026-12-28
+
+- Use only the v2 search export API for drift attribution. Servers without v2 will omit attribution.
+
 ## 1.25.0 — 2026-12-02
 
 ### Changed — Access Servers uses the SDK's shared page

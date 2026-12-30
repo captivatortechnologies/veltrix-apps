@@ -24,7 +24,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const diffs: DriftDiff[] = []
 
   const creds = resolveClientCredentials(credential)
-  if (!creds) return { hasDrift: false, diffs }
+  if (!creds) return { hasDrift: false, diffs, checked: false }
 
   const domain = resolveDomain(component, connectivity, connectivityProvider)
   const base = buildApiBase(domain)
@@ -42,7 +42,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       if (batch.length < perPage) break
     }
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   for (const item of items) {

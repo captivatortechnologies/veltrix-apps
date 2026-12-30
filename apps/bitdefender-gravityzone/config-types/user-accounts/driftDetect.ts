@@ -21,7 +21,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const diffs: DriftDiff[] = []
 
   const built = buildGravityZoneClient(ctx.component.hostname, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const specs = extractUserAccountSpecs(ctx.deployedConfig).filter((s) => s.email)
@@ -31,7 +31,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     live = await listAllAccounts(client)
   } catch {
-    return { hasDrift: false, diffs: [] }
+    return { hasDrift: false, diffs: [], checked: false }
   }
   const liveByEmail = new Map(live.filter((a) => accountEmail(a)).map((a) => [userAccountKey(accountEmail(a)), a]))
 

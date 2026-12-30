@@ -20,7 +20,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const diffs: DriftDiff[] = []
 
   const built = buildPagerDutyClient(ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const specs = extractServiceOrchestrationSpecs(ctx.deployedConfig).filter((s) => s.service && s.setsJson.trim())
@@ -30,7 +30,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     services = await listServices(client)
   } catch {
-    return { hasDrift: false, diffs } // best-effort: can't read services, no drift asserted
+    return { hasDrift: false, diffs, checked: false } // best-effort: can't read services, no drift asserted
   }
 
   for (const spec of specs) {

@@ -46,12 +46,13 @@ export function registerPrompts(server: McpServer): void {
       userMessage(
         [
           `Propose this configuration change in Veltrix: ${change}`,
-          app ? `Target app: ${app}.` : 'Work out the target app with veltrix_list_apps (enabledOnly) and confirm it with me if it is ambiguous.',
+          app ? `Target app: ${app}.` : 'Confirm the target app with me.',
+          'Use veltrix_resolve_app to find the exact appId and configTypeId. Ask me to choose when there are multiple matches.',
           '',
           'Follow the governed pipeline:',
           '1. veltrix_whoami — confirm the key is valid and which tenant this is.',
           '2. veltrix_list_canvases — check whether a canvas for this configuration already exists. If one is deployed or approved, duplicate it rather than editing it.',
-          '3. veltrix_get_app and veltrix_get_config_type_schema — use the real field schema; do not invent fields.',
+          '3. veltrix_get_app and veltrix_get_config_type_schema — use the real field schema. For a new draft, use veltrix_preview_canvas before saving and fix any errors. Keep confidential values in the portal.',
           '4. veltrix_create_canvas or veltrix_update_canvas, then veltrix_validate_canvas. Fix every error and tell me about warnings.',
           '5. Show me a summary of exactly what will change and ask who should approve (veltrix_list_approvers). Do not pick approvers for me.',
           '6. veltrix_submit_canvas_for_approval with a comment explaining what changed and why.',

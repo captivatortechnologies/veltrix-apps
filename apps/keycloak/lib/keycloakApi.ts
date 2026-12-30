@@ -108,7 +108,12 @@ export function keycloakRequest(
         port: u.port || 443,
         path: `${u.pathname}${u.search}`,
         method: init.method ?? 'GET',
-        headers: { Accept: 'application/json', ...(init.headers ?? {}) },
+        // Node does not enable chunked transfer by default for DELETE with a body.
+        headers: {
+          Accept: 'application/json',
+          ...(init.body !== undefined ? { 'Content-Length': String(Buffer.byteLength(init.body)) } : {}),
+          ...(init.headers ?? {}),
+        },
         rejectUnauthorized: init.verifyTls === true, // self-signed tolerated unless verify_tls
         timeout: timeoutMs,
       },

@@ -1,4 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { VeltrixEdition } from './config';
 import { VeltrixClient } from './veltrix-client';
 import { registerPrompts } from './prompts';
 import { registerIdentityTools } from './tools/identity';
@@ -17,6 +18,7 @@ const pkg = require('../package.json') as { version: string };
 export const SERVER_VERSION = pkg.version;
 
 export interface BuildServerOptions {
+  edition?: VeltrixEdition;
   apiUrl: string;
   apiKey: string;
   /** Per-request API timeout in ms (VELTRIX_API_TIMEOUT_MS; default 30s). */
@@ -31,9 +33,10 @@ const INSTRUCTIONS = [
   'Veltrix portal. They are not available here, and the Veltrix API refuses them for API keys.',
   'Start with veltrix_whoami to confirm the key, tenant and plan (what you may do is set by the key’s role); use',
   'veltrix_pipeline_summary for a state-of-the-world overview.',
-  'To draft a change: veltrix_list_apps -> veltrix_get_app -> veltrix_get_config_type_schema ->',
+  'Resolve the target with veltrix_resolve_app. Ask the user to disambiguate multiple matches. Use the exact appId and configTypeId from the result in veltrix_get_config_type_schema -> veltrix_preview_canvas ->',
   'veltrix_create_canvas -> veltrix_validate_canvas -> veltrix_list_approvers ->',
   'veltrix_submit_canvas_for_approval. Never invent field names, approvers or environment ids — look them up.',
+  'For saved changes, use veltrix_analyze_relationships to review dependencies and impact in the selected environment. Treat blocked configurations as unresolved.',
   'Ask the user before deploying, rolling back, deleting, or acknowledging drift.',
 ].join(' ');
 
@@ -56,7 +59,7 @@ export function buildMcpServer(options: BuildServerOptions): McpServer {
   registerVersionTools(server, client);
   registerApprovalTools(server, client);
   registerReviewTools(server, client);
-  registerPipelineTools(server, client);
+  registerPipelineTools(server, client, options.edition);
   registerDriftTools(server, client);
   registerReportTools(server, client);
   registerPrompts(server);

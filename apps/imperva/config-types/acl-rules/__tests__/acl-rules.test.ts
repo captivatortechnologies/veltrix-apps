@@ -107,12 +107,12 @@ test('normalizeEnabled coerces strings/numbers/booleans, defaulting to enabled',
 })
 
 test('rulesFromResponse unwraps the v1 list envelope in every tolerated shape', () => {
-  assert.deepEqual(rulesFromResponse({ res: 0, incap_rules: [{ name: 'a' }] }), [{ name: 'a' }])
-  assert.deepEqual(rulesFromResponse({ res: 0, rules: [{ name: 'b' }] }), [{ name: 'b' }])
-  assert.deepEqual(rulesFromResponse({ res: 0, incap_rules: { All: [{ name: 'c' }] } }), [{ name: 'c' }])
-  assert.deepEqual(rulesFromResponse([{ name: 'd' }]), [{ name: 'd' }])
-  assert.deepEqual(rulesFromResponse({ res: 0 }), [])
-  assert.deepEqual(rulesFromResponse(null), [])
+  assert.deepEqual(rulesFromResponse({ res: 0, incap_rules: [{ id: 1, name: 'a' }] }), [{ id: 1, name: 'a' }])
+  assert.deepEqual(rulesFromResponse({ res: 0, rules: [{ id: 1, name: 'b' }] }), [{ id: 1, name: 'b' }])
+  assert.deepEqual(rulesFromResponse({ res: 0, incap_rules: { All: [{ id: 1, name: 'c' }] } }), [{ id: 1, name: 'c' }])
+  assert.deepEqual(rulesFromResponse([{ id: 1, name: 'd' }]), [{ id: 1, name: 'd' }])
+  assert.throws(() => rulesFromResponse({ res: 0 }))
+  assert.throws(() => rulesFromResponse(null))
 })
 
 test('findRule matches by name case-insensitively', () => {

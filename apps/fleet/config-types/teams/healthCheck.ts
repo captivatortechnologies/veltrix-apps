@@ -1,13 +1,8 @@
+import { parseFleetList } from './_shared'
 import type { HealthCheckContext, HealthCheckResult, HealthCheck } from '@veltrixsecops/app-sdk'
 import { buildFleetUrl, buildAuthHeader, fleetRequest, FLEET_API_BASE } from '../../lib/fleetApi'
 
-/**
- * Health for team config = the Fleet server answers on its REST API with the
- * configured credential. Read-only: GET /api/v1/fleet/version. Any response below
- * 500 counts as reachable (auth/permission and Premium-tier nuances surface at
- * deploy time, not here). Verify the endpoint against a live Fleet (fleetdm)
- * instance.
- */
+// Check authenticated read access to the managed resource.
 export default async function healthCheck(ctx: HealthCheckContext): Promise<HealthCheckResult> {
   const { component, credential, connectivity, connectivityProvider } = ctx
   const checks: HealthCheck[] = []
@@ -21,8 +16,8 @@ export default async function healthCheck(ctx: HealthCheckContext): Promise<Heal
   const headers = buildAuthHeader(credential)
   const started = Date.now()
   try {
-    const res = await fleetRequest(`${base}${FLEET_API_BASE}/version`, { headers, timeoutMs: 8000 })
-    const passed = res.status > 0 && res.status < 500
+    const res = await fleetRequest(`${base}${FLEET_API_BASE}/fleets?per_page=1`, { headers, timeoutMs: 8000 })
+    const passed = res.ok && Array.isArray(parseFleetList(JSON.parse(res.body)))
     checks.push({
       name: 'fleet_reachable',
       passed,

@@ -1,5 +1,6 @@
 import type { RollbackContext, RollbackResult } from '@veltrixsecops/app-sdk'
 import { buildCyberArkClient, cyberArkErrorMessage } from '../../lib/cyberark'
+import { checkPolicy, platformResolver, policyPath } from './policy'
 import type { SessionPolicyRollbackEntry } from './deploy'
 
 /**
@@ -19,16 +20,19 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
     return { success: false, message: 'No previous state available for rollback' }
   }
 
+  const resolve = platformResolver(client)
   const reverted: string[] = []
 
   try {
     for (const entry of [...previousState].reverse()) {
+      const id = await resolve(entry.platformId,entry.targetId)
+      checkPolicy(entry.prior)
       const body: Record<string, unknown> = {}
       if (entry.prior.PSMServerId) body.PSMServerId = entry.prior.PSMServerId
       if (entry.prior.PSMServerName) body.PSMServerName = entry.prior.PSMServerName
-      if (entry.prior.PSMConnectors?.length) body.PSMConnectors = entry.prior.PSMConnectors
+      if (entry.prior.PSMConnectors !== undefined) body.PSMConnectors = entry.prior.PSMConnectors
 
-      const res = await client.request('PUT', `/Platforms/Targets/${encodeURIComponent(entry.platformId)}/PrivilegedSessionManagement/`, { body })
+      const res = await client.request('PUT', policyPath(id), { body })
       if (!res.ok) throw new Error(`Failed to restore session policy for platform "${entry.platformId}": ${cyberArkErrorMessage(res)}`)
       reverted.push(entry.platformId)
     }

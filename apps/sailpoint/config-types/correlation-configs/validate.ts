@@ -5,17 +5,18 @@ import type { CanvasSnapshot, PipelineContext, ValidationResult } from '@veltrix
 export const MAX_NAME_LENGTH = 128
 
 export interface CorrelationConfigSpec {
+  sourceId: string
   itemId?: string
   name: string
   /** raw JSON for the `attributes` array (correlation attribute assignments). */
   attributesRaw: string
 }
 
-/** A correlation config as returned by GET /v3/correlation-config. */
+/** A correlation config as returned by GET /v2026/sources/{id}/correlation-config. */
 export interface LiveCorrelationConfig {
   id?: string
   name?: string
-  attributes?: unknown[]
+  attributeAssignments?: unknown[] | null
 }
 
 function asString(v: unknown): string {
@@ -42,6 +43,7 @@ export function extractCorrelationConfigSpecs(canvas: CanvasSnapshot): Correlati
     const f = item.fields ?? {}
     return {
       itemId: item.id,
+      sourceId: asString(f.sourceId),
       name: asString(f.name) || item.name,
       attributesRaw:
         typeof f.attributes === 'string'
@@ -57,7 +59,8 @@ export default function validate(ctx: PipelineContext): ValidationResult {
   const errors: ValidationResult['errors'] = []
   const warnings: ValidationResult['warnings'] = []
   const specs = extractCorrelationConfigSpecs(ctx.canvas)
-  const seenNames = new Set<string>()
+  const sources = new Set<string>()
+  if(!specs.length) errors.push({field:'items',message:'Select at least one source.',code:'required'})
 
   specs.forEach((spec, i) => {
     const prefix = `items[${i}]`
@@ -68,13 +71,13 @@ export default function validate(ctx: PipelineContext): ValidationResult {
       if (spec.name.length > MAX_NAME_LENGTH) {
         errors.push({ field: `${prefix}.name`, message: `Name must be ${MAX_NAME_LENGTH} characters or fewer`, code: 'too_long' })
       }
-      const key = spec.name.toLowerCase()
-      if (seenNames.has(key)) {
-        errors.push({ field: `${prefix}.name`, message: `Duplicate correlation config "${spec.name}" — each may only be declared once per canvas`, code: 'duplicate_name' })
-      }
-      seenNames.add(key)
+
     }
 
+    if(!validSource(spec.sourceId)||sources.has(spec.sourceId))
+      errors.push({field:prefix+'.sourceId',message:'Provide a unique source ID.',code:'invalid_source'})
+    sources.add(spec.sourceId)
+    if(!spec.attributesRaw)errors.push({field:prefix+'.attributes',message:'Declare assignments explicitly. Use [] to clear them.',code:'required'})
     const parsed = parseJsonArray(spec.attributesRaw)
     if (!parsed.ok) {
       errors.push({ field: `${prefix}.attributes`, message: `Attributes must be a JSON array: ${parsed.error}`, code: 'invalid_attributes' })
@@ -83,3 +86,5 @@ export default function validate(ctx: PipelineContext): ValidationResult {
 
   return { valid: errors.length === 0, errors, warnings }
 }
+
+export function validSource(id:unknown):id is string {return typeof id==='string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id)}

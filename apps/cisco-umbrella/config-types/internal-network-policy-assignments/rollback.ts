@@ -23,6 +23,10 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
 
   for (const e of entries) {
     if (e.existed) continue
+    if (e.existed !== false || !e.policyId || !e.originId) {
+      failures.push('Incomplete assignment snapshot')
+      continue
+    }
     const res = await client.delete(policyIdentityPath(e.policyId, e.originId))
     if (!res.ok && res.status !== 404) {
       failures.push(`unassign "${e.identityName}" from ${e.policyType} policy "${e.policyName}": ${umbrellaErrorMessage(res)}`)

@@ -29,10 +29,10 @@ listener).
 
 | Type | Surface | Group |
 |---|---|---|
-| **Saved Queries** | `/api/v1/fleet/queries` | Osquery |
+| **Saved Queries** | `/api/v1/fleet/reports` | Osquery |
 | **Global Policies** | `/api/v1/fleet/global/policies` | Detections |
 | **Labels** | `/api/v1/fleet/labels` | Detections |
-| **Teams** | `/api/v1/fleet/teams` | Teams |
+| **Teams** | `/api/v1/fleet/fleets` | Teams |
 | **Agent Configuration** | `/api/v1/fleet/config` (`agent_options`) | Configuration |
 | **Configuration Profiles** | `/api/v1/fleet/configuration_profiles/batch` | MDM |
 | **Scripts** | `/api/v1/fleet/scripts` (multipart) | Scripts |
@@ -86,10 +86,10 @@ and [fleetctl GitOps YAML reference](https://fleetdm.com/docs/using-fleet/gitops
 
 | Configuration type | Fleet REST API operations |
 | --- | --- |
-| Saved Queries | list/create/update(PATCH)/delete `/api/v1/fleet/queries`, upsert by name |
+| Saved Queries | list/create/update(PATCH)/delete `/api/v1/fleet/reports`, upsert by name |
 | Global Policies | list/create/update(PATCH)/delete `/api/v1/fleet/global/policies`, upsert by name |
 | Labels | list/create/update(PATCH)/delete `/api/v1/fleet/labels`, upsert by name |
-| Teams | list/create/update(PATCH)/delete `/api/v1/fleet/teams`, upsert by name (Fleet Premium) |
+| Teams | list/create/update(PATCH)/delete `/api/v1/fleet/fleets`, upsert by name (Fleet Premium) |
 | Agent Configuration | `GET`/`PATCH /api/v1/fleet/config` (`agent_options` singleton) |
 | Configuration Profiles | `GET /api/v1/fleet/configuration_profiles` (+ per-profile `alt=media` download) / `POST /api/v1/fleet/configuration_profiles/batch` — whole-list replace per team scope |
 | Scripts | list/create/update(PATCH)/delete `/api/v1/fleet/scripts` (multipart), upsert by uploaded filename within a team scope |

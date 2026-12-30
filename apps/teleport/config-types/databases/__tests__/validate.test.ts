@@ -118,6 +118,10 @@ describe('Teleport Databases Validate Handler', () => {
 })
 
 describe('labelsFromKeyValue', () => {
+  it('preserves rows entered in the canvas', () => {
+    expect(labelsFromKeyValue([{ key: ' env ', value: ' prod ' }, { key: '', value: 'ignored' }])).toEqual([{ name: 'env', value: 'prod' }])
+  })
+
   it('converts a keyvalue object into a Label array', () => {
     expect(labelsFromKeyValue({ env: 'production', team: 'payments' })).toEqual([
       { name: 'env', value: 'production' },

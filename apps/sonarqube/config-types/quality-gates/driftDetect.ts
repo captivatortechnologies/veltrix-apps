@@ -28,7 +28,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildSonarqubeUrl(component, connectivity, connectivityProvider)
   const headers = buildAuthHeader(credential)
@@ -37,7 +37,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     live = gatesFromList(await getJson<unknown>(`${base}/api/qualitygates/list`, headers))
   } catch {
-    return { hasDrift: false, diffs } // best-effort: can't read gates, no drift asserted
+    return { hasDrift: false, diffs, checked: false } // best-effort: can't read gates, no drift asserted
   }
 
   for (const item of items) {

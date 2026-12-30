@@ -18,7 +18,7 @@ import {
 } from '../../../lib/__tests__/fakeCortex'
 
 const CONFIG_TYPE = 'iocs'
-const GET_CHANGES = IOC_ENDPOINTS.getChanges
+const GET_IOCS = '/indicators/get'
 const INSERT = IOC_ENDPOINTS.insert
 
 function ctx(items: ItemInput[], opts: Record<string, unknown> = {}) {
@@ -80,12 +80,12 @@ describe('cortex-xdr iocs deploy handler', () => {
     })
   })
 
-  it('reads the live indicators from epoch 0 before it writes', async () => {
+  it('reads the live indicators by value before it writes', async () => {
     await withFetch([EMPTY_REPLY, cortexReply({})], async (calls) => {
       await deploy(ctx([DECLARED]))
 
-      expect(calls[0].apiPath).toBe(GET_CHANGES)
-      expect(requestData(calls[0])).toEqual({ ts: 0 })
+      expect(calls[0].apiPath).toBe(GET_IOCS)
+      expect(requestData(calls[0])).toEqual({extended_view:true,filters:[{field:'indicator',operator:'IN',value:[BAD_IP]}]})
       expect(calls[0].authId).toBe(API_KEY_ID)
       expect(calls[0].authorization).toBe(API_KEY)
     })
@@ -206,5 +206,13 @@ describe('cortex-xdr iocs deploy handler', () => {
       expect(mentionsApiKey(result.artifacts)).toBe(false)
       expect(mentionsApiKey(result.rollbackData)).toBe(false)
     })
+  })
+})
+
+it('stops before upsert when the prior snapshot is unavailable',async()=>{
+  await withFetch([cortexError('forbidden',403)],async calls=>{
+    const result=await deploy(ctx([DECLARED]))
+    expect(result.success).toBe(false)
+    expect(calls).toHaveLength(1)
   })
 })

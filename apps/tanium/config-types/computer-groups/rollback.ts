@@ -1,5 +1,6 @@
 import type { RollbackContext, RollbackResult } from '@veltrixsecops/app-sdk'
 import { buildTaniumBaseUrl, resolveTaniumSession, sendJson } from '../../lib/taniumApi'
+import { validEntityId } from '../../lib/taniumRestEntity'
 import { restoreGroupBody, type TaniumGroup } from './_shared'
 
 /**
@@ -29,8 +30,8 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
   let left = 0
   try {
     const session = await resolveTaniumSession(base, credential)
-    for (const { groupId, group } of previous) {
-      if (groupId == null) {
+    for (const { groupId, group } of [...previous].reverse()) {
+      if (!validEntityId(groupId) || (group && String(group.id) !== String(groupId))) {
         left++
         continue
       }
@@ -47,8 +48,11 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
     }
     const parts = [`${restored} restored`, `${deleted} deleted`]
     if (left) parts.push(`${left} left in place`)
-    return { success: true, message: `Rolled back computer groups: ${parts.join(', ')}.` }
+    return { success: left === 0, message: `Rolled back computer groups: ${parts.join(', ')}.` }
   } catch (error) {
-    return { success: false, message: `Rollback failed: ${error instanceof Error ? error.message : 'Unknown error'}` }
+    return {
+      success: false,
+      message: `Rollback failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+    }
   }
 }

@@ -12,9 +12,10 @@ import { readRecordFields, recordPath, sameRdata, type DnsRecord } from './_shar
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const items = ctx.canvas.items ?? ctx.canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
   const built = buildAkamaiClient(ctx.component.hostname, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   for (const item of items) {
@@ -24,12 +25,13 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     let live: DnsRecord | null
     try {
       const res = await client.request('GET', recordPath(fields.zone, fields.name, fields.recordType))
-      if (!res.ok) continue // best-effort: missing/unreadable, no drift asserted
+      if (!res.ok) { checkedAll = false; continue }
       live = parseJson<DnsRecord>(res.body)
     } catch {
+      checkedAll = false
       continue
     }
-    if (!live) continue
+    if (!live) { checkedAll = false; continue }
 
     const label = `${fields.name} ${fields.recordType} (${fields.zone})`
 
@@ -43,5 +45,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

@@ -13,7 +13,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const diffs: DriftDiff[] = []
 
   const built = buildSophosClient(ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const specs = extractEndpointGroupSpecs(ctx.deployedConfig).filter((s) => s.name)
@@ -23,7 +23,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     live = await listEndpointGroups(client)
   } catch {
-    return { hasDrift: false, diffs: [] }
+    return { hasDrift: false, diffs: [], checked: false }
   }
   const liveByName = new Map(live.filter((g) => g.name).map((g) => [endpointGroupKey(g.name), g] as const))
 

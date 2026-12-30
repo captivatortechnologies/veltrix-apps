@@ -115,6 +115,15 @@ export function describeDeployContract(fx: ConfigFixture, deploy: DeployHandler)
     })
   })
 
+  test(`${label} refuses to write after a partial inventory read`, async () => {
+    const result = { '@total-count': '2', '@count': '1', entry: [{ '@name': 'other' }] }
+    await withPanorama([{ status: 200, body: { '@status': 'success', result } }], async calls => {
+      const outcome = await deploy(deployContext([fx.item]))
+      assert.equal(outcome.success, false)
+      assert.equal(restCalls(calls).length, 1)
+    })
+  })
+
   test(`${label} creates the object when the device group does not have it`, async () => {
     await withPanorama([listOk([]), WRITE_OK], async (calls) => {
       const result = await deploy(deployContext([fx.item]))
@@ -277,12 +286,29 @@ export function describeDeployContract(fx: ConfigFixture, deploy: DeployHandler)
     })
   })
 
+  test(`${label} refuses an unknown write response`, async () => {
+    await withPanorama([listOk([]), { status: 200, body: '<html>Login</html>' }], async calls => {
+      const result = await deploy(deployContext([fx.item], { autoCommit: true }))
+      assert.equal(result.success, false)
+      assert.equal(commitCalls(calls).length, 0)
+    })
+  })
+
+  test(`${label} keeps rollback data if the commit has no job or explicit no-change message`, async () => {
+    await withPanorama([listOk([]), WRITE_OK, {status:200, body:'<response status="success"></response>'}], async () => {
+      const result = await deploy(deployContext([fx.item], { autoCommit: true }))
+      assert.equal(result.success, false)
+      assert.deepEqual(rollbackOf(result).rollback, [{ name: fx.name, existed: false }])
+    })
+  })
+
   test(`${label} does not claim a commit is active while its job is still running`, async () => {
     // The job was issued but never reached FIN inside the poll budget, so
     // nothing here establishes the configuration is live on the firewalls.
     await withPanorama([listOk([]), WRITE_OK, commitQueued('9')], async () => {
       const result = await deploy(deployContext([fx.item], { autoCommit: true }))
 
+      assert.equal(result.success, false)
       assert.equal(result.artifacts?.committed, false, 'unconfirmed is not committed')
       assert.equal(result.artifacts?.commitJobId, '9', 'the job id is still reported so it can be chased')
       assert.match(result.message, /NOT confirmed active/)

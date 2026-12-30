@@ -13,8 +13,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, canvas } = ctx
   const rawItems = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildFleetUrl(component, connectivity, connectivityProvider)
   const headers = buildAuthHeader(credential)
@@ -24,7 +25,13 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
 
   for (const [teamId, scopeItems] of groups) {
     const scopeLabel = teamId === undefined ? 'global' : `team ${teamId}`
-    const live = await getSecretsForScope(base, headers, teamId)
+    let live
+    try {
+      live = await getSecretsForScope(base, headers, teamId, true)
+    } catch {
+      checkedAll = false
+      continue
+    }
     const liveSet = new Set(live)
     const declaredSet = new Set(scopeItems.map((item) => item.value))
 
@@ -38,5 +45,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

@@ -96,15 +96,11 @@ export async function buildClient(
   return createVelociraptorClient(config, { timeoutMs: vqlTimeoutMs(settings) })
 }
 
-/** Read the live client ids currently carrying `label` (empty on read failure). */
+/** Read the live client ids currently carrying `label` (propagate read failures). */
 export async function liveClientIdsForLabel(
   client: VelociraptorClient,
   label: string,
   timeoutMs: number,
 ): Promise<string[]> {
-  try {
-    return readClientIds(await client.runVQL(clientsByLabelVQL(label), { timeoutMs }))
-  } catch {
-    return [] // best-effort: an unreadable fleet state is treated as "no known members"
-  }
+  return readClientIds(await client.runVQL(clientsByLabelVQL(label), { timeoutMs }))
 }

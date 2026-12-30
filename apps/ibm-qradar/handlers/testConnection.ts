@@ -45,7 +45,7 @@ export default async function testConnection(
   const client = buildQRadarClient(cred, settings)
   const details = [`Console: ${cred.baseUrl}`, `API version: ${cred.version}`, 'Auth: SEC authorized-service token']
   const started = Date.now()
-  const res = await client.request('GET', '/reference_data/sets', { range: 'items=0-0' })
+  const res = await client.request('GET', client.setEndpoint, { range: 'items=0-0' })
   const latencyMs = Date.now() - started
 
   if (res.transportError) {

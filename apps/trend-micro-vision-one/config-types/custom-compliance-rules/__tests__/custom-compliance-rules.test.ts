@@ -4,21 +4,14 @@ import validate from '../validate'
 import {
   buildCustomRuleBody,
   extractCustomRuleFields,
-  findRuleByName,
   normalizeName,
   parseJsonArray,
   readStringArray,
   ruleIdFromResponse,
-  rulesFromResponse,
   stripRuleId,
 } from '../_shared'
 import type { PipelineContext } from '@veltrixsecops/app-sdk'
 
-/**
- * The deploy/rollback/drift handlers apply over the Vision One REST API via fetch,
- * which is impractical to mock here. Tests focus on validate.ts and the pure
- * _shared helpers (identity matching + body building) — both network-free.
- */
 function toItems(list: Array<Record<string, unknown>>) {
   return list.map((fields, i) => ({ id: `i${i}`, name: String(fields.name ?? i), fields }))
 }
@@ -37,7 +30,9 @@ const good = {
   resourceType: 'bucket',
   enabled: true,
   attributes: JSON.stringify([{ name: 'encryption', path: '$.ServerSideEncryptionConfiguration' }]),
-  eventRules: JSON.stringify([{ conditions: { field: 'encryption', operator: 'exists' }, description: 'Encryption must be configured' }]),
+  eventRules: JSON.stringify([
+    { conditions: { field: 'encryption', operator: 'exists' }, description: 'Encryption must be configured' },
+  ]),
 }
 
 // --- validate -----------------------------------------------------------------
@@ -102,10 +97,10 @@ test('validate warns when an attribute is missing name/path', async () => {
   assert.ok(res.warnings.some((w) => w.code === 'ATTRIBUTE_SHAPE_UNVERIFIED'))
 })
 
-test('validate warns on a duplicate name', async () => {
+test('validate rejects a duplicate name', async () => {
   const res = await validate(ctxOf([good, { ...good, description: 'copy' }]))
-  assert.equal(res.valid, true)
-  assert.ok(res.warnings.some((w) => w.code === 'DUPLICATE_NAME'))
+  assert.equal(res.valid, false)
+  assert.ok(res.errors.some((w) => w.code === 'DUPLICATE_NAME'))
 })
 
 test('validate errors when there are no items', async () => {
@@ -155,20 +150,111 @@ test('stripRuleId removes only the id key', () => {
   assert.deepEqual(stripped, { name: 'x', enabled: true })
 })
 
-test('findRuleByName matches case-insensitively', () => {
-  const live = [{ id: 'r1', name: 'S3 Buckets Must Enable Encryption' }]
-  const match = findRuleByName(live, 'S3 buckets must enable encryption')
-  assert.ok(match)
-  assert.equal(match?.id, 'r1')
-})
-
-test('rulesFromResponse unwraps both the items and bare-array shapes', () => {
-  assert.equal(rulesFromResponse({ items: [{ name: 'a' }, { name: 'b' }] }).length, 2)
-  assert.equal(rulesFromResponse([{ name: 'c' }]).length, 1)
-  assert.equal(rulesFromResponse(null).length, 0)
-})
-
 test('normalizeName trims and lowercases', () => {
   assert.equal(normalizeName('  My Rule '), 'my rule')
   assert.equal(normalizeName(undefined), '')
+})
+
+import deploy from '../deploy'
+import drift from '../driftDetect'
+import health from '../healthCheck'
+import rollback from '../rollback'
+
+const path = '/beta/cloudPosture/customRules'
+const rule = {
+  ...good,
+  id: 'r1',
+  attributes: JSON.parse(good.attributes),
+  eventRules: JSON.parse(good.eventRules),
+}
+function setup(t: import('node:test').TestContext, fields = {}, previous: unknown = null) {
+  const ctx = {
+    ...ctxOf([{ ...good, ...fields }]),
+    component: { hostname: 'api.invalid' },
+    settings: {},
+    credential: { apiToken: 'offline' },
+    platform: { getLatestDeployment: async () => previous },
+  } as unknown as Parameters<typeof deploy>[0]
+  const calls: string[] = []
+  const queue: Response[] = []
+  t.mock.method(globalThis, 'fetch', async (input: string, init: RequestInit) => {
+    calls.push(init.method + ' ' + new URL(input).pathname)
+    const res = queue.shift()
+    if (!res) throw Error('Unexpected request')
+    return res
+  })
+  return { ctx, calls, queue }
+}
+
+test('health and the next canary step use the current target ID before the first successful deployment', async (t) => {
+  const { ctx, calls, queue } = setup(t, { createNew: true })
+  const current = { ...ctx, currentRollbackData: { previous: [{ itemId: 'i0', name: good.name, createdId: 'r1' }] } }
+  queue.push(Response.json(rule), Response.json(rule), new Response(null, { status: 204 }))
+  assert.equal((await health(current)).healthy, true)
+  assert.equal((await deploy(current)).success, true)
+  assert.deepEqual(calls, ['GET ', 'GET ', 'PATCH '].map((m) => m + path + '/r1'))
+})
+
+test('create records Location, reuses the saved ID, and supports rollback', async (t) => {
+  const { ctx, calls, queue } = setup(t, { createNew: true })
+  queue.push(new Response(null, { status: 201, headers: { Location: path + '/r1' } }))
+  const result = await deploy(ctx)
+  assert.equal(result.success, true, result.message)
+  const saved = {
+    ...ctx,
+    platform: { ...ctx.platform, getLatestDeployment: async () => result },
+  } as unknown as typeof ctx
+  queue.push(Response.json(rule), new Response(null, { status: 204 }))
+  const update = await deploy(saved)
+  assert.equal(update.success, true, update.message)
+  queue.push(Response.json({ ...rule, enabled: false }))
+  assert.equal((await drift(saved as unknown as Parameters<typeof drift>[0])).hasDrift, true)
+  queue.push(Response.json(rule))
+  assert.equal((await health(saved as Parameters<typeof health>[0])).healthy, true)
+  for (const change of [update, result]) {
+    queue.push(new Response(null, { status: 204 }))
+    assert.equal(
+      (
+        await rollback({ ...ctx, rollbackData: change.rollbackData } as unknown as Parameters<
+          typeof rollback
+        >[0])
+      ).success,
+      true,
+    )
+  }
+  assert.deepEqual(calls, [
+    'POST ' + path,
+    ...['GET', 'PATCH', 'GET', 'GET', 'PATCH', 'DELETE'].map((m) => m + ' ' + path + '/r1'),
+  ])
+})
+for (const status of [401, 403, 404, 429, 503, 200])
+  test('untrusted rule response blocks changes and health ' + status, async (t) => {
+    const { ctx, calls, queue } = setup(t, { ruleId: 'r1' })
+    for (let i = 0; i < 3; i++) queue.push(Response.json({ ...rule, id: 'other' }, { status }))
+    assert.equal((await deploy(ctx)).success, false)
+    assert.equal((await health(ctx as Parameters<typeof health>[0])).healthy, false)
+    assert.equal((await drift(ctx as unknown as Parameters<typeof drift>[0])).checked, false)
+    assert.deepEqual(calls, Array(3).fill('GET ' + path + '/r1'))
+  })
+test('a missing ID never implies permission to create', async (t) => {
+  const { ctx, calls } = setup(t)
+  assert.equal((await deploy(ctx)).success, false)
+  assert.deepEqual(calls, [])
+})
+test('missing or foreign creation identity cannot silently pass rollback', async (t) => {
+  const { ctx, queue, calls } = setup(t, { createNew: true })
+  queue.push(
+    new Response(null, { status: 201, headers: { location: 'https://other.invalid' + path + '/r1' } }),
+  )
+  const result = await deploy(ctx)
+  assert.equal(result.success, false)
+  assert.equal(
+    (
+      await rollback({ ...ctx, rollbackData: result.rollbackData } as unknown as Parameters<
+        typeof rollback
+      >[0])
+    ).success,
+    false,
+  )
+  assert.deepEqual(calls, ['POST ' + path])
 })

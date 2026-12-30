@@ -73,8 +73,8 @@ describe('CyberArk Vault Groups Rollback Handler', () => {
   it('restores the fields and the exact prior membership of an updated group', async () => {
     const fake = recordFetch([
       LOGON,
-      ok(),
       ok({ id: 9, members: [{ username: 'alice', memberType: 'vault' }] }),
+      ok(),
       ok(),
       ok(),
     ])
@@ -82,21 +82,21 @@ describe('CyberArk Vault Groups Rollback Handler', () => {
       const result = await rollback(rollbackContext({ previousState: [UPDATED] }))
 
       const calls = vendorCalls(fake.calls)
-      expect(calls[0].method).toBe('PUT')
-      expect(bodyOf(calls[0])).toEqual({
+      expect(calls[1].method).toBe('PUT')
+      expect(bodyOf(calls[1])).toEqual({
         groupName: 'Vault Operators',
         description: 'the description it had before',
         location: '\\',
       })
 
-      expect(calls[1].url).toBe(`${API_URL}/UserGroups/9?includeMembers=true`)
+      expect(calls[0].url).toBe(`${API_URL}/UserGroups/9?includeMembers=true`)
 
       // bob was a member before the deploy and must come back...
       expect(calls[2].method).toBe('POST')
       expect(bodyOf(calls[2])).toEqual({ memberId: 'bob', memberType: 'vault' })
       // ...and alice, added by the deploy, must go.
       expect(calls[3].method).toBe('DELETE')
-      expect(calls[3].url).toBe(`${API_URL}/UserGroups/9/members/alice`)
+      expect(calls[3].url).toBe(`${API_URL}/UserGroups/9/Members/alice`)
 
       expect(result.success).toBe(true)
     } finally {
@@ -105,12 +105,12 @@ describe('CyberArk Vault Groups Rollback Handler', () => {
   })
 
   it('unwinds in reverse deploy order', async () => {
-    const fake = recordFetch([LOGON, ok(), ok({ id: 9, members: [] }), ok()])
+    const fake = recordFetch([LOGON, ok({ id: 9, members: [] }), ok(), ok()])
     try {
       await rollback(rollbackContext({ previousState: [CREATED, UPDATED] }))
 
       const calls = vendorCalls(fake.calls)
-      expect(calls[0].url).toBe(`${API_URL}/UserGroups/9`)
+      expect(calls[1].url).toBe(`${API_URL}/UserGroups/9`)
       expect(calls[calls.length - 1].url).toBe(`${API_URL}/UserGroups/7`)
     } finally {
       fake.restore()
@@ -140,7 +140,7 @@ describe('CyberArk Vault Groups Rollback Handler', () => {
     }
   })
 
-  it('skips a group whose id was never captured rather than guessing one', async () => {
+  it('reports incomplete recovery for a group whose id was never captured rather than guessing one', async () => {
     const fake = recordFetch([LOGON])
     try {
       const result = await rollback(
@@ -148,7 +148,7 @@ describe('CyberArk Vault Groups Rollback Handler', () => {
       )
 
       expect(vendorCalls(fake.calls)).toHaveLength(0)
-      expect(result.success).toBe(true)
+      expect(result.success).toBe(false)
     } finally {
       fake.restore()
     }

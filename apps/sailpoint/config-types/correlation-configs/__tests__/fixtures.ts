@@ -17,6 +17,7 @@ export const LIVE_ID = 'cc-55d0'
 /** What the canvas declares. */
 export function configItem(fields: Record<string, unknown> = {}) {
   return item(NAME, {
+    sourceId: "source-1",
     name: NAME,
     attributes: [{ property: 'email', value: 'workEmail' }],
     ...fields,
@@ -28,7 +29,7 @@ export function liveCorrelationConfig(over: Record<string, unknown> = {}) {
   return {
     id: LIVE_ID,
     name: NAME,
-    attributes: [{ property: 'employeeNumber', value: 'legacyEmployeeId' }],
+    attributeAssignments: [{ property: 'employeeNumber', value: 'legacyEmployeeId' }],
     ...over,
   }
 }
@@ -38,10 +39,10 @@ export function inSyncCorrelationConfig(over: Record<string, unknown> = {}) {
   return {
     id: LIVE_ID,
     name: NAME,
-    attributes: [{ property: 'email', value: 'workEmail' }],
+    attributeAssignments: [{ property: 'email', value: 'workEmail' }],
     ...over,
   }
 }
 
 /** The rollback snapshot deploy must record when it updates {@link liveCorrelationConfig}. */
-export const PRIOR = { name: NAME, attributes: [{ property: 'employeeNumber', value: 'legacyEmployeeId' }] }
+export const PRIOR = { id: LIVE_ID, name: NAME, attributeAssignments: [{ property: 'employeeNumber', value: 'legacyEmployeeId' }] }

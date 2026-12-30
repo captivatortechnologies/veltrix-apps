@@ -14,6 +14,7 @@ export const ROLE_LIST_LIMIT = 200
 export interface RoleRollbackEntry {
   label: string
   existed: boolean
+  permissions?: string[]
   /** The role id Okta assigns — the rollback key (never the label). */
   id?: string
   /** Prior { label, description }, captured before an update. */
@@ -41,7 +42,9 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   }
   const { client, baseUrl } = built
 
-  const specs = extractRoleSpecs(ctx.canvas).filter((s) => s.label && s.description && s.permissions.length > 0)
+  const specs = extractRoleSpecs(ctx.canvas).filter(
+    (s) => s.label && s.description && s.permissions.length > 0,
+  )
   const rollbackState: RoleRollbackEntry[] = []
   const createdIds: string[] = []
   const deployed: string[] = []
@@ -92,7 +95,12 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         if (!created?.id) {
           throw new Error(`Role "${spec.label}" was created but the API returned no id`)
         }
-        rollbackState.push({ label: spec.label, existed: false, id: created.id })
+        rollbackState.push({
+          label: spec.label,
+          existed: false,
+          id: created.id,
+          permissions: spec.permissions,
+        })
         createdIds.push(created.id)
       }
 

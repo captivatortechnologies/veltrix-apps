@@ -29,7 +29,7 @@ interface TestConnectionResult {
 // =============================================================================
 // CyberArk PVWA — connection test.
 //
-// Runs the logon flow (POST /auth/{method}/Logon) then a lightweight authorized
+// Runs the logon flow (POST /Auth/{method}/Logon) then a lightweight authorized
 // probe (GET /Safes?limit=1) against the PVWA REST API. Proves the PVWA host is
 // reachable and the manager credential + auth method are valid. Runs in-process
 // with the decrypted credential; the session is released afterwards.

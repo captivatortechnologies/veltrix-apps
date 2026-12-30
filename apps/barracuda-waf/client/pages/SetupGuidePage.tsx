@@ -8,7 +8,7 @@ const STEPS: SetupGuideStep[] = [
       <p>
         You need a Barracuda Cloud Control admin account (or a role-based admin scoped to the account)
         that can manage the target Application. Its email and password authenticate every API call —
-        exchanged for a short-lived session token via <code>POST /api_login/</code> and sent as the{' '}
+        exchanged for a short-lived session token via <code>POST /api_login</code> and sent as the{' '}
         <code>auth-api</code> header — and drive everything this app manages.
       </p>
     ),

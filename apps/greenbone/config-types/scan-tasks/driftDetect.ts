@@ -15,7 +15,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!credential || !credential.username || !credential.password) return { hasDrift: false, diffs }
+  if (!credential || !credential.username || !credential.password) return { hasDrift: false, diffs, checked: false }
 
   let live
   try {
@@ -25,7 +25,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       async (session) => parseTasks(await session.send(buildGetTasksCommand())),
     )
   } catch {
-    return { hasDrift: false, diffs } // best-effort: can't read tasks, no drift asserted
+    return { hasDrift: false, diffs, checked: false } // best-effort: can't read tasks, no drift asserted
   }
 
   const matchesRef = (declared: string, name: string, id: string) => {

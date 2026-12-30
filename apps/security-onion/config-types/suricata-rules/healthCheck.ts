@@ -1,10 +1,7 @@
 import type { HealthCheckContext, HealthCheckResult, HealthCheck } from '@veltrixsecops/app-sdk'
-import { buildSocUrl, buildAuthHeader, soRequest } from '../../lib/soConsole'
+import { buildSocUrl, probeSoc } from '../../lib/soConsole'
 
-/**
- * Health for Suricata-rules config = the SOC console is reachable with the
- * configured credential (a rule-state deploy needs the manager up). Read-only.
- */
+/** Checks console availability or the configured Connect API. */
 export default async function healthCheck(ctx: HealthCheckContext): Promise<HealthCheckResult> {
   const { component, credential, connectivity, connectivityProvider } = ctx
   const checks: HealthCheck[] = []
@@ -17,12 +14,12 @@ export default async function healthCheck(ctx: HealthCheckContext): Promise<Heal
   const base = buildSocUrl(component, connectivity, connectivityProvider)
   const started = Date.now()
   try {
-    const res = await soRequest(`${base}/login`, { headers: buildAuthHeader(credential), timeoutMs: 8000 })
-    const passed = res.status > 0 && res.status < 500
+    const res = await probeSoc(base, credential, ctx.settings, 8000)
+    const passed = res.ok
     checks.push({
       name: 'soc_reachable',
       passed,
-      message: passed ? `SOC console reachable (HTTP ${res.status}).` : `SOC console returned HTTP ${res.status}.`,
+      message: res.message,
       latencyMs: Date.now() - started,
     })
   } catch (error) {
@@ -35,5 +32,9 @@ export default async function healthCheck(ctx: HealthCheckContext): Promise<Heal
   }
 
   const passed = checks.filter((c) => c.passed).length
-  return { healthy: passed === checks.length, score: checks.length ? Math.round((passed / checks.length) * 100) : 0, checks }
+  return {
+    healthy: passed === checks.length,
+    score: checks.length ? Math.round((passed / checks.length) * 100) : 0,
+    checks,
+  }
 }

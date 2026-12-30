@@ -1,0 +1,31 @@
+id: okta-identity-group-push
+name: Group Push mappings
+toolType: okta-identity
+entityType: group-push
+description: Stage inactive mappings to existing downstream groups. No downstream groups are created or deleted.
+item:
+  label: Link
+  identityField: sourceGroupId
+  repeatable: true
+  minItems: 1
+  maxItems: 50
+  groups:
+    - name: Application access
+      icon: users
+      description: Stage inactive mappings to existing downstream groups. No downstream groups are created or deleted. Existing links are preserved during rollback.
+      fields:
+        - key: appId
+          label: Application
+          fieldType: remote-select
+          optionsSource: apps
+          required: true
+        - key: sourceGroupId
+          label: Source group
+          fieldType: remote-select
+          optionsSource: groups
+          required: true
+        - key: targetGroupId
+          label: Downstream group ID
+          fieldType: text
+          required: true
+          helpText: Use an existing destination group. The source must be separate from the assignment group.

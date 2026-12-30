@@ -137,3 +137,16 @@ test('secretModifyVQL renders delete and visibility as bare TRUE/FALSE', () => {
 test('SECRETS_VQL reads every secret', () => {
   assert.match(SECRETS_VQL, /FROM secrets\(\)/)
 })
+
+test('reads 0.77 secret groups and scopes matching by type without exposing payloads', () => {
+  const grouped = readSecrets([
+    { type_name: 'HTTP Secrets', secrets: [{ name: 'demo', users: ['reader'], secret: { key: 'private' } }] },
+    { type_name: 'SMTP Creds', secrets: [{ name: 'demo', users: [] }] },
+    { type_name: 'Empty', secrets: null },
+  ])
+  assert.equal(grouped.length, 2)
+  assert.deepEqual(findSecret(grouped, 'demo', 'HTTP Secrets')?.users, ['reader'])
+  assert.deepEqual(findSecret(grouped, 'demo', 'SMTP Creds')?.users, [])
+  assert.equal(JSON.stringify(grouped).includes('private'), false)
+  assert.throws(() => readSecrets([{ type_name: 'Broken', secrets: [{}] }]))
+})

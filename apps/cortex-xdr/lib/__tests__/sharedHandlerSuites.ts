@@ -2,7 +2,7 @@
 // The two handlers every Cortex XDR config type ships IDENTICALLY.
 //
 // All 12 config types compile the same healthCheck (a read-only reachability
-// probe against POST /public_api/v1/endpoints/get_endpoint_groups/) and the same
+// probe against POST /public_api/v1/asset-groups) and the same
 // getStatus (platform records only, no vendor call). Twelve hand-copied test
 // files would assert the same twelve things twelve times and drift apart the
 // first time one of them changed, so the assertions live here once and each
@@ -139,14 +139,21 @@ export function healthCheckSuite(configTypeId: string, healthCheck: HealthCheckH
       }
     })
 
-    it('still counts a 4xx that is not an auth rejection as reachable', async () => {
-      // 404 on the probe path means the tenant answered and authenticated us;
-      // narrowing must not turn every 4xx into an outage.
+    it('leaves a rate-limited health check unverified', async () => {
+      await withFetch([cortexError('rate limited', 429)], async () => {
+        const result = await healthCheck(ctx())
+        expect(result.healthy).toBe(false)
+        expect(result.score).toBe(0)
+        expect(result.checks[0].message).toMatch(/HTTP 429/)
+      })
+    })
+    it('rejects a missing asset group endpoint', async () => {
       await withFetch([cortexError('not found', 404)], async () => {
         const result = await healthCheck(ctx())
-
-        expect(result.checks[0].passed).toBe(true)
-        expect(result.healthy).toBe(true)
+        expect(result.checks[0].passed).toBe(false)
+        expect(result.healthy).toBe(false)
+        expect(result.score).toBe(0)
+        expect(result.checks[0].message).toMatch(/HTTP 404/)
       })
     })
 

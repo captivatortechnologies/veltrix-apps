@@ -101,9 +101,9 @@ item:
           fieldType: "checkbox"
           defaultValue: false
           helpText: >
-            When enabled, the claim is included in tokens regardless of the
-            requested scopes. When disabled, it is only included when one of the
-            Scope Conditions is granted.
+            Applies to ID tokens. Enable to include this claim even when an
+            access token is also requested. Okta always enables this setting
+            for access token claims.
 
         - key: "status"
           label: "Status"

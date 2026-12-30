@@ -3,6 +3,10 @@
 All notable changes to the Tenable Vulnerability Management app are documented
 here. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.5.0] - 2026-12-28
+
+- Use scanner agent exclusion routes and complete schedules. Reject member-scoped legacy drafts before deployment.
+
 ## 1.4.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

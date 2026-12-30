@@ -16,6 +16,7 @@ import { extractGroupSpecs } from './validate'
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
   const built = buildOktaClient(ctx.component.hostname, ctx.credential, ctx.settings)
   if ('error' in built) {
@@ -31,6 +32,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     oktaGroups = await listOktaGroups(client)
   } catch (error) {
     return {
+      checked: false,
       hasDrift: true,
       diffs: [
         {
@@ -77,6 +79,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
         const current = await getCurrentMemberIds(client, live.id)
         // null = the group could not be read (404); skip the membership-drift check
         // rather than reporting a spurious diff against an empty set.
+        if (current === null) incomplete = true
         if (current !== null && !sameSet(spec.memberUserIds, current)) {
           diffs.push({
             field: `${spec.name}.members`,
@@ -87,6 +90,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
           })
         }
       } catch (error) {
+        incomplete = true
         diffs.push({
           field: `${spec.name}.members`,
           expected: 'readable',
@@ -104,7 +108,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     })
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }
 
 /** Order-insensitive equality of two string lists. */

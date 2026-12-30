@@ -15,11 +15,7 @@ import { buildNotificationEntity, notificationsFromList, findNotification, type 
  * one we created.
  */
 async function listNotifications(base: string, headers: Record<string, string>): Promise<GraylogNotification[]> {
-  try {
-    return notificationsFromList(await getJson<unknown>(`${base}/api/events/notifications`, headers))
-  } catch {
-    return []
-  }
+  return notificationsFromList(await getJson<unknown>(`${base}/api/events/notifications`, headers))
 }
 
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {

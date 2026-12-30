@@ -8,6 +8,10 @@ All notable changes to this app are documented here. This project adheres to
 > changed without a matching `## <version>` heading here. Keep `package.json`
 > `version` equal to `manifest.yaml` `version`.
 
+## 0.8.0 — 2026-12-28
+
+Use ID-based reference data collections for API 20 and later. Re-deploy before automatic rollback if a legacy receipt lacks the set ID. Explicit older API pins retain the previous client.
+
 ## 0.7.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

@@ -1,3 +1,5 @@
+import type { CortexXdrClient } from '../../lib/cortexXdrApi'
+
 // Shared helpers for the Cortex XDR Alert Exclusions config type
 // (deploy + rollback + drift).
 //
@@ -101,4 +103,18 @@ export function buildExclusionBody(fields: Record<string, unknown>): CortexAlert
   const comment = String(fields.comment ?? '').trim()
   if (comment) exclusion.comment = comment
   return exclusion
+}
+
+/** Require an unambiguous, complete snapshot for both deployment and drift detection. */
+export async function listExclusions(client: CortexXdrClient): Promise<CortexAlertExclusion[]> {
+  const res = await client.call(ALERT_EXCLUSION_ENDPOINTS.list, {})
+  if (!res.ok) throw Error('Cannot capture the prior exclusions (HTTP ' + res.status + ')')
+  const reply = res.reply as Record<string, unknown> | null
+  const rows = Array.isArray(reply) ? reply : (reply?.exclusions ?? reply?.rules ?? reply?.data)
+  if (!Array.isArray(rows) || (reply?.total_count !== undefined && reply.total_count !== rows.length))
+    throw Error('Incomplete exclusions response')
+  const names = rows.map((row) => normalizeName(row?.name ?? row?.rule_name))
+  if (names.some((name) => !name) || new Set(names).size !== names.length)
+    throw Error('Invalid or ambiguous exclusions response')
+  return rows
 }

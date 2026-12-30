@@ -2,6 +2,10 @@
 
 All notable changes to the Fleet app are documented here.
 
+## 0.7.0 — 2026-12-28
+
+Target the Fleet 5.0.1 fleets and reports APIs. Keep global policies scoped to the released global route. Rollback now requires a confirmed ID for new objects. Older installations should retain their prior adapter until upgraded.
+
 ## 0.6.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

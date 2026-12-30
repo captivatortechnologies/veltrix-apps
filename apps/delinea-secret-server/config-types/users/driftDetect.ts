@@ -13,7 +13,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const diffs: DriftDiff[] = []
 
   const built = buildSecretServerClient(ctx.component.hostname, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const items = ctx.deployedConfig.items ?? ctx.deployedConfig.sections ?? []
@@ -43,7 +43,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       }
     }
   } catch {
-    return { hasDrift: false, diffs } // best-effort: unreadable → no drift asserted
+    return { hasDrift: false, diffs, checked: false } // best-effort: unreadable → no drift asserted
   }
 
   return { hasDrift: diffs.length > 0, diffs }

@@ -113,10 +113,10 @@ export function userGrantVQL(name: string, roles: string[]): string {
 
 /**
  * Delete a user (used to undo a user this deploy created).
- * VERIFY: `user_delete(user=<name>)` removes the user.
+ * 0.77.6 previews the removal unless really_do_it is true.
  */
 export function userDeleteVQL(name: string): string {
-  return `SELECT user_delete(user=${vqlQuote(name)}) AS deleted FROM scope()`
+  return `SELECT user_delete(user=${vqlQuote(name)}, really_do_it=TRUE) AS deleted FROM scope()`
 }
 
 /**
@@ -177,7 +177,7 @@ export function readUsers(rows: VqlRow[]): LiveUser[] {
   return rows.map((row) => ({
     name: String(row['name'] ?? row['Name'] ?? '').trim(),
     roles: rolesFromValue(row['roles'] ?? row['Roles']),
-    permissions: permissionsFromValue(row['policy'] ?? row['Policy']),
+    permissions: permissionsFromValue(row['_policy'] ?? row['policy'] ?? row['Policy']),
   })).filter((u) => u.name)
 }
 

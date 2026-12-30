@@ -5,6 +5,10 @@ XSOAR server REST API. Authoring happens in the Veltrix Configuration Canvas; ev
 write goes through the Security-as-Code pipeline (validate → deploy → health check →
 drift detect → rollback).
 
+## Gateway compatibility
+
+With an API key ID, lists, jobs, incident field reads and integration instances use the XSOAR 8 public gateway at `/xsoar/public/v1`. Other SDK operations retain their existing gateway path. A configured `api_base_path` takes precedence. The public job API only documents creation. Veltrix refuses replacement of existing jobs through this route to avoid duplicates. Older server routes for jobs and lists require separate verification.
+
 ## What it manages
 
 | Configuration type | XSOAR endpoints | Identity |

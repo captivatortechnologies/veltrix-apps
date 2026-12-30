@@ -14,7 +14,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!hasBasicAuth(credential)) return { hasDrift: false, diffs }
+  if (!hasBasicAuth(credential)) return { hasDrift: false, diffs, checked: false }
 
   const base = buildBaseUrl(component, connectivity)
   const headers = buildAuthHeader(credential!)
@@ -23,7 +23,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     live = fieldsFromList(await getJson<unknown>(`${base}/fields`, headers))
   } catch {
-    return { hasDrift: false, diffs } // best-effort: can't read fields, no drift asserted
+    return { hasDrift: false, diffs, checked: false } // best-effort: can't read fields, no drift asserted
   }
 
   for (const item of items) {

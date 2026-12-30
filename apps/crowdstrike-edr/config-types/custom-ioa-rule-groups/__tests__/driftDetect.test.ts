@@ -70,7 +70,7 @@ const live = (over: Record<string, unknown> = {}) => ({
 })
 
 /**
- * IOA rule groups read through the COMBINED endpoint, which answers with whole
+ * IOA rule groups read through the FULL_GROUPS endpoint, which answers with whole
  * groups (rules included) in one call — no separate id-then-get step.
  */
 function lookup(entity: Record<string, unknown> | null) {

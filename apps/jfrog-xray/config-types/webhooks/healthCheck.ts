@@ -1,7 +1,7 @@
 import type { HealthCheckContext, HealthCheckResult } from '@veltrixsecops/app-sdk'
-import { buildXrayClient } from '../../lib/xrayApi'
+import { buildXrayClient, parseJson } from '../../lib/xrayApi'
 import { webhookPath } from './deploy'
-import { extractWebhookSpecs } from './_shared'
+import { extractWebhookSpecs, isWebhook } from './_shared'
 
 /**
  * Health check for the webhooks configuration:
@@ -15,13 +15,21 @@ export default async function healthCheck(ctx: HealthCheckContext): Promise<Heal
 
   const built = buildXrayClient(ctx.component.hostname, ctx.credential, ctx.settings)
   if ('error' in built) {
-    return { healthy: false, score: 0, checks: [{ name: 'xray_credential', passed: false, message: built.error }] }
+    return {
+      healthy: false,
+      score: 0,
+      checks: [{ name: 'xray_credential', passed: false, message: built.error }],
+    }
   }
   const { client, host } = built
 
   const specs = extractWebhookSpecs(ctx.canvas).filter((s) => s.name)
   if (specs.length === 0) {
-    return { healthy: true, score: 100, checks: [{ name: 'xray_reachable', passed: true, message: `No webhooks declared for ${host}` }] }
+    return {
+      healthy: true,
+      score: 100,
+      checks: [{ name: 'xray_reachable', passed: true, message: `No webhooks declared for ${host}` }],
+    }
   }
 
   const started = Date.now()
@@ -37,10 +45,15 @@ export default async function healthCheck(ctx: HealthCheckContext): Promise<Heal
       })
       if (!reachable) break
     }
+    const present = res.ok && isWebhook(parseJson(res.body), spec.name)
     checks.push({
       name: `webhook:${spec.name}`,
-      passed: res.ok,
-      message: res.ok ? `Webhook "${spec.name}" is present` : `Webhook "${spec.name}" is missing`,
+      passed: present,
+      message: present
+        ? `Webhook "${spec.name}" is present`
+        : res.status === 404
+          ? 'Webhook missing'
+          : 'Cannot verify webhook (HTTP ' + res.status + ')',
     })
   }
 

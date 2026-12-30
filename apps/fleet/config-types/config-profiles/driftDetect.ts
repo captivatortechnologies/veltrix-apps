@@ -15,9 +15,10 @@ import { normalizeItem, groupByTeam, listProfilesForTeam, downloadProfileContent
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const { component, credential, connectivity, connectivityProvider, canvas } = ctx
   const rawItems = canvas.items ?? canvas.sections ?? []
+  let incomplete = false
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildFleetUrl(component, connectivity, connectivityProvider)
   const headers = buildAuthHeader(credential)
@@ -27,7 +28,13 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
 
   for (const [teamId, teamItems] of groups) {
     const scopeLabel = teamId === undefined ? 'Unassigned' : `team ${teamId}`
-    const live = await listProfilesForTeam(base, headers, teamId)
+    let live
+    try {
+      live = await listProfilesForTeam(base, headers, teamId, true)
+    } catch {
+      incomplete = true
+      continue
+    }
     const liveByName = new Map(live.filter((p) => p.name).map((p) => [p.name as string, p]))
     const declaredNames = new Set(teamItems.map((item) => item.name))
 
@@ -38,7 +45,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
         continue
       }
       const liveContentBase64 = await downloadProfileContentBase64(base, headers, liveProfile.profile_uuid)
-      if (liveContentBase64 === null) continue // best-effort: skip a profile we can't download
+      if (liveContentBase64 === null) { incomplete = true; continue }
       const expectedBase64 = Buffer.from(item.profileContent, 'utf8').toString('base64')
       if (liveContentBase64 !== expectedBase64) {
         diffs.push({ field: `${scopeLabel}.${item.name}.content`, expected: '(declared content)', actual: '(live content differs)', severity: 'warning' })
@@ -52,5 +59,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

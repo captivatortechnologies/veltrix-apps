@@ -36,6 +36,12 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
     for (const spec of specs) {
       const existing = await getTag(client, spec.id)
 
+      // TRUE UPSERT — one PUT both creates and replaces.
+      const res = await client.kibana('PUT', `/api/tags/${encodeURIComponent(spec.id)}`, { body: buildTagBody(spec) })
+      if (!res.ok) {
+        throw new Error(`Failed to upsert tag "${spec.id}": ${elasticErrorMessage(res)}`)
+      }
+
       rollbackState.push({
         id: spec.id,
         existed: existing !== null,
@@ -44,12 +50,6 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
           : undefined,
       })
       if (existing === null) createdIds.push(spec.id)
-
-      // TRUE UPSERT — one PUT both creates and replaces.
-      const res = await client.kibana('PUT', `/api/tags/${encodeURIComponent(spec.id)}`, { body: buildTagBody(spec) })
-      if (!res.ok) {
-        throw new Error(`Failed to upsert tag "${spec.id}": ${elasticErrorMessage(res)}`)
-      }
 
       deployed.push(spec.id)
     }
@@ -68,7 +68,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       }`,
       artifacts: { kibanaUrl, deployedTags: deployed },
       // Partial rollback data lets the platform revert what was already applied.
-      rollbackData: { previousState: rollbackState, createdIds },
+      rollbackData: rollbackState.length ? { previousState: rollbackState, createdIds } : undefined,
     }
   }
 }
@@ -82,7 +82,15 @@ export async function getTag(client: ElasticClient, id: string): Promise<LiveTag
   if (!res.ok) {
     throw new Error(`Failed to fetch tag "${id}": ${elasticErrorMessage(res)}`)
   }
-  return parseJson<LiveTag>(res.body)
+  // Kibana 9.6 returns tag attributes under data, alongside id and meta.
+  // Keep support for flat responses and reject malformed reads before writing.
+  const response = parseJson<LiveTag & { data?: LiveTag }>(res.body)
+  const tag = response?.data ?? response
+  if (!tag || typeof tag.name !== 'string' || typeof tag.color !== 'string' ||
+      (response?.id && response.id !== id) || (tag.id && tag.id !== id)) {
+    throw new Error('Kibana returned unverified tag attributes')
+  }
+  return { id, name: tag.name, color: tag.color, description: tag.description }
 }
 
 /** Build the upsert body. description is always sent (possibly empty) so clearing it on the canvas converges the live tag. */

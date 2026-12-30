@@ -1,6 +1,15 @@
+import { validEntityId } from '../../lib/taniumRestEntity'
 import type { DeployContext, DeployResult } from '@veltrixsecops/app-sdk'
 import { buildTaniumBaseUrl, resolveTaniumSession, getJson, sendJson } from '../../lib/taniumApi'
-import { buildGroupBody, groupModeOf, createResourceFor, groupsFromList, groupFromResponse, findGroup, type TaniumGroup } from './_shared'
+import {
+  buildGroupBody,
+  groupModeOf,
+  createResourceFor,
+  groupsFromList,
+  groupFromResponse,
+  findGroup,
+  type TaniumGroup,
+} from './_shared'
 
 /**
  * Deploy Tanium computer groups over the REST v2 API (443). Two authoring modes,
@@ -20,11 +29,7 @@ import { buildGroupBody, groupModeOf, createResourceFor, groupsFromList, groupFr
  * on it in production.
  */
 async function listGroups(base: string, session: string): Promise<TaniumGroup[]> {
-  try {
-    return groupsFromList(await getJson<unknown>(`${base}/groups`, session))
-  } catch {
-    return []
-  }
+  return groupsFromList(await getJson<unknown>(`${base}/groups`, session))
 }
 
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {
@@ -48,16 +53,25 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       const name = String(item.fields.name ?? '').trim()
       if (!name) continue
 
+      if (previous.some((r) => r.name.toLowerCase() === name.toLowerCase()))
+        throw Error('Duplicate Tanium group')
       const existing = findGroup(live, name)
       const body = buildGroupBody(item.fields)
       const resource = createResourceFor(groupModeOf(item.fields))
 
       if (existing && existing.id != null) {
+        if (!existing.text && !existing.filters && !existing.computer_specs?.length)
+          throw Error('Incomplete group state')
         await sendJson('PUT', `${base}/groups/${encodeURIComponent(String(existing.id))}`, session, body)
         previous.push({ name, groupId: existing.id, group: existing })
       } else {
-        const created = groupFromResponse(await sendJson<unknown>('POST', `${base}/${resource}`, session, body))
-        previous.push({ name, groupId: created?.id ?? null, group: null })
+        const created = groupFromResponse(
+          await sendJson<unknown>('POST', `${base}/${resource}`, session, body),
+        )
+        const groupId =
+          validEntityId(created?.id) && (!created.name || created.name === name) ? created.id : null
+        previous.push({ name, groupId, group: null })
+        if (!groupId) throw Error('Cannot verify created group ID')
       }
       applied.push(name)
     }

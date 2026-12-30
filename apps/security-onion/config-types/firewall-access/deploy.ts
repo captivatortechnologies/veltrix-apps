@@ -1,4 +1,5 @@
 import type { DeployContext, DeployResult } from '@veltrixsecops/app-sdk'
+import validate from './validate'
 import { soCommand, applyHighstate, SO_CMD } from '../../lib/soConsole'
 
 /**
@@ -13,6 +14,9 @@ import { soCommand, applyHighstate, SO_CMD } from '../../lib/soConsole'
  * rollback semantics.
  */
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {
+  // Check every item before the first remote write, including direct retries.
+  const validation = await validate(ctx)
+  if (!validation.valid) return { success: false, message: validation.errors.map(error => error.message).join(' ') }
   const items = ctx.canvas.items ?? ctx.canvas.sections ?? []
   const applied: Array<{ group: string; host: string; action: string }> = []
 

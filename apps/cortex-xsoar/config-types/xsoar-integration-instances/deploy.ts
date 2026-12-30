@@ -103,7 +103,8 @@ export async function searchIntegrations(client: XsoarClient): Promise<Integrati
   const res = await client.request('POST', '/settings/integration/search', { body: { size: 500 } })
   if (!res.ok) throw new Error(`Failed to search integrations: ${xsoarErrorMessage(res)}`)
   const value = parseJsonValue<IntegrationSearchResult>(res.body).value
-  return value && typeof value === 'object' ? value : {}
+  if (!Array.isArray(value?.instances)) throw new Error('Invalid XSOAR integration inventory')
+  return value
 }
 
 /** List just the integration instances (used by health + drift). */

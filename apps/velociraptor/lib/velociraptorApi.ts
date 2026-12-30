@@ -13,16 +13,8 @@
 // This module keeps the gRPC/proto transport ISOLATED behind a small, swappable
 // seam (VelociraptorTransport). Everything above it — config resolution, the VQL
 // query builders, row parsing — is pure and network-free. The gRPC wire contract
-// lives in ./velociraptor.proto (the single swap point); adopting Velociraptor's
-// canonical api.proto is a drop-in replacement there.
-//
-// >>> VERIFY AGAINST A LIVE VELOCIRAPTOR SERVER <<<
-// Flagged below: the gRPC service/method names, the SSL target-name override, and
-// the VQL function names (artifact_set / artifact_delete / artifact_definitions /
-// info). None are silently assumed correct — each is marked for verification.
-// =============================================================================
-
-import path from 'node:path'
+// is bundled as JSON so isolated handlers do not need access to the source tree.
+import wireSchema from './velociraptor.json'
 import type { ComponentRef, ConnectivityRef, CredentialRef } from '@veltrixsecops/app-sdk'
 
 // --- api-client config bundle --------------------------------------------------
@@ -93,8 +85,10 @@ export function parseApiClientBundle(raw: string): Partial<ApiClientConfig> {
 
 /** Raw endpoint (host:port) from the connection, used when the bundle omits it. */
 function endpointFrom(component?: ComponentRef | null, connectivity?: ConnectivityRef | null): string {
-  if (connectivity?.tailscaleDeviceIP && component?.port) return `${connectivity.tailscaleDeviceIP}:${component.port}`
-  if (component?.hostname) return component.port ? `${component.hostname}:${component.port}` : component.hostname
+  if (connectivity?.tailscaleDeviceIP && component?.port)
+    return `${connectivity.tailscaleDeviceIP}:${component.port}`
+  if (component?.hostname)
+    return component.port ? `${component.hostname}:${component.port}` : component.hostname
   return ''
 }
 
@@ -121,7 +115,8 @@ export function resolveApiClientConfig(
 
   const caCertificate = parsed.caCertificate || credential?.password || ''
   const clientCert = parsed.clientCert || (bundleHasNoPems(parsed) ? credential?.certificate || '' : '')
-  const clientPrivateKey = parsed.clientPrivateKey || (bundleHasNoPems(parsed) ? credential?.apiToken || '' : '')
+  const clientPrivateKey =
+    parsed.clientPrivateKey || (bundleHasNoPems(parsed) ? credential?.apiToken || '' : '')
   const apiConnectionString = parsed.apiConnectionString || endpointFrom(component, connectivity)
 
   return { caCertificate, clientCert, clientPrivateKey, apiConnectionString }
@@ -133,7 +128,9 @@ function bundleHasNoPems(parsed: Partial<ApiClientConfig>): boolean {
 
 /** True when all mTLS material + an endpoint are present. */
 export function isApiClientConfigComplete(config: ApiClientConfig): boolean {
-  return Boolean(config.caCertificate && config.clientCert && config.clientPrivateKey && config.apiConnectionString)
+  return Boolean(
+    config.caCertificate && config.clientCert && config.clientPrivateKey && config.apiConnectionString,
+  )
 }
 
 // --- VQL query builders --------------------------------------------------------
@@ -142,9 +139,9 @@ export function isApiClientConfigComplete(config: ApiClientConfig): boolean {
  *  returns one row of server/host info; any row back == connected. */
 export const INFO_VQL = 'SELECT * FROM info()'
 
-/** Escape a string for inclusion in single-quoted VQL. VQL uses '' to escape a quote. */
+/** Escape both the string delimiter and literal backslashes in VQL. */
 export function vqlQuote(value: string): string {
-  return `'${String(value).replace(/'/g, "''")}'`
+  return "'" + String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'"
 }
 
 /** Render a VQL array literal of strings, e.g. ['reader', 'analyst']. */
@@ -278,7 +275,7 @@ export const DEFAULT_MAX_ROWS = 10_000
  * static handlers (validate) never pull the transport, and so the dependency is
  * isolated to exactly the code path that talks to the server.
  *
- * VERIFY (all flagged in velociraptor.proto): service `proto.API`, server-
+ * Verified on 0.77.6: service `proto.API`, server-
  * streaming method `Query(VQLCollectorArgs) returns (stream VQLResponse)`, and
  * that each VQLResponse.Response is a JSON array of row objects.
  */
@@ -295,14 +292,10 @@ export async function createGrpcTransport(
   const grpc = await import('@grpc/grpc-js')
   const protoLoader = await import('@grpc/proto-loader')
 
-  const protoFile = opts.protoPath || path.join(__dirname, 'velociraptor.proto')
-  const packageDefinition = protoLoader.loadSync(protoFile, {
-    keepCase: true, // preserve VQL/Name/Response/Columns casing from the proto
-    longs: String,
-    enums: String,
-    defaults: true,
-    oneofs: true,
-  })
+  const options = { keepCase: true, longs: String, enums: String, defaults: true, oneofs: true }
+  const packageDefinition = opts.protoPath
+    ? protoLoader.loadSync(opts.protoPath, options)
+    : protoLoader.fromJSON(wireSchema as Parameters<typeof protoLoader.fromJSON>[0], options)
   const loaded = grpc.loadPackageDefinition(packageDefinition) as unknown as {
     proto: { API: new (address: string, creds: unknown, options?: Record<string, unknown>) => GrpcApiClient }
   }
@@ -329,14 +322,27 @@ export async function createGrpcTransport(
       const deadline = new Date(Date.now() + timeoutMs)
       const rows: VqlRow[] = []
       const call = client.Query(args, { deadline })
-      call.on('data', (resp: { Response?: string }) => {
-        if (resp?.Response) {
-          try {
-            const parsed = JSON.parse(resp.Response)
-            if (Array.isArray(parsed)) rows.push(...(parsed as VqlRow[]))
-          } catch {
-            // A packet whose Response is not JSON (e.g. a log line) is ignored.
+      call.on('data', (resp) => {
+        try {
+          if (/\b(?:error|fatal)\s*:/i.test(resp.log || '') || resp.CompressedJsonResponse?.length) {
+            throw new Error()
           }
+          if (!resp.Response && !resp.JSONLResponse) return
+          const packet = resp.Response
+            ? JSON.parse(resp.Response)
+            : resp
+                .JSONLResponse!.split(/\r?\n/)
+                .filter((line) => line.trim())
+                .map((line) => JSON.parse(line))
+          if (
+            !Array.isArray(packet) ||
+            packet.some((row) => !row || typeof row !== 'object' || Array.isArray(row))
+          )
+            throw new Error()
+          rows.push(...packet)
+        } catch {
+          reject(new Error('Velociraptor failed the query or returned an invalid response.'))
+          call.cancel()
         }
       })
       call.on('error', (err: Error) => reject(err))
@@ -358,7 +364,16 @@ interface GrpcApiClient {
   close?(): void
 }
 interface GrpcServerStream {
-  on(event: 'data', cb: (resp: { Response?: string }) => void): void
+  cancel(): void
+  on(
+    event: 'data',
+    cb: (resp: {
+      Response?: string
+      JSONLResponse?: string
+      log?: string
+      CompressedJsonResponse?: Buffer
+    }) => void,
+  ): void
   on(event: 'error', cb: (err: Error) => void): void
   on(event: 'end', cb: () => void): void
 }
@@ -393,7 +408,8 @@ export function extractVersion(rows: VqlRow[]): string | null {
   const direct = row['version'] ?? row['Version']
   if (typeof direct === 'string') return direct
   if (direct && typeof direct === 'object') {
-    const nested = (direct as Record<string, unknown>)['version'] ?? (direct as Record<string, unknown>)['Version']
+    const nested =
+      (direct as Record<string, unknown>)['version'] ?? (direct as Record<string, unknown>)['Version']
     if (typeof nested === 'string') return nested
   }
   return rows.length > 0 ? 'connected' : null

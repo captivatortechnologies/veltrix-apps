@@ -3,7 +3,7 @@
 //
 // Auth is a login-token flow against the Barracuda Cloud Control account that
 // owns the WAF-as-a-Service subscription:
-//   POST https://api.waas.barracudanetworks.com/v4/waasapi/api_login/
+//   POST https://api.waas.barracudanetworks.com/v4/waasapi/api_login
 //     { email, password, account_id? } -> { key, expiry }
 // The returned `key` is sent on every subsequent call as the `auth-api` header
 // (NOT `Authorization: Bearer`). `account_id` is optional and only needed for
@@ -58,6 +58,8 @@ export function readBarracudaSettings(settings: Record<string, unknown>): Barrac
   if (typeof rawBase === 'string' && rawBase.trim()) {
     const b = rawBase.trim().replace(/\/+$/, '')
     baseUrl = /^https?:\/\//i.test(b) ? b : `https://${b}`
+    // A bare service host needs the v4 API root. Keep explicit gateway paths.
+    if (/^https?:\/\/[^/?#]+$/i.test(baseUrl)) baseUrl += '/v4/waasapi'
   }
 
   const rawTimeout = settings.request_timeout_seconds
@@ -89,7 +91,7 @@ export function resolveBarracudaCredential(credential: CredentialRef | null): Ba
 export const MISSING_CREDENTIAL_MESSAGE =
   'No Barracuda Cloud Control credential — store the admin account email in the credential ' +
   '"Username" field and its password in "Password". These authenticate against ' +
-  'POST /api_login/ to obtain the API session token (sent as the auth-api header on every call).'
+  'POST /api_login to obtain the API session token (sent as the auth-api header on every call).'
 
 export const MISSING_APP_NAME_MESSAGE =
   'No Barracuda WAF-as-a-Service Application name — register a component whose hostname is the ' +
@@ -212,12 +214,13 @@ export class BarracudaWaasClient {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), this.timeoutMs)
     try {
-      const body: Record<string, unknown> = { email: this.cred.email, password: this.cred.password }
-      if (this.accountId) body.account_id = this.accountId
-      const res = await fetch(`${this.baseUrl}/api_login/`, {
+      const body = new URLSearchParams({ email: this.cred.email, password: this.cred.password })
+      if (this.accountId) body.set('account_id', this.accountId)
+      const res = await fetch(`${this.baseUrl}/api_login`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify(body),
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+        body: body.toString(),
+        redirect: 'error',
         signal: controller.signal,
       })
       const text = await res.text()

@@ -2,6 +2,10 @@
 
 All notable changes to the BeyondTrust app are documented here.
 
+## [0.4.1] - 2026-12-29
+
+- Use the current documented Password Safe base path and sign-in casing.
+
 ## 0.4.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

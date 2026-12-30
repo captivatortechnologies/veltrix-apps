@@ -16,8 +16,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
-  if (!hasBasicAuth(credential)) return { hasDrift: false, diffs }
+  if (!hasBasicAuth(credential)) return { hasDrift: false, diffs, checked: false }
 
   const base = buildBaseUrl(component, connectivity)
   const contentBase = buildBaseUrl(component, connectivity, 'v2')
@@ -34,6 +35,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       personalFolderId = personal.id
       return personalFolderId
     } catch {
+      incomplete = true
       return null
     }
   }
@@ -45,6 +47,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       folderCache.set(parentId, folder)
       return folder
     } catch {
+      incomplete = true
       folderCache.set(parentId, null)
       return null
     }
@@ -64,6 +67,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     try {
       search = await getJson<LogSearch>(`${base}/logSearches/${encodeURIComponent(child.id)}`, headers)
     } catch {
+      incomplete = true
       continue
     }
 
@@ -90,5 +94,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

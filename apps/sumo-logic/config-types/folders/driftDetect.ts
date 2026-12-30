@@ -14,8 +14,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
-  if (!hasBasicAuth(credential)) return { hasDrift: false, diffs }
+  if (!hasBasicAuth(credential)) return { hasDrift: false, diffs, checked: false }
 
   const base = buildBaseUrl(component, connectivity, 'v2')
   const headers = buildAuthHeader(credential!)
@@ -29,6 +30,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       return parent
     } catch {
       parentCache.set(parentId, null)
+      checkedAll = false
       return null
     }
   }
@@ -46,6 +48,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     try {
       folder = await getJson<FolderResponse>(`${base}/content/folders/${encodeURIComponent(child.id)}`, headers)
     } catch {
+      checkedAll = false
       continue
     }
 
@@ -56,5 +59,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

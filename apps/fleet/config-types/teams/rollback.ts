@@ -5,8 +5,8 @@ import { findTeamByName, type FleetTeam } from './_shared'
 /**
  * Undo a team deploy from rollbackData.previous (written by deploy()): for each
  * entry, PATCH the prior team fields back, or DELETE the team we created (its
- * prior body was null). Fleet deletes teams by id via DELETE /api/v1/fleet/teams/
- * {id} — the created id isn't in rollbackData, so we re-find it by name first.
+ * prior body was null). Fleet deletes teams by id via DELETE /api/v1/fleet/fleets/
+ * {id} — verify the created id before removing it.
  * Verify against a live Fleet (fleetdm) instance.
  */
 function priorBody(t: FleetTeam): Record<string, unknown> {
@@ -18,7 +18,7 @@ function priorBody(t: FleetTeam): Record<string, unknown> {
 
 export default async function rollback(ctx: RollbackContext): Promise<RollbackResult> {
   const { component, credential, connectivity, connectivityProvider } = ctx
-  const data = (ctx.rollbackData ?? {}) as { previous?: Array<{ name: string; team: FleetTeam | null }> }
+  const data = (ctx.rollbackData ?? {}) as { previous?: Array<{ name: string; team: FleetTeam | null; createdId?: number }> }
   const previous = data.previous ?? []
   if (previous.length === 0) return { success: true, message: 'Nothing to roll back.' }
 
@@ -32,14 +32,15 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
   let restored = 0
   let deleted = 0
   try {
-    for (const { name, team } of previous) {
+    for (const { name, team, createdId } of [...previous].reverse()) {
       if (team) {
-        await sendJson('PATCH', `${base}${FLEET_API_BASE}/teams/${team.id}`, headers, priorBody(team))
+        await sendJson('PATCH', `${base}${FLEET_API_BASE}/fleets/${team.id}`, headers, priorBody(team))
         restored++
       } else {
         const live = await findTeamByName(base, headers, name)
+        if (live && live.id !== createdId) throw new Error('Cannot verify the created fleet ID. Manual review required.')
         if (live) {
-          await sendJson('DELETE', `${base}${FLEET_API_BASE}/teams/${live.id}`, headers)
+          await sendJson('DELETE', `${base}${FLEET_API_BASE}/fleets/${live.id}`, headers)
           deleted++
         }
       }

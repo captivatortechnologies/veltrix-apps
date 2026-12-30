@@ -1,10 +1,10 @@
 import type { CanvasSnapshot, PipelineContext, ValidationResult } from '@veltrixsecops/app-sdk'
 import { slugify } from '../../lib/sentinel'
 
-/** AlertSeverity enum (api-version 2024-09-01) — the severitiesFilter values. */
+/** AlertSeverity enum (api-version 2025-09-01) — the severitiesFilter values. */
 export const SEVERITIES = ['High', 'Medium', 'Low', 'Informational'] as const
 /**
- * MicrosoftSecurityProductName enum (api-version 2024-09-01) — the source product
+ * MicrosoftSecurityProductName enum (api-version 2025-09-01) — the source product
  * whose alerts create Sentinel incidents. Legacy service names; the canvas maps
  * them to current product labels. "Microsoft Defender Advanced Threat Protection"
  * is NOT a member of the service enum, so it is intentionally absent.

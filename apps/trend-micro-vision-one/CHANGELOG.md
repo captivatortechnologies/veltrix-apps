@@ -2,6 +2,12 @@
 
 All notable changes to the Trend Micro Vision One app are documented here.
 
+## 0.5.0 — 2026-12-29
+
+Custom compliance rules now use the vendor ID for reads, health, drift and rollback.
+Existing configurations need a saved ID or the ID from Vision One. Select Create new
+rule only for new resources. A failed or incomplete read blocks changes.
+
 ## 0.4.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

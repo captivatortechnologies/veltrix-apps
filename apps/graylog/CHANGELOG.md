@@ -2,6 +2,10 @@
 
 All notable changes to the Graylog app are documented here.
 
+## 0.6.0 — 2026-12-28
+
+Use paginated stream, Grok and event reads for Graylog 7.2. Reject incomplete lists before writing. Health checks require HTTP success.
+
 ## 0.5.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

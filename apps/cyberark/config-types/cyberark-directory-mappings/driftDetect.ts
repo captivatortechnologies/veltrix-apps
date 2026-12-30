@@ -1,3 +1,4 @@
+import { MissingDirectoryError } from './deploy'
 import type { DriftContext, DriftDiff, DriftResult } from '@veltrixsecops/app-sdk'
 import { buildCyberArkClient } from '../../lib/cyberark'
 import { mapMappings, resolveDirectoryId } from './deploy'
@@ -13,6 +14,7 @@ import { extractDirectoryMappingSpecs, mappingKey, type DirectoryMappingSpec, ty
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
   const built = buildCyberArkClient(ctx.component.hostname, ctx.credential, ctx.settings)
   if ('error' in built) {
@@ -32,7 +34,8 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       let directoryId: string
       try {
         directoryId = await resolveDirectoryId(client, spec.directoryName, directoryIds)
-      } catch {
+      } catch (error) {
+        if (!(error instanceof MissingDirectoryError)) { checkedAll = false; continue }
         diffs.push({ field: mappingKey(spec), expected: 'exists', actual: 'directory missing', severity: 'critical' })
         continue
       }
@@ -46,6 +49,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       pushFieldDiffs(diffs, label, spec, found)
     }
   } catch (error) {
+    checkedAll = false
     diffs.push({
       field: 'cyberark',
       expected: 'reachable',
@@ -55,7 +59,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   }
 
   await client.logoff()
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }
 
 function sameList(a: string[], b: string[] | undefined): boolean {

@@ -13,9 +13,10 @@ import { normalizeItem, findTitleByIdentifier } from './_shared'
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const { component, credential, connectivity, connectivityProvider, canvas } = ctx
   const rawItems = canvas.items ?? canvas.sections ?? []
+  let incomplete = false
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildFleetUrl(component, connectivity, connectivityProvider)
   const headers = buildAuthHeader(credential)
@@ -24,7 +25,13 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     const item = normalizeItem(raw.fields)
     if (!item.identifier) continue
 
-    const live = await findTitleByIdentifier(base, headers, item.teamId, item.sourceType, item.identifier)
+    let live
+    try {
+      live = await findTitleByIdentifier(base, headers, item.teamId, item.sourceType, item.identifier, true)
+    } catch {
+      incomplete = true
+      continue
+    }
     if (!live) {
       diffs.push({ field: item.identifier, expected: 'present', actual: 'missing', severity: 'warning' })
       continue
@@ -49,5 +56,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

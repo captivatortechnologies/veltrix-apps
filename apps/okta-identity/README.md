@@ -7,7 +7,42 @@ type.
 
 ## Credentials
 
-The app authenticates every request with an Okta API token, sent as `Authorization: SSWS <token>`.
+### OAuth for a self-hosted instance
+
+Both editions support **Connect Okta (OAuth)** with a single configured org.
+Use a native public client with authorization code and PKCE (S256). Assign only
+the users who need this connection and grant `okta.orgs.read` to verify the org.
+Register the exact callback URL for each instance. Set these values on the API
+server, then restart it.
+
+| Server setting | Value |
+| --- | --- |
+| `OKTA_CONNECTOR_CLIENT_ID` | Public client ID |
+| `OKTA_CONNECTOR_ISSUER` | Org origin such as `https://example.okta.com` |
+| `OKTA_CONNECTOR_REDIRECT_URI` | Public Veltrix origin followed by `/api/apps/okta-identity/connections/onboard/callback` |
+| `OKTA_CONNECTOR_SCOPES` | Optional space-separated additional Okta scopes, granted to this client |
+| `OKTA_CONNECTOR_AUTO_REFRESH` | Set to `true` for automatic renewal of the default organization-read connection |
+
+For local previews use `http://localhost:5173` or `http://localhost:8730` as the
+origin. The callback path must reach the API through the same browser origin.
+Use HTTPS outside loopback. Choose the matching org and environment, finish
+sign-in in the same browser, then run **Test**. The default scope only reads
+the organization. Deployments require separate resource permissions. This flow
+stores the access token with its issuer and expiry. To renew organization-read access, reconnect with the same name and environment. Veltrix updates only a matching OAuth credential with no deployment targets attached.
+For automatic renewal, enable the **Refresh Token** grant and rotation on the
+native client, turn on the server setting, restart and reconnect once. The
+authorization request adds `offline_access`. Veltrix keeps the refresh token
+inside the encrypted credential and renews on the next use within two minutes
+of expiry or later. The app receives only the short-lived access token. If
+Okta revokes or expires the grant, reconnect with the same name and environment.
+Additional scopes require explicit renewal opt-in with `OKTA_CONNECTOR_RENEW_SCOPED_GRANTS=true` and an exact operator-approved scope list. PKCE requires no client secret.
+
+See [Okta OAuth for management APIs](https://developer.okta.com/docs/guides/implement-oauth-for-okta/main/)
+and [Authorization Code with PKCE](https://developer.okta.com/docs/guides/implement-grant-type/authcodepkce/main/).
+
+### API token
+
+The API token option sends `Authorization: SSWS <token>`.
 Create one in the Okta Admin console under **Security → API → Tokens** — a token inherits the
 permissions of the admin who created it, so create it as an admin scoped to what this app manages.
 Store it as a Veltrix credential:
@@ -23,7 +58,7 @@ or `acme.oktapreview.com`) and attach the credential.
 
 | Configuration type | Okta object | API |
 | --- | --- | --- |
-| Policies | Sign-on / password / authenticator-enrollment policies + rules | `/policies` |
+| Policies | Sign-on, password, authenticator enrollment, app sign-in and profile enrollment policies and rules | `/policies` |
 | Group Rules | Dynamic group-assignment rules | `/groups/rules` |
 | Groups | Groups (OKTA_GROUP) + optional static membership | `/groups` |
 | Network Zones | IP / dynamic network zones | `/zones` |
@@ -38,6 +73,9 @@ or `acme.oktapreview.com`) and attach the credential.
 | Auth Server Claims | OAuth claims on an authorization server | `.../claims` |
 | Auth Server Policies | OAuth access policies + rules | `.../policies` |
 | Applications | App integrations (OIDC/SAML/SWA/bookmark) — secrets write-only | `/apps` |
+| Direct app assignments | Direct user links with inherited access preserved | `/apps/{id}/users` |
+| OAuth scope grants | Read-only scopes for an OAuth client | `/apps/{id}/grants` |
+| Group Push mappings | Inactive links to existing downstream groups | `/apps/{id}/group-push/mappings` |
 | App Group Assignments | Assign groups to applications | `/apps/{id}/groups` |
 | ThreatInsight | Org suspicious-request handling (none/audit/block) + exempt zones (singleton) | `/threats/configuration` |
 | Log Streams | System Log export to AWS EventBridge / Splunk Cloud (Splunk token write-only) | `/logStreams` |
@@ -157,7 +195,20 @@ generates <https://developer.okta.com/docs/api/openapi/okta-management/> from) a
 Handlers probe `GET /org` — a single-object read that proves the token is valid and has admin access
 before doing any work.
 
+## Integrator sandbox checks
+
+From the repository root, set `OKTA_TEST_ORG` to the Integrator org's HTTPS origin and `OKTA_TEST_TOKEN_FILE` to a local file containing its API token outside the repository. Keep the token out of shell history, command arguments and reports. Use an isolated test org and revoke the token when the integration no longer needs access.
+
+- `node scripts/check-okta-sandbox.mjs` verifies the connection and the exact org subdomain.
+- Add `--reads` for management API reads and response shape checks. Set `OKTA_REPORT` to a local output path for status codes and paths. Assignment and binding checks use parent collections. These reads do not prove write access.
+- Add `--empty-group` only on an isolated org where new groups are safe. This creates a uniquely named empty group, changes its description, checks drift and uses rollback to delete it. The test refuses cleanup if the group identity changed or members were added. Investigate any cleanup failure in Okta before retrying.
+- Set `VELTRIX_MAIN_DIR` and `VELTRIX_COMMUNITY_DIR` to the edition roots for their process runner checks. Set `OKTA_RESULTS` to a separate output path for successful lifecycle results.
+
 ## References
 
 - API reference: <https://developer.okta.com/docs/reference/>
 - Policies concepts: <https://developer.okta.com/docs/concepts/policies/>
+
+## Relationship and access controls
+
+[Review dependencies, import drafts and configure service authentication](./RELATIONSHIPS.md).

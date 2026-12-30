@@ -13,21 +13,23 @@ import { extractPolicyModuleStateSpecs } from './_shared'
  * "Known limitations".
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
+  let incomplete = false
   const diffs: DriftDiff[] = []
 
   const built = buildGravityZoneClient(ctx.component.hostname, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const specs = extractPolicyModuleStateSpecs(ctx.deployedConfig).filter((s) => s.policyId)
-  if (specs.length === 0) return { hasDrift: false, diffs: [] }
+  if (specs.length === 0) return { hasDrift: false, diffs: [], checked: false }
 
   for (const spec of specs) {
     const details = await getPolicyDetails(client, spec.policyId)
     if (!details) {
-      diffs.push({ field: spec.policyId, expected: 'present', actual: 'missing', severity: 'critical' })
+      // The client returns null for transport and authorization failures too.
+      incomplete = true
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

@@ -209,6 +209,13 @@ export function AccessServersTable({
           onChange={list.setSort}
         />
       </div>
+      {servers.length > 0 && !isLoading && (
+        <div style={TOOLBAR}>
+          <span role="status">Showing {list.total} of {servers.length} access servers</span>
+          {list.total < servers.length &&
+            <Button variant="secondary" size="sm" onClick={list.clearAll}>Reset filters</Button>}
+        </div>
+      )}
       <DataTable
         columns={columns}
         data={list.rows}

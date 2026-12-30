@@ -370,7 +370,10 @@ function UpgradesPanel() {
               data={pageRows}
               rowKey={(row) => row.id}
               isLoading={isLoading}
-              emptyState={{
+              emptyState={operations.length ? {
+                title: 'No matching upgrades',
+                description: 'Clear your filters or try a different search.',
+              } : {
                 title:
                   infras.length === 0
                     ? 'Add BYOL infrastructure first, then plan an upgrade.'

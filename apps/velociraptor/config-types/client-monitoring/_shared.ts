@@ -2,17 +2,7 @@
 // (deploy + rollback + drift + health). VQL runs over the gRPC API (mutual TLS);
 // see lib/velociraptorApi.ts for the transport seam (the reused runVQL path).
 //
-// >>> VERIFY AGAINST A LIVE VELOCIRAPTOR SERVER <<<
-// The client-monitoring VQL and the ClientEventTable value shape are the single
-// swap point for this config type and live entirely in THIS file:
-//   - GET_CLIENT_MONITORING_VQL / setClientMonitoringVQL()  (VQL function names)
-//   - ClientMonitoringConfig + mergeClientMonitoring()       (value shape)
-// `get_client_monitoring()` / `set_client_monitoring(value=...)` are real
-// Velociraptor server functions, but the JSON SHAPE of the value they exchange
-// (the top-level `artifacts.artifacts` list for all clients + the per-label
-// `label_events[]` list) is inferred and MUST be reconciled against a live server
-// before production use. `parse_json()` is used to hand a dict value to
-// set_client_monitoring — verify it accepts a parsed dict.
+// ClientEventTable carries a global ArtifactCollectorArgs and one per label.
 
 import type { ComponentRef, ConnectivityRef, CredentialRef } from '@veltrixsecops/app-sdk'
 import {
@@ -32,17 +22,17 @@ export function isAllClientsLabel(label: string): boolean {
   return l === '' || l === 'all'
 }
 
-// --- VQL (single swap point — VERIFY every function name below) ----------------
+// --- VQL ----------------
 
 /**
  * Read the current client monitoring state.
- * VERIFY: `get_client_monitoring()` returns the ClientEventTable as one value.
+ * `get_client_monitoring()` returns the ClientEventTable as one value.
  */
 export const GET_CLIENT_MONITORING_VQL = 'SELECT get_client_monitoring() AS config FROM scope()'
 
 /**
  * Set the whole client monitoring state from a JSON value.
- * VERIFY: `set_client_monitoring(value=<dict>)` replaces the ClientEventTable, and
+ * `set_client_monitoring(value=<dict>)` replaces the ClientEventTable, and
  * that `parse_json(data=<json>)` produces a value it accepts.
  */
 export function setClientMonitoringVQL(valueJson: string): string {
@@ -65,7 +55,7 @@ export interface LabelEvent {
 }
 
 /**
- * The client monitoring config (ClientEventTable). VERIFY: `artifacts` holds the
+ * The client monitoring config (ClientEventTable). `artifacts` holds the
  * "all clients" group and `label_events[]` holds the per-label groups.
  */
 export interface ClientMonitoringConfig {
@@ -97,10 +87,41 @@ function cloneConfig(config: ClientMonitoringConfig | null | undefined): ClientM
 
 /** Pull the config object out of a get_client_monitoring() row, tolerant of shape. */
 export function readClientMonitoring(rows: VqlRow[]): ClientMonitoringConfig | null {
-  const row = rows[0]
-  if (!row) return null
-  const candidate = row['config'] ?? row['Config'] ?? row
-  return candidate && typeof candidate === 'object' ? (candidate as ClientMonitoringConfig) : null
+  const candidate = rows[0]?.config ?? rows[0]?.Config
+  if (rows.length !== 1 || !candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return null
+  const config = cloneConfig(candidate as ClientMonitoringConfig)
+  if (!config.artifacts || (config.label_events !== undefined && !Array.isArray(config.label_events))) return null
+  const labels = new Set<string>()
+  for (const entry of config.label_events ?? []) {
+    if (!entry || typeof entry.label !== 'string' || !entry.label.trim() || labels.has(entry.label)) return null
+    labels.add(entry.label)
+  }
+  // Server-generated fields are rebuilt on save. They can include compiled queries
+  // and the uint64 revision can exceed the precision of a JS number.
+  delete config.version
+  delete config.client_message
+  for (const group of [config.artifacts, ...(config.label_events ?? []).map(entry=>entry.artifacts)]) {
+    if (!group || typeof group !== 'object' || Array.isArray(group)) return null
+    if (group.artifacts !== undefined && (!Array.isArray(group.artifacts) ||
+        !group.artifacts.every(name=>typeof name === 'string' && name.trim()))) return null
+    delete group.compiled_collector_args
+  }
+  return config
+}
+
+function monitoredGroups(config: ClientMonitoringConfig) {
+  const groups = (config.label_events ?? []).map(entry => [entry.label, [...(entry.artifacts?.artifacts ?? [])].sort()])
+  groups.sort((a,b)=>String(a[0]).localeCompare(String(b[0])))
+  return JSON.stringify([[null,[...(config.artifacts?.artifacts ?? [])].sort()],...groups])
+}
+
+export async function applyMonitoring(client: VelociraptorClient, desired: ClientMonitoringConfig, timeoutMs: number) {
+  const projected = readClientMonitoring([{config:desired}])
+  if (!projected) throw new Error('Invalid client monitoring snapshot')
+  const rows = await client.runVQL(setClientMonitoringVQL(JSON.stringify(projected)), {timeoutMs})
+  if (!rows[0]?.config) throw new Error('Server did not confirm client monitoring update')
+  const saved = readClientMonitoring(await client.runVQL(GET_CLIENT_MONITORING_VQL, {timeoutMs}))
+  if (!saved || monitoredGroups(saved) !== monitoredGroups(projected)) throw new Error('Client monitoring verification failed')
 }
 
 /** The live artifact list for a given label group in a config (for drift/compare). */

@@ -107,6 +107,16 @@ describe('cortex-xdr alert-exclusions driftDetect handler', () => {
     })
   })
 
+  it('leaves drift unchecked when the reply is missing, incomplete, ambiguous or has no match', async () => {
+    for (const reply of [{}, { data: [], total_count: 1 }, [IN_SYNC, IN_SYNC], []]) {
+      await withFetch([cortexReply(reply)], async () => {
+        const result = await driftDetect(ctx([DECLARED]))
+        expect(result.checked).toBe(false)
+        expect(result.hasDrift).toBe(false)
+      })
+    }
+  })
+
   it('keeps the API key out of every diff it reports', async () => {
     await withFetch([cortexReply({ exclusions: [{ ...IN_SYNC, comment: 'changed' }] })], async () => {
       const result = await driftDetect(ctx([DECLARED]))

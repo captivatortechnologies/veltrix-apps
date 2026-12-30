@@ -61,7 +61,7 @@ export function vaultGroupKey(spec: { groupName: string }): string {
 
 /** Each canvas item describes one Vault group. */
 export function extractVaultGroupSpecs(canvas: CanvasSnapshot): VaultGroupSpec[] {
-  return (canvas.sections ?? []).map((section) => {
+  return (canvas.items ?? canvas.sections ?? []).map((section) => {
     const fields = section.fields ?? {}
     return {
       sectionName: section.name,
@@ -128,7 +128,7 @@ export default async function validate(ctx: PipelineContext): Promise<Validation
   const errors: ValidationResult['errors'] = []
   const warnings: ValidationResult['warnings'] = []
 
-  const sections = ctx.canvas.sections
+  const sections = ctx.canvas.items ?? ctx.canvas.sections
   if (!sections || sections.length === 0) {
     errors.push({ field: 'sections', message: 'Canvas has no configuration sections', code: 'empty_canvas' })
     return { valid: false, errors, warnings }

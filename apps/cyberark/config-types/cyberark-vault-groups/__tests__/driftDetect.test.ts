@@ -118,12 +118,13 @@ describe('CyberArk Vault Groups Drift Detect Handler', () => {
     }
   })
 
-  it('reports PVWA being unreachable as critical drift rather than throwing', async () => {
+  it('leaves an unavailable inventory unverified', async () => {
     const fake = recordFetch([LOGON, pvwaError(500, 'PVWA is down')])
     try {
       const result = await driftDetect(driftContext([GROUP]))
 
-      expect(result.hasDrift).toBe(true)
+      expect(result.hasDrift).toBe(false)
+      expect(result.checked).toBe(false)
       expect(result.diffs[0].field).toBe('cyberark')
       expect(String(result.diffs[0].actual)).toMatch('PVWA is down')
     } finally {

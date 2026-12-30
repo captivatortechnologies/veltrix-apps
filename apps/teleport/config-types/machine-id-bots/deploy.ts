@@ -31,7 +31,7 @@ interface LiveBot {
 
 function readLiveBot(body: string): { roles: string[]; traits: BotTrait[]; maxSessionTtl: string | null; description: string | null } | null {
   const parsed = parseJson<LiveBot>(body)
-  if (!parsed) return null
+  if (!Array.isArray(parsed?.spec?.roles)) throw new Error('Invalid Teleport bot response')
   const spec = parsed.spec ?? {}
   return {
     roles: Array.isArray(spec.roles) ? spec.roles : [],

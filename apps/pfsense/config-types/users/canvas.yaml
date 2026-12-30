@@ -81,5 +81,6 @@ item:
 
         - key: "ipsecpsk"
           label: "IPsec Pre-Shared Key"
+          helpText: "Only supply a pre-shared key for users who need IPsec access. Keep this value out of descriptions and comments."
           fieldType: "password"
           required: false

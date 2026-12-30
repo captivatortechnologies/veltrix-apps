@@ -4,17 +4,7 @@
 // Server Monitoring's event-artifact table). VQL runs over the gRPC API (mutual
 // TLS); see lib/velociraptorApi.ts for the reused runVQL transport seam.
 //
-// >>> VERIFY AGAINST A LIVE VELOCIRAPTOR SERVER <<<
-// The server-metadata VQL is the single swap point for this config type and
-// lives entirely in THIS file:
-//   - GET_SERVER_METADATA_VQL / serverSetMetadataVQL()  (VQL function names)
-// `server_metadata()` / `server_set_metadata(metadata=...)` are real
-// Velociraptor server functions (vql/server/clients/metadata.go) that read/write
-// a free-form key/value dict scoped to the whole server (distinct from
-// `client_metadata()` / `client_set_metadata()`, which are per-client and out of
-// scope here — see README Coverage). The exact column name the read wraps its
-// dict in (`metadata` vs `Metadata`) is UNCERTAIN — readServerMetadata() reads it
-// defensively.
+// Verified on Velociraptor 0.77.6. Writes merge supplied keys and null removes a key.
 
 import type { ComponentRef, ConnectivityRef, CredentialRef } from '@veltrixsecops/app-sdk'
 import {
@@ -28,20 +18,16 @@ import {
 /** Fixed identity for the singleton server-metadata config. */
 export const SERVER_SCOPE = 'server'
 
-// --- VQL (single swap point — VERIFY every function name below) ----------------
+// --- VQL ----------------
 
 /**
  * Read the current server metadata dict.
- * VERIFY: `server_metadata()` returns the free-form key/value dict as one value.
+ * `server_metadata()` returns the free-form key/value dict as one value.
  */
 export const GET_SERVER_METADATA_VQL = 'SELECT server_metadata() AS metadata FROM scope()'
 
-/**
- * Replace the whole server metadata dict.
- * VERIFY: `server_set_metadata(metadata=<dict>)` replaces the server metadata
- * store, and that `parse_json(data=<json>)` produces a value it accepts.
- */
-export function serverSetMetadataVQL(metadata: Record<string, string>): string {
+/** Patch only managed keys. A null value deletes a previously absent key on rollback. */
+export function serverSetMetadataVQL(metadata: Record<string, string | null>): string {
   return `SELECT server_set_metadata(metadata=${vqlJson(metadata)}) AS metadata FROM scope()`
 }
 
@@ -68,16 +54,16 @@ export function parseMetadataEntries(value: unknown): MetadataEntry[] {
 /** Pull the metadata dict out of a server_metadata() row, tolerant of shape. */
 export function readServerMetadata(rows: VqlRow[]): Record<string, unknown> {
   const row = rows[0]
-  if (!row) return {}
-  const candidate = row['metadata'] ?? row['Metadata'] ?? row
-  return candidate && typeof candidate === 'object' && !Array.isArray(candidate)
-    ? (candidate as Record<string, unknown>)
-    : {}
+  const candidate = row?.metadata ?? row?.Metadata
+  if (rows.length !== 1 || !candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+    throw new Error('No complete server metadata response')
+  }
+  return candidate as Record<string, unknown>
 }
 
 /** The live string value of one declared key (for drift/compare); "" when absent. */
 export function liveMetadataValue(current: Record<string, unknown>, key: string): string | undefined {
-  if (!(key in current)) return undefined
+  if (!Object.prototype.hasOwnProperty.call(current, key)) return undefined
   const v = current[key]
   return v == null ? '' : String(v)
 }

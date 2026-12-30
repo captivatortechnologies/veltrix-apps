@@ -24,14 +24,14 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const diffs: DriftDiff[] = []
 
   const built = buildSysdigClient(ctx.component?.hostname ?? null, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   let policies: SysdigPolicy[]
   try {
     policies = await client.listPolicies()
   } catch {
-    return { hasDrift: false, diffs } // best-effort: can't read policies, no drift asserted
+    return { hasDrift: false, diffs, checked: false } // best-effort: can't read policies, no drift asserted
   }
 
   for (const item of items) {

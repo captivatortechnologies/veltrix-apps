@@ -5,7 +5,7 @@ import { isIso8601Duration, slugify } from '../../lib/sentinel'
 export const SETTINGS_STATUSES = ['Production', 'Flighting'] as const
 export type SettingsStatus = (typeof SETTINGS_STATUSES)[number]
 
-/** Microsoft.SecurityInsights AttackTactic enum (api-version 2024-09-01). */
+/** Microsoft.SecurityInsights AttackTactic enum (api-version 2025-09-01). */
 export const ATTACK_TACTICS = [
   'Reconnaissance', 'ResourceDevelopment', 'InitialAccess', 'Execution', 'Persistence',
   'PrivilegeEscalation', 'DefenseEvasion', 'CredentialAccess', 'Discovery', 'LateralMovement',

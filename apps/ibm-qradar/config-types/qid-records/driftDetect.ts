@@ -1,6 +1,6 @@
 import type { DriftContext, DriftResult } from '@veltrixsecops/app-sdk'
 import { buildQRadarClient, parseJson, readQRadarSettings, resolveQRadarCredential } from '../../lib/qradar'
-import { indexByLowerName, listLowLevelCategories } from '../../lib/lookups'
+import { indexByLowerName, readLowLevelCategories } from '../../lib/lookups'
 import { extractQidRecordSpecs, type LiveQidRecord } from './validate'
 
 type Diffs = DriftResult['diffs']
@@ -14,14 +14,17 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const client = buildQRadarClient(cred, settings)
 
   const specs = extractQidRecordSpecs(ctx.deployedConfig).filter((s) => s.name && s.lowLevelCategory)
-  const categories = await listLowLevelCategories(client)
+  const categories = await readLowLevelCategories(client)
+  if (!categories) return { hasDrift: false, diffs: [], checked: false }
   const categoryByName = indexByLowerName(categories)
 
+  let incomplete = false
   const diffs: Diffs = []
   for (const spec of specs) {
     const res = await client.request('GET', `${QID_PATH}?filter=${enc(`name="${spec.name}"`)}`, { range: 'items=0-99' })
     const list = res.ok ? parseJson<LiveQidRecord[]>(res.body) : null
-    const rec = Array.isArray(list) ? list.find((r) => (r.name ?? '').toLowerCase() === spec.name.toLowerCase()) : undefined
+    if (!Array.isArray(list)) { incomplete = true; continue }
+    const rec = list.find((r) => (r.name ?? '').toLowerCase() === spec.name.toLowerCase())
     if (!rec) {
       diffs.push({ field: spec.name, expected: 'present', actual: 'absent', severity: 'critical' })
       continue
@@ -35,5 +38,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

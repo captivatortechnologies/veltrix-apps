@@ -104,6 +104,7 @@ export async function listProfilesForTeam(
   base: string,
   headers: Record<string, string>,
   teamId: number | undefined,
+  strict = false,
 ): Promise<FleetProfileMeta[]> {
   const query = teamId === undefined ? '' : `?fleet_id=${teamId}`
   try {
@@ -112,7 +113,8 @@ export async function listProfilesForTeam(
       headers,
       (page) => (page as { profiles?: FleetProfileMeta[] }).profiles,
     )
-  } catch {
+  } catch (error) {
+    if (strict) throw error
     return []
   }
 }

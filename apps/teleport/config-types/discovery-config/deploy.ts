@@ -29,7 +29,9 @@ export async function getDiscoveryConfig(client: TeleportClient, name: string): 
   )
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`Failed to read discovery config "${name}": ${teleportErrorMessage(res)}`)
-  return parseJson<LiveDiscoveryConfig>(res.body)
+  const resource = parseJson<LiveDiscoveryConfig>(res.body)
+  if (!resource?.discoveryGroup) throw new Error('Incomplete Teleport snapshot')
+  return resource
 }
 
 /**

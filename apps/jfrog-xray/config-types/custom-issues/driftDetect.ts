@@ -13,22 +13,24 @@ import { buildComponents, buildCves, buildSources, extractCustomIssueSpecs, type
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
   const built = buildXrayClient(ctx.component.hostname, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const specs = extractCustomIssueSpecs(ctx.deployedConfig).filter((s) => s.id)
-  if (specs.length === 0) return { hasDrift: false, diffs }
+  if (specs.length === 0) return { hasDrift: false, diffs, checked: false }
 
   for (const spec of specs) {
     const res = await client.request('GET', customIssueReadPath(spec.id))
     if (!res.ok) {
+      if (res.status !== 404) incomplete = true
       if (res.status === 404) diffs.push({ field: spec.id, expected: 'exists', actual: 'missing', severity: 'critical' })
       continue
     }
     const live = parseJson<XrayCustomIssue>(res.body)
-    if (!live) continue
+    if (!live) { incomplete = true; continue }
 
     diffScalar(`${spec.id}.summary`, spec.summary, live.summary ?? '', diffs)
     diffScalar(`${spec.id}.description`, spec.description, live.description ?? '', diffs)
@@ -41,7 +43,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     diffCanonical(`${spec.id}.sources`, buildSources(spec), live.sources ?? [], diffs)
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }
 
 function diffScalar(field: string, desired: string, actual: string, diffs: DriftDiff[]): void {

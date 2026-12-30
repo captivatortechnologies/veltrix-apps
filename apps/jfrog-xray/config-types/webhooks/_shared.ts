@@ -25,6 +25,23 @@ export interface XrayWebhook {
   headers?: Record<string, string>
 }
 
+/** A successful read must identify the exact webhook before it can guide a write. */
+export function isWebhook(value: unknown, name: string): value is XrayWebhook {
+  if (!value || typeof value !== 'object') return false
+  const row = value as XrayWebhook
+  return (
+    row.name === name &&
+    typeof row.url === 'string' &&
+    /^https?:\/\/[^\s]+$/i.test(row.url) &&
+    [row.description, row.user_name, row.password].every((x) => x == null || typeof x === 'string') &&
+    (row.use_proxy == null || typeof row.use_proxy === 'boolean') &&
+    (row.headers == null ||
+      (typeof row.headers === 'object' &&
+        !Array.isArray(row.headers) &&
+        Object.values(row.headers).every((x) => typeof x === 'string')))
+  )
+}
+
 // --- Canvas spec extraction ----------------------------------------------------
 
 export interface WebhookSpec {

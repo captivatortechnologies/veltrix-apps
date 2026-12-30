@@ -1,8 +1,7 @@
 import type { DriftContext, DriftResult } from '@veltrixsecops/app-sdk'
 import { buildQRadarClient, readQRadarSettings, resolveQRadarCredential } from '../../lib/qradar'
-import { indexByLowerName, listProtocolTypes } from '../../lib/lookups'
+import { indexByLowerName, readProtocolTypes, readLogSourceTypes } from '../../lib/lookups'
 import { extractLogSourceTypeSpecs } from './validate'
-import { listTypes } from './deploy'
 
 type Diffs = DriftResult['diffs']
 
@@ -13,7 +12,8 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const client = buildQRadarClient(cred, settings)
 
   const specs = extractLogSourceTypeSpecs(ctx.deployedConfig).filter((s) => s.name)
-  const [protocols, live] = await Promise.all([listProtocolTypes(client), listTypes(client)])
+  const [protocols, live] = await Promise.all([readProtocolTypes(client), readLogSourceTypes(client)])
+  if (!protocols || !live) return { hasDrift: false, diffs: [], checked: false }
   const protocolByName = indexByLowerName(protocols)
   const byName = new Map(live.filter((t) => t.name).map((t) => [String(t.name).toLowerCase(), t]))
 

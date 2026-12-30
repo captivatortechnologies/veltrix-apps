@@ -52,14 +52,31 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       const getRes = await client.request('GET', customIssueReadPath(spec.id))
 
       if (getRes.ok) {
-        const prior = parseJson<XrayCustomIssue>(getRes.body) ?? ({ id: spec.id } as XrayCustomIssue)
-        rollbackState.push({ id: spec.id, existed: true, prior })
+        const prior = parseJson<XrayCustomIssue>(getRes.body)
+        if (
+          prior?.id !== spec.id ||
+          !prior.package_type ||
+          !prior.type ||
+          !prior.severity ||
+          !prior.provider ||
+          !Array.isArray(prior.components)
+        )
+          throw Error('Incomplete or mismatched custom issue')
         const putRes = await client.request('PUT', customIssueWritePath(spec.id), desired)
-        if (!putRes.ok) throw new Error(`Failed to update custom issue "${spec.id}": HTTP ${putRes.status}: ${xrayErrorMessage(putRes)}`)
-      } else {
-        rollbackState.push({ id: spec.id, existed: false })
+        if (!putRes.ok)
+          throw new Error(
+            `Failed to update custom issue "${spec.id}": HTTP ${putRes.status}: ${xrayErrorMessage(putRes)}`,
+          )
+        rollbackState.push({ id: spec.id, existed: true, prior })
+      } else if (getRes.status === 404) {
         const postRes = await client.request('POST', CUSTOM_ISSUES_CREATE_PATH, desired)
-        if (!postRes.ok) throw new Error(`Failed to create custom issue "${spec.id}": HTTP ${postRes.status}: ${xrayErrorMessage(postRes)}`)
+        if (!postRes.ok)
+          throw new Error(
+            `Failed to create custom issue "${spec.id}": HTTP ${postRes.status}: ${xrayErrorMessage(postRes)}`,
+          )
+        rollbackState.push({ id: spec.id, existed: false })
+      } else {
+        throw Error('Cannot read custom issue (HTTP ' + getRes.status + ')')
       }
       deployed.push(spec.id)
     }

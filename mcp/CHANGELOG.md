@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Analyze saved configuration dependencies, downstream impact and review order with the read-only `veltrix_analyze_relationships` tool in Main and Community.
+- Read Community pipeline status from the authorized canvas and recent deployment history. Keep the native Main promotion flow response.
+- Filter recorded passes by verified rollback, drift detection after a change and successful runner checks in both editions.
+- Review recorded vendor tests by outcome, license block or UTC cutoff through the permission-checked `vendorResult` filter.
+- Filter configuration types by unmatched HTTP routes or missing vendor tests with paginated, permission-checked results.
+- Inspect packaged API route comparisons, recorded vendor lifecycle steps, license blocks and successful runner checks for each edition with `veltrix_get_endpoint_evidence`. Results distinguish recorded evidence from current tenant checks.
+- Support Community API keys in stdio and HTTP with explicit `VELTRIX_EDITION=community`.
+- Resolve tenant apps and configuration types by ID or whole words with `veltrix_resolve_app`.
+- Preview a draft with `veltrix_preview_canvas` using the current template and packaged defaults without saving.
+- Accept `appId` and `configTypeId` for draft creation and listing. Verify the app is enabled and owns the selected type before sending a draft.
+- Reject HTTP redirects when forwarding API keys.
+
 ## 1.0.0
 
 First npm release.

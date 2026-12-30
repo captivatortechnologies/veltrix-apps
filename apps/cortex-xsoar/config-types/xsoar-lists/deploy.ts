@@ -81,7 +81,11 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 export async function listLists(client: XsoarClient): Promise<LiveList[]> {
   const res = await client.getJson<LiveList[]>('/lists')
   if (!res.ok) throw new Error(`Failed to list lists: ${res.error ?? `HTTP ${res.status}`}`)
-  return Array.isArray(res.value) ? res.value : []
+  if (!Array.isArray(res.value) || res.value.some(row => !row?.name) ||
+      new Set(res.value.map(row => row.name)).size !== res.value.length) {
+    throw new Error('Invalid or ambiguous XSOAR list inventory')
+  }
+  return res.value
 }
 
 /**

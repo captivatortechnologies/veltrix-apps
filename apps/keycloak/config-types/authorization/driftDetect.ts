@@ -43,8 +43,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, canvas, settings } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
-  if (!resolveGrant(credential)) return { hasDrift: false, diffs }
+  if (!resolveGrant(credential)) return { hasDrift: false, diffs, checked: false }
 
   const admin = buildAdminClient({ component, connectivity, connectivityProvider, credential, settings })
   const clientUuidCache = new Map<string, string | null>()
@@ -68,7 +69,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       }
       clientUuidCache.set(clientId, cachedClientUuid)
     }
-    if (!cachedClientUuid) continue // best-effort: client missing, don't assert drift
+    if (!cachedClientUuid) { checkedAll = false; continue }
     // Bound to a `const` (rather than the `let` above) so TS narrows it to a
     // plain `string` inside the nested `resolveIds` closure below.
     const clientUuid: string = cachedClientUuid
@@ -80,12 +81,12 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
         authzEnabledCache.set(clientUuid, false)
       }
     }
-    if (!authzEnabledCache.get(clientUuid)) continue // best-effort: authz not enabled, don't assert drift
+    if (!authzEnabledCache.get(clientUuid)) { checkedAll = false; continue }
 
     try {
       if (kind === 'resource') {
         const live = await fetchResourceByName(admin, clientUuid, name)
-        if (!live) continue
+        if (!live) { checkedAll = false; continue }
 
         const scopeNames = readStringArray(item.fields.scopes)
         const expectedScopeIds: string[] = []
@@ -117,7 +118,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
 
       if (kind === 'scope') {
         const live = await fetchScopeByName(admin, clientUuid, name)
-        if (!live) continue
+        if (!live) { checkedAll = false; continue }
 
         const expected = projectScopeFields(item.fields)
         if (expected.displayName !== undefined && expected.displayName !== (live.displayName ?? undefined)) {
@@ -136,7 +137,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
 
       if (kind === 'permission') {
         const live = await fetchPermissionByName(admin, clientUuid, name)
-        if (!live) continue
+        if (!live) { checkedAll = false; continue }
 
         const permissionType = readString(item.fields.permissionType) || 'resource'
         let resolvable = true
@@ -204,7 +205,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
 
       if (kind === 'role-policy') {
         const live = await fetchRolePolicyByName(admin, clientUuid, name)
-        if (!live) continue
+        if (!live) { checkedAll = false; continue }
 
         const { entries, error } = parseRoleEntriesField(item.fields.roles)
         if (error || !entries) continue // can't determine the declared role set, don't assert drift
@@ -244,9 +245,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
         }
       }
     } catch {
+      checkedAll = false
       continue // best-effort: any unexpected error reading this item, don't assert drift
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

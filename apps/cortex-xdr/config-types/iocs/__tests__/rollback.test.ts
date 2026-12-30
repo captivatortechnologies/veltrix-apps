@@ -111,7 +111,7 @@ describe('cortex-xdr iocs rollback handler', () => {
 
       const deleted = callsTo(calls, DELETE)
       expect(deleted).toHaveLength(1)
-      expect(requestData(deleted[0])).toEqual({ indicators: [BAD_IP, 'evil.example'] })
+      expect(requestData(deleted[0])).toEqual({filters:[{field:'indicator',operator:'IN',value:[BAD_IP,'evil.example']}]})
       expect(result.message).toMatch(/0 restored, 2 deleted/)
     })
   })

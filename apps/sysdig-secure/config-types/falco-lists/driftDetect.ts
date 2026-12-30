@@ -14,9 +14,10 @@ import { findListByName, itemsOf, normalizeEnabled, splitItems } from './_shared
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const items = ctx.canvas.items ?? ctx.canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
   const built = buildSysdigClient(ctx.component?.hostname ?? null, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   for (const item of items) {
@@ -28,6 +29,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     try {
       live = findListByName(await client.listFalcoListsByName(name), name)
     } catch {
+      incomplete = true
       continue // best-effort: can't read this list, no drift asserted
     }
 
@@ -48,5 +50,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

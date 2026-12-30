@@ -1,6 +1,5 @@
 import type { DriftContext, DriftDiff, DriftResult } from '@veltrixsecops/app-sdk'
 import { buildGravityZoneClient } from '../../lib/gravityZone'
-import { getManagedEndpointDetails } from '../../lib/gravityZoneApi'
 import { extractPolicyAssignmentSpecs } from './_shared'
 
 /**
@@ -14,9 +13,10 @@ import { extractPolicyAssignmentSpecs } from './_shared'
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
   const built = buildGravityZoneClient(ctx.component.hostname, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const specs = extractPolicyAssignmentSpecs(ctx.deployedConfig).filter((s) => s.assignmentName)
@@ -25,8 +25,12 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   for (const spec of specs) {
     const missing: string[] = []
     for (const targetId of spec.targetIds) {
-      const details = await getManagedEndpointDetails(client, targetId)
-      if (!details) missing.push(targetId)
+      try {
+        const details = await client.call('network', 'getManagedEndpointDetails', { endpointId: targetId })
+        if (!details) missing.push(targetId)
+      } catch {
+        checkedAll = false
+      }
     }
     if (missing.length > 0) {
       diffs.push({
@@ -38,5 +42,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

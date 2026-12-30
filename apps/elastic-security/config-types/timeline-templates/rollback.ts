@@ -34,14 +34,21 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
 
       if (!entry.existed) {
         if (!entry.savedObjectId) {
+          // Never delete a replacement object found by name. Without the
+          // recorded object ID only confirmed absence counts as recovery.
+          if (await getTimelineTemplate(client, label)) {
+            throw new Error('Cannot safely undo template "' + label + '" without its saved object ID')
+          }
           reverted.push(label)
           continue
         }
         const res = await client.kibana('DELETE', '/api/timeline', { body: { savedObjectIds: [entry.savedObjectId] } })
-        if (!res.ok) {
+        if (res.status !== 404 && !res.ok) {
           throw new Error(`Failed to delete timeline template "${label}": ${elasticErrorMessage(res)}`)
         }
-      } else if (entry.prior) {
+      } else if (!entry.prior) {
+        throw new Error('Missing prior state for template "' + label + '"')
+      } else {
         // Re-fetch to get the CURRENT version token — the one captured before
         // deploy is now stale (deploy's own PATCH advanced it).
         const current = await getTimelineTemplate(client, label)
@@ -49,6 +56,9 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
           throw new Error(`Could not re-fetch timeline template "${label}" to restore it (it may have been deleted manually)`)
         }
 
+        if (!entry.savedObjectId || current.savedObjectId !== entry.savedObjectId) {
+          throw new Error('Cannot restore template "' + label + '" because its saved object ID changed')
+        }
         const priorVersion = current.templateTimelineVersion ?? entry.prior.templateTimelineVersion ?? 1
         const restoreBody = {
           ...buildTimelineBody(

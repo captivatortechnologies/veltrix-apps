@@ -1,4 +1,9 @@
-import type { PipelineContext, ValidationResult, ValidationError, ValidationWarning } from '@veltrixsecops/app-sdk'
+import type {
+  PipelineContext,
+  ValidationResult,
+  ValidationError,
+  ValidationWarning,
+} from '@veltrixsecops/app-sdk'
 import { CRITICALITIES, BU_FILTER_JSON_KEY } from './_shared'
 import { normalizeStringList } from '../../lib/reconcile'
 
@@ -27,9 +32,17 @@ export default async function validate(ctx: PipelineContext): Promise<Validation
     const deploymentStages = normalizeStringList(item.fields.deploymentStages)
 
     if (!name) {
-      errors.push({ field: `items[${i}].name`, message: 'Business unit name is required.', code: 'EMPTY_NAME' })
+      errors.push({
+        field: `items[${i}].name`,
+        message: 'Business unit name is required.',
+        code: 'EMPTY_NAME',
+      })
     } else if (seen.has(name)) {
-      warnings.push({ field: `items[${i}].name`, message: `Business unit name "${name}" is listed more than once; the last one wins.`, code: 'DUPLICATE_NAME' })
+      warnings.push({
+        field: `items[${i}].name`,
+        message: `Business unit name "${name}" is listed more than once; the last one wins.`,
+        code: 'DUPLICATE_NAME',
+      })
     } else {
       seen.add(name)
     }
@@ -42,23 +55,41 @@ export default async function validate(ctx: PipelineContext): Promise<Validation
       })
     }
 
-    if (filterType) {
-      if (!BU_FILTER_JSON_KEY[filterType]) {
-        errors.push({ field: `items[${i}].filterType`, message: `Unknown filter type "${filterType}".`, code: 'INVALID_FILTER_TYPE' })
+    if (!filterType) {
+      errors.push({
+        field: `items[${i}].filterType`,
+        message: 'Choose a scope for this business unit.',
+        code: 'SCOPE_REQUIRED',
+      })
+    } else {
+      if (!Object.prototype.hasOwnProperty.call(BU_FILTER_JSON_KEY, filterType)) {
+        errors.push({
+          field: `items[${i}].filterType`,
+          message: `Unknown filter type "${filterType}".`,
+          code: 'INVALID_FILTER_TYPE',
+        })
       } else if (filterValues.length === 0) {
         errors.push({
           field: `items[${i}].filterValues`,
-          message: 'Choose at least one value for the selected scope filter (or set the filter to "Org-wide").',
+          message: 'Choose at least one value for the selected scope filter.',
           code: 'EMPTY_FILTER_VALUES',
         })
       }
     }
 
     if (contactEmails.length > 2) {
-      errors.push({ field: `items[${i}].contactEmails`, message: 'Orca accepts at most 2 contact emails.', code: 'TOO_MANY_EMAILS' })
+      errors.push({
+        field: `items[${i}].contactEmails`,
+        message: 'Orca accepts at most 2 contact emails.',
+        code: 'TOO_MANY_EMAILS',
+      })
     }
     if (deploymentStages.length > 2) {
-      errors.push({ field: `items[${i}].deploymentStages`, message: 'Orca accepts at most 2 deployment stages.', code: 'TOO_MANY_STAGES' })
+      errors.push({
+        field: `items[${i}].deploymentStages`,
+        message: 'Orca accepts at most 2 deployment stages.',
+        code: 'TOO_MANY_STAGES',
+      })
     }
   })
 

@@ -14,7 +14,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildThehiveUrl(component, connectivity, connectivityProvider)
   const headers = buildAuthHeader(credential)
@@ -23,7 +23,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     live = organisationsFromList(await listOrganisations<Organisation>(base, headers))
   } catch {
-    return { hasDrift: false, diffs } // best-effort: can't read organisations, no drift asserted
+    return { hasDrift: false, diffs, checked: false } // best-effort: can't read organisations, no drift asserted
   }
 
   for (const item of items) {

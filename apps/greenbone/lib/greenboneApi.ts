@@ -229,7 +229,25 @@ export function parseRootAttributes(xml: string): Record<string, string> {
 export function parseGmpStatus(xml: string): GmpStatus {
   const a = parseRootAttributes(xml)
   const status = a.status ?? ''
-  return { status, statusText: a.status_text ?? '', ok: /^2/.test(status) }
+  return { status, statusText: a.status_text ?? '', ok: /^2[0-9]{2}$/.test(status) }
+}
+
+/** Do not turn a denied listing into an empty inventory and then create a duplicate. */
+export function checkGmpResponse(request: string, response: string): void {
+  const command = openingTag(request)?.name
+  if (!command || openingTag(response)?.name !== command + '_response') {
+    throw new GmpError('Unexpected GMP response for ' + (command ?? 'unknown command'))
+  }
+  // Write handlers need the status to interpret command-specific conflicts.
+  if (command.startsWith('get_')) {
+    const status = parseGmpStatus(response)
+    if (!status.ok) {
+      throw new GmpError(
+        command + ' failed with status ' + (status.status || 'missing'),
+        status.status, status.statusText,
+      )
+    }
+  }
 }
 
 /** The `id` attribute a create_* response carries for the new resource. */
@@ -793,7 +811,9 @@ export class GmpSession {
   /** Send one raw GMP command and return the raw XML response. */
   async send(xml: string): Promise<string> {
     this.socket.write(xml)
-    return readGmpResponse(this.socket, this.timeoutMs)
+    const response = await readGmpResponse(this.socket, this.timeoutMs)
+    checkGmpResponse(xml, response)
+    return response
   }
 
   /** Authenticate this connection. Throws GmpError on a non-2xx status. */

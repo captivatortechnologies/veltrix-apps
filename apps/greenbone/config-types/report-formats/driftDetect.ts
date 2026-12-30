@@ -14,10 +14,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!credential || !credential.username || !credential.password) return { hasDrift: false, diffs }
+  if (!credential || !credential.username || !credential.password) return { hasDrift: false, diffs, checked: false }
 
   const specs = extractSpecs(items).filter((s) => s.itemId && (s.reportFormatId || s.cloneFrom))
-  if (specs.length === 0) return { hasDrift: false, diffs }
+  if (specs.length === 0) return { hasDrift: false, diffs, checked: false }
 
   const prior = await loadPriorEntries(ctx.platform, canvas)
   const priorByItemId = new Map(prior.map((p) => [p.itemId, p]))
@@ -30,7 +30,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       async (session) => parseReportFormats(await session.send(buildGetReportFormatsCommand())),
     )
   } catch {
-    return { hasDrift: false, diffs: [{ field: 'greenbone', expected: 'reachable', actual: 'unreachable', severity: 'critical' }] }
+    return { hasDrift: false, diffs: [], checked: false }
   }
   const liveById = new Map(live.map((r) => [r.id, r]))
 

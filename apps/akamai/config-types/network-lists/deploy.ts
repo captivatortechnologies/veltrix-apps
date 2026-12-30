@@ -13,9 +13,7 @@ import { findList, listsFromResponse, readListFields, type NetworkList } from '.
  * uniqueId — so rollback can restore the prior content or delete the one we
  * created.
  *
- * NOTE: activating a network list (STAGING/PRODUCTION) is a SEPARATE step and is
- * OUT OF SCOPE for v0.1.0 — this manages list CONTENT only. A newly created list
- * is inactive, so rollback can safely delete it.
+ * Activation is separate. The API can refuse deletion of an activated list.
  */
 
 interface PriorEntry {
@@ -28,7 +26,9 @@ interface PriorEntry {
 async function listAll(client: AkamaiClient): Promise<NetworkList[]> {
   const res = await client.request('GET', NETWORK_LISTS_PATH, { query: { includeElements: true } })
   if (!res.ok) throw new Error(`GET ${NETWORK_LISTS_PATH} → HTTP ${res.status}: ${res.body.slice(0, 300)}`)
-  return listsFromResponse(parseJson<unknown>(res.body))
+  const payload = parseJson<{ networkLists?: NetworkList[] }>(res.body)
+  if (!Array.isArray(payload) && !Array.isArray(payload?.networkLists)) throw new Error('Could not read the network list collection.')
+  return listsFromResponse(payload)
 }
 
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {
@@ -42,6 +42,10 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   const applied: string[] = []
 
   try {
+    const names = items.map(item => readListFields(item.fields).name.toLowerCase())
+    if (!names.length || names.some(name => !name) || new Set(names).size !== names.length) {
+      throw new Error('Provide a unique name for each network list before deploying.')
+    }
     const live = await listAll(client)
 
     for (const item of items) {
@@ -50,6 +54,9 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 
       const existing = findList(live, fields.name)
 
+      if (existing && (!existing.uniqueId || !Number.isInteger(existing.syncPoint) || !Array.isArray(existing.list))) {
+        throw new Error('Missing network list identity, version or prior elements. Refresh the list before deploying.')
+      }
       if (existing && existing.uniqueId) {
         if (existing.type && existing.type !== fields.type) {
           throw new Error(
@@ -82,6 +89,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         if (!res.ok) throw new Error(`POST "${fields.name}" → HTTP ${res.status}: ${res.body.slice(0, 300)}`)
         const created = parseJson<NetworkList>(res.body)
         previous.push({ name: fields.name, uniqueId: created?.uniqueId ?? null, prior: null })
+        if (!created?.uniqueId) throw new Error('Creation returned no list ID. Verify the new list in Akamai before retrying.')
       }
       applied.push(fields.name)
     }

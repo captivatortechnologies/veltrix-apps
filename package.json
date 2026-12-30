@@ -7,12 +7,25 @@
     "validate": "node scripts/validate-app.mjs",
     "catalog": "node scripts/build-catalog.mjs",
     "test": "node scripts/test-apps.mjs",
+    "build:assurance": "node scripts/build-assurance.mjs",
+    "check:queue-recovery": "node scripts/check-queue-recovery.mjs",
+    "check:elastic-sandbox": "node scripts/check-elastic-sandbox.mjs",
+    "check:sonarqube-sandbox": "node scripts/check-sonarqube-sandbox.mjs",
+    "check:keycloak-sandbox": "node scripts/check-keycloak-sandbox.mjs",
+    "check:vault-sandbox": "node scripts/check-vault-sandbox.mjs",
+    "check:endpoints": "node scripts/check-endpoints.mjs",
+    "check:teleport-sandbox": "node scripts/check-teleport-sandbox.mjs",
+    "check:lifecycle": "node scripts/check-lifecycle.mjs",
+    "check:copilot": "node scripts/check-copilot.mjs",
+    "check:configuration-ui": "node scripts/check-configuration-ui.mjs",
     "check:pages": "node scripts/check-app-pages.mjs",
     "check:client-ui": "node scripts/check-client-ui.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.1",
-    "js-yaml": "^4.1.0"
+    "js-yaml": "^4.1.0",
+    "jsqr": "^1.4.0",
+    "pngjs": "^7.0.0"
   },
   "license": "Apache-2.0",
   "dependencies": {

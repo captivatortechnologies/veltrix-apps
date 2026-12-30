@@ -12,8 +12,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildFleetUrl(component, connectivity, connectivityProvider)
   const headers = buildAuthHeader(credential)
@@ -22,8 +23,13 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     const name = String(item.fields.name ?? '').trim()
     if (!name) continue
 
-    const live = await findQueryByName(base, headers, name)
-    if (!live) continue // best-effort: skip a query we can't read / that doesn't exist
+    let live
+    try { live = await findQueryByName(base, headers, name) }
+    catch { incomplete = true; continue }
+    if (!live) {
+      diffs.push({ field: name, expected: 'present', actual: 'missing', severity: 'warning' })
+      continue
+    }
 
     const expectedQuery = String(item.fields.query ?? '')
     if (live.query !== undefined && live.query !== expectedQuery) {
@@ -41,5 +47,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

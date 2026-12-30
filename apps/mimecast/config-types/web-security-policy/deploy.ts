@@ -1,12 +1,13 @@
-import type { DeployContext, DeployResult } from '@veltrixsecops/app-sdk'
+import type { PipelineContext, DeployContext, DeployResult } from '@veltrixsecops/app-sdk'
 import {
+  type MimecastClient,
   buildMimecastClient,
   mimecastErrorMessage,
   readMimecastSettings,
   resolveMimecastCredential,
   MISSING_CREDENTIAL_MESSAGE,
 } from '../../lib/mimecast'
-import {
+import validate, {
   extractWebSecurityPolicySpecs,
   urlIdentity,
   type LiveWebPolicy,
@@ -15,16 +16,17 @@ import {
 } from './validate'
 
 const CREATE = '/api/policy/webwhiteurl/create-policy-with-targets'
-const GET_ALL = '/api/policy/webwhiteurl/get-policies'
-const DELETE = '/api/policy/webwhiteurl/delete-policy'
+const GET_ONE = '/api/policy/webwhiteurl/get-policy-with-targets'
+const UPDATE = '/api/policy/webwhiteurl/update-policy-with-targets'
 
 export interface RollbackEntry {
   itemId?: string
   /** the policy description (its logical identity). */
   name: string
+  unchanged?: boolean
   existed: boolean
   id?: string
-  /** the create payload, so rollback can recreate the prior policy. */
+  /** the update payload, so rollback can recreate the prior policy. */
   prior?: Record<string, unknown>
 }
 
@@ -57,7 +59,8 @@ export function buildPayload(spec: WebSecurityPolicySpec): Record<string, unknow
 function targetValue(b?: TargetBlock): string {
   if (!b) return 'everyone'
   if (b.type === 'email_domain') return `email_domain:${(b.emailDomain ?? '').toLowerCase()}`
-  if (b.type === 'individual_email_address') return `individual_email_address:${(b.emailAddress ?? '').toLowerCase()}`
+  if (b.type === 'individual_email_address')
+    return `individual_email_address:${(b.emailAddress ?? '').toLowerCase()}`
   return b.type ?? 'everyone'
 }
 
@@ -67,50 +70,77 @@ function livePolicyDetail(live: LiveWebPolicy): { enabled: boolean; from?: Targe
 }
 
 function liveUrlSet(live: LiveWebPolicy): Set<string> {
-  return new Set((live.urls ?? []).map((u) => urlIdentity({ action: (u.action ?? '').toLowerCase(), type: (u.type ?? '').toLowerCase(), value: u.value ?? '' })))
+  return new Set(
+    (live.urls ?? []).map((u) =>
+      urlIdentity({
+        action: (u.action ?? '').toLowerCase(),
+        type: (u.type ?? '').toLowerCase(),
+        value: u.value ?? '',
+      }),
+    ),
+  )
 }
 
-/** Recreate a create payload from a live policy, so rollback can restore it. */
+/** Keep secure IDs stable when editing a policy or rolling an edit back. */
 export function snapshotLive(live: LiveWebPolicy): Record<string, unknown> {
-  const detail = livePolicyDetail(live)
+  const target = live.policies?.[0]
+  if (
+    !live.id ||
+    !live.description ||
+    !Array.isArray(live.urls) ||
+    live.policies?.length !== 1 ||
+    !target?.id ||
+    !target.policy?.from?.type ||
+    !target.policy.to?.type ||
+    typeof target.policy.enabled !== 'boolean'
+  )
+    throw Error('A complete single-target policy is required for a reversible update')
   return {
-    description: live.description ?? '',
-    urls: (live.urls ?? []).map((u) => ({ action: u.action, type: u.type, value: u.value })),
-    policies: [
-      {
-        description: live.description ?? '',
-        enabled: detail.enabled,
-        enforced: false,
-        override: false,
-        bidirectional: false,
-        from: detail.from ?? { type: 'everyone' },
-        to: detail.to ?? { type: 'everyone' },
-      },
-    ],
+    id: live.id,
+    description: live.description,
+    urls: live.urls.map(({ action, type, value }) => ({ action, type, value })),
+    policies: [{ ...target.policy, id: target.id }],
   }
 }
 
-/** Whether a live policy already equals the desired spec. */
-export function definitionEquals(live: LiveWebPolicy, spec: WebSecurityPolicySpec): boolean {
-  const detail = livePolicyDetail(live)
-  if (detail.enabled !== spec.enabled) return false
-  if (targetValue(detail.from) !== targetValue(buildTarget(spec.fromType, spec.fromValue) as TargetBlock)) return false
-  if (targetValue(detail.to) !== targetValue(buildTarget(spec.toType, spec.toValue) as TargetBlock)) return false
-  const liveUrls = liveUrlSet(live)
-  const desiredUrls = new Set(spec.urls.map((u: WebUrl) => urlIdentity(u)))
-  if (liveUrls.size !== desiredUrls.size) return false
-  for (const id of desiredUrls) if (!liveUrls.has(id)) return false
-  return true
+export async function savedPolicies(ctx: PipelineContext): Promise<RollbackEntry[]> {
+  const current = (ctx as { currentRollbackData?: unknown }).currentRollbackData
+  const prev = current !== undefined ? { rollbackData: current }
+    : await ctx.platform.getLatestDeployment(ctx.canvas.canvasId, { status: 'SUCCEEDED' })
+  if (!prev) return []
+  const entries = (prev.rollbackData as { entries?: RollbackEntry[] } | undefined)?.entries
+  if (!Array.isArray(entries) || entries.some((row) => !row?.id || !row.name))
+    throw Error('Missing secure policy IDs in the last deployment')
+  return entries
 }
 
-async function loadPriorEntries(ctx: DeployContext): Promise<RollbackEntry[]> {
-  try {
-    const prev = await ctx.platform.getLatestDeployment(ctx.canvas.canvasId, { status: 'SUCCEEDED' })
-    const data = prev?.rollbackData as { entries?: RollbackEntry[] } | undefined
-    return Array.isArray(data?.entries) ? (data!.entries as RollbackEntry[]) : []
-  } catch {
-    return []
-  }
+export function policyId(spec: WebSecurityPolicySpec, entries: RollbackEntry[]) {
+  const matches = entries.filter(
+    (e) =>
+      (spec.itemId && e.itemId === spec.itemId) || e.name.toLowerCase() === spec.description.toLowerCase(),
+  )
+  if (matches.length > 1 || (matches.length === 1 && spec.policyId && spec.policyId !== matches[0].id))
+    throw Error('Conflicting web policy identity')
+  return spec.policyId || matches[0]?.id
+}
+
+export async function readPolicy(client: MimecastClient, id: string) {
+  const res = await client.request(GET_ONE, { id })
+  if (!res.ok) throw Error('Web policy read failed: ' + mimecastErrorMessage(res))
+  const row = res.data[0] as LiveWebPolicy | undefined
+  if (res.data.length !== 1 || !row || row.id !== id)
+    throw Error('Mimecast did not return the requested policy')
+  snapshotLive(row)
+  return row
+}
+
+export async function savePolicy(client: MimecastClient, body: Record<string, unknown>) {
+  const res = await client.request(body.id ? UPDATE : CREATE, body, { retryTransport: false })
+  if (!res.ok) throw Error(mimecastErrorMessage(res))
+  const item = res.data[0] as { id?: string } | undefined
+  if (res.data.length !== 1 || !item?.id || (body.id && item.id !== body.id))
+    throw Error('Write could not be confirmed. Check the Mimecast policy ID before retrying.')
+  return item.id
 }
 
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {
@@ -118,76 +148,75 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   const cred = resolveMimecastCredential(ctx.credential, settings)
   if (!cred) return { success: false, message: MISSING_CREDENTIAL_MESSAGE }
   const client = buildMimecastClient(cred, settings)
-
-  const specs = extractWebSecurityPolicySpecs(ctx.canvas).filter((s) => s.description && s.urls.length > 0)
-
-  const listed = await client.request(GET_ALL, {})
-  if (!listed.ok) return { success: false, message: `Failed to list web security policies: ${mimecastErrorMessage(listed)}` }
-  const liveByDesc = new Map<string, LiveWebPolicy>()
-  for (const p of listed.data as LiveWebPolicy[]) {
-    const d = p.description
-    if (d) liveByDesc.set(d.toLowerCase(), p)
-  }
-
-  const prior = await loadPriorEntries(ctx)
-  const priorByDesc = new Map(prior.map((e) => [e.name.toLowerCase(), e]))
-
   const entries: RollbackEntry[] = []
-  const failures: string[] = []
-
-  for (const spec of specs) {
-    const key = spec.description.toLowerCase()
-    const live = liveByDesc.get(key) ?? null
-    const priorEntry = priorByDesc.get(key)
-
-    let existed: boolean
-    let priorSnap: Record<string, unknown> | undefined
-    if (priorEntry) {
-      existed = priorEntry.existed
-      priorSnap = priorEntry.prior
-    } else if (live) {
-      existed = true
-      priorSnap = snapshotLive(live)
-    } else {
-      existed = false
-      priorSnap = undefined
-    }
-
-    if (live?.id && definitionEquals(live, spec)) {
-      entries.push({ itemId: spec.itemId, name: spec.description, existed, id: live.id, prior: priorSnap })
-      continue
-    }
-
-    // create-policy-with-targets has no partial-update contract here — delete
-    // the old policy (if any) and recreate it to match the declared spec.
-    if (live?.id) {
-      const del = await client.request(DELETE, { id: live.id })
-      if (!del.ok) {
-        failures.push(`${spec.description}: ${mimecastErrorMessage(del)}`)
-        continue
+  try {
+    const specs = extractWebSecurityPolicySpecs(ctx.canvas)
+    if (!specs.length || !validate(ctx).valid)
+      throw Error('Resolve web security policy validation errors before deployment')
+    const previous = await savedPolicies(ctx)
+    const targets = specs.map((spec) => ({ spec, id: policyId(spec, previous) }))
+    const ids = targets.flatMap((t) => (t.id ? [t.id] : []))
+    if (new Set(ids).size !== ids.length) throw Error('Multiple items target the same web policy')
+    if (previous.some((e) => !ids.includes(e.id!)))
+      throw Error(
+        'A previously managed policy is missing. Restore its item or explicitly retire the policy before deploying.',
+      )
+    const prepared = []
+    for (const { spec, id } of targets) {
+      const live = id ? await readPolicy(client, id) : undefined
+      const body = buildPayload(spec)
+      const prior = live ? snapshotLive(live) : undefined
+      if (prior) {
+        body.id = id
+        const original = (prior.policies as Record<string, unknown>[])[0]
+        const desired = (body.policies as Record<string, unknown>[])[0]
+        body.policies = [
+          {
+            ...original,
+            description: desired.description,
+            enabled: desired.enabled,
+            from: desired.from,
+            to: desired.to,
+          },
+        ]
       }
+      prepared.push({ spec, live, body, prior })
     }
-    const resp = await client.request(CREATE, buildPayload(spec))
-    if (!resp.ok) {
-      failures.push(`${spec.description}: ${mimecastErrorMessage(resp)}`)
-      continue
+    for (const { spec, live, body, prior } of prepared) {
+      const unchanged = live && live.description === spec.description && definitionEquals(live, spec)
+      const id = unchanged ? live.id : await savePolicy(client, body)
+      entries.push({
+        itemId: spec.itemId,
+        name: spec.description,
+        id,
+        existed: !!live,
+        prior,
+        unchanged: !!unchanged,
+      })
     }
-    const created = resp.data[0] as { id?: string } | undefined
-    entries.push({ itemId: spec.itemId, name: spec.description, existed, id: created?.id, prior: priorSnap })
-  }
-
-  // Reconcile: delete policies THIS app created previously but no longer declares.
-  const declaredKeys = new Set(specs.map((s) => s.description.toLowerCase()))
-  const keptIds = new Set(entries.map((e) => e.id).filter(Boolean) as string[])
-  for (const p of prior) {
-    if (!p.existed && p.id && !keptIds.has(p.id) && !declaredKeys.has(p.name.toLowerCase())) {
-      const del = await client.request(DELETE, { id: p.id })
-      if (!del.ok) failures.push(`delete ${p.name}: ${mimecastErrorMessage(del)}`)
+    return {
+      success: true,
+      message: 'Verified or applied ' + entries.length + ' web policies',
+      rollbackData: { entries },
+    }
+  } catch (e) {
+    return {
+      success: false,
+      message: e instanceof Error ? e.message : 'Web policy deployment failed',
+      rollbackData: { entries },
     }
   }
-
-  if (failures.length) {
-    return { success: false, message: `Some web security policies failed: ${failures.join('; ')}`, rollbackData: { entries } }
-  }
-  return { success: true, message: `Deployed ${entries.length} web security policy(ies)`, rollbackData: { entries } }
+}
+export function definitionEquals(live: LiveWebPolicy, spec: WebSecurityPolicySpec): boolean {
+  const detail = livePolicyDetail(live)
+  if (detail.enabled !== spec.enabled) return false
+  if (targetValue(detail.from) !== targetValue(buildTarget(spec.fromType, spec.fromValue) as TargetBlock))
+    return false
+  if (targetValue(detail.to) !== targetValue(buildTarget(spec.toType, spec.toValue) as TargetBlock))
+    return false
+  const liveUrls = liveUrlSet(live)
+  const desiredUrls = new Set(spec.urls.map((u: WebUrl) => urlIdentity(u)))
+  if (liveUrls.size !== desiredUrls.size) return false
+  for (const id of desiredUrls) if (!liveUrls.has(id)) return false
+  return true
 }

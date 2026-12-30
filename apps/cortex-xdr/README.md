@@ -17,7 +17,7 @@ infrastructure. It writes only through the Cortex XDR / Cortex Platform APIs.
 | **Behavioral Indicators (BIOC)** | `bioc/get`, `bioc/insert`, `bioc/delete` | Name | Confirmed |
 | **Correlation Rules** | `correlations/get`, `correlations/insert`, `correlations/delete` | Name | Confirmed |
 | **Hash Exceptions** | `hash_exceptions/allowlist`, `hash_exceptions/blocklist` | SHA256 hash | Confirmed (add-only) |
-| **Endpoint Groups** | `endpoints/get_endpoint_groups` (read) + create/delete | Group name | Read real, write flagged |
+| **Endpoint Groups** | `endpoints/get_endpoint_groups` (read) + create/delete | Group name | Read and write unverified |
 | **Legacy Exceptions** | `legacy_exceptions/{fetch,add,edit,delete}` | Name | Confirmed (base license) |
 | **Prevention Profiles** | `endpoints/get_profiles` (read) + `profiles/prevention/{add,edit}` | Name | Confirmed (add + edit, no delete) |
 | **Agent Configuration Settings** | `configurations/agent/*` (9 GET/SET pairs) | Singleton | Confirmed |
@@ -32,16 +32,7 @@ endpoint: a single call inserts new items and updates existing ones by their
 server-assigned `rule_id` (looked up first via a list/filter read). Rollback
 restores prior bodies or deletes what was created.
 
-> **Re-verified against the full Cortex XDR public API (2026-08).** The write
-> surface has grown substantially since this app's first two releases —
-> **8 new configuration types** were added in v0.3.0 after auditing the current
-> "Cortex Platform" API documentation end to end (see **Coverage** below for
-> the complete endpoint-by-endpoint classification). **Alert exclusions**
-> (suppression) remain the one confirmed gap: Cortex XDR still documents **no**
-> public API for that specific console feature — that type ships the authoring
-> surface with every endpoint FLAGGED, unchanged from prior releases. Alert
-> **routing** (as opposed to suppression) IS fully documented and implemented
-> as **Alert Notification Rules**.
+> **Verification gaps.** The endpoint group and alert exclusion list operations do not match the current public reference. Verify support on a test tenant before attempting changes. The asset group connectivity check and alert notification rules cover different operations.
 
 > **Endpoint / field verification.** Every new endpoint path, request envelope
 > and field name is marked `VERIFY against live Cortex XDR` in the code.
@@ -99,7 +90,7 @@ credential:
    your tenant API FQDN (Copy URL) and attach the credential. The Connections page
    does both when you save a connection.
 4. **Connections** — use the app's Connections page to verify the tenant FQDN +
-   key with a live probe (`POST /public_api/v1/endpoints/get_endpoint_groups/`).
+   key with a live probe (`POST /public_api/v1/asset-groups`).
 
 ## Configuration notes
 
@@ -128,9 +119,8 @@ credential:
   **add-only** — there is no list/remove endpoint — so drift is not asserted and
   rollback cannot auto-remove (it reports what was added for manual removal).
 - **Endpoint Groups** — the `name` is the identity; `group_type` is `static` or
-  `dynamic`; `filter` is a JSON membership object for dynamic groups. Listing is a
-  real endpoint (`endpoints/get_endpoint_groups`, the health probe) so drift +
-  health work; create/delete are best-effort against FLAGGED, unverified paths.
+  `dynamic`; `filter` is a JSON membership object for dynamic groups. List, create and delete routes require
+  tenant verification. The asset group health check cannot establish support for these operations.
 - **Legacy Exceptions** — the `name` (`rule_name`) is the identity; `module` is a
   numeric module id (look it up via `legacy_exceptions/get_modules` or the
   console); `platform`/`status`/`scope` are constrained enums; `conditions` is a
@@ -192,9 +182,7 @@ credential:
 ## Limitations
 
 - **Standard auth only** (Advanced HMAC signing is a documented seam).
-- **Alert exclusions (suppression) remain unimplementable against a real
-  endpoint.** Every other configuration type in this app now targets a
-  confirmed public API — see Coverage below.
+- **Endpoint groups and alert exclusions need tenant verification.** Both list operations are unconfirmed. Incomplete or ambiguous lists block deployment and leave drift unchecked.
 - **`/platform/*` auth is inferred, not directly confirmed.** External
   Applications and Alert Notification Rules reuse this app's Standard API-key
   headers; Cortex's own published fragments for these two endpoint families
@@ -234,11 +222,11 @@ below as **managed** (a config type in this app writes it), or **excluded**
 
 | Configuration type | API operations |
 | --- | --- |
-| Threat Indicators (IOCs) | `indicators/{insert_jsons,get_changes,delete}` |
+| Threat Indicators (IOCs) | `indicators/{insert_jsons,get,delete}` |
 | Behavioral Indicators (BIOC) | `bioc/{get,insert,delete}` |
 | Correlation Rules | `correlations/{get,insert,delete}` |
 | Hash Exceptions | `hash_exceptions/{allowlist,blocklist}` (add-only, no read/delete documented) |
-| Endpoint Groups | `endpoints/get_endpoint_groups` (real) + `endpoints/{create,delete}_endpoint_group` (flagged, unverified) |
+| Endpoint Groups | `endpoints/get_endpoint_groups` (unverified) + `endpoints/{create,delete}_endpoint_group` (flagged, unverified) |
 | Legacy Exceptions | `legacy_exceptions/{fetch,add,edit,delete,get_modules}` |
 | Prevention Profiles | `endpoints/get_profiles` (read) + `profiles/prevention/{add,edit,get_modules}` (add/edit only — no delete) |
 | Agent Configuration Settings | `configurations/agent/{content_management,agent_status,auto_upgrade,wildfire_analysis,informative_btp_issues,cortex_xdr_log_collection,action_center_expiration,critical_environment_versions,advanced_analysis,endpoint_administration_cleanup}` (+ `/set` on each) |

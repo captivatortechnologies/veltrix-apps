@@ -285,6 +285,8 @@ export interface IdentityBroker {
 // --- Handler contexts ---
 
 export interface PipelineContext {
+  /** This target's latest deploy result during health checks or subsequent canary stages. */
+  currentRollbackData?: unknown
   appId: string
   customerId: string
   configTypeId: string

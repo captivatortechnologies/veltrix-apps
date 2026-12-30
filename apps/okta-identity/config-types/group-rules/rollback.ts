@@ -40,7 +40,7 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
       if (entry.action === 'created') {
         // Deploy created this rule — remove it entirely.
         if (entry.liveId) {
-          await deleteGroupRule(client, entry.liveId, label)
+          await deleteGroupRule(client, entry.liveId, label, entry.removeAssignedUsers === true)
         }
       } else if (entry.action === 'updated') {
         // Deploy updated this rule in place — restore the captured prior body,

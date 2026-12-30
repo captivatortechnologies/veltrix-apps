@@ -91,7 +91,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       }`,
       artifacts: { baseUrl, deployedUserTypes: deployed },
       // Partial rollback data lets the platform revert what was already applied.
-      rollbackData: { previousState: rollbackState, createdIds },
+      rollbackData: rollbackState.length ? { previousState: rollbackState, createdIds } : undefined,
     }
   }
 }

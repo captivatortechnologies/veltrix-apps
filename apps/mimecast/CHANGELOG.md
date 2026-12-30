@@ -8,6 +8,12 @@ All notable changes to this app are documented here. This project adheres to
 > changed without a matching `## <version>` heading here. Keep `package.json`
 > `version` equal to `manifest.yaml` `version`.
 
+## [0.8.0] - 2026-12-29
+
+- Reuse IDs returned by the current target before the deployment is marked successful.
+
+- Read and update Web Security policies by secure ID. Existing policies need their ID on first adoption. Reject incomplete reads and avoid replaying uncertain creates.
+
 ## 0.7.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

@@ -14,9 +14,7 @@ test('vqlJson wraps an object as parse_json(data=<json>)', () => {
 
 test('vqlJson escapes single quotes inside the JSON payload', () => {
   const vql = vqlJson({ note: "o'brien" })
-  // The JSON itself contains no single quote issue (JSON uses double quotes),
-  // but vqlQuote must still safely wrap whatever JSON.stringify produces.
-  assert.match(vql, /^parse_json\(data='.*'\)$/)
+  assert.ok(vql.includes("o\\'brien"))
 })
 
 test('vqlJson round-trips through JSON.parse for a representative dict', () => {
@@ -24,9 +22,7 @@ test('vqlJson round-trips through JSON.parse for a representative dict', () => {
   const vql = vqlJson(value)
   const match = /^parse_json\(data='(.*)'\)$/s.exec(vql)
   assert.ok(match)
-  // Undo the VQL '' escaping this module applies to reconstruct the raw JSON.
-  const raw = match![1].replace(/''/g, "'")
-  assert.deepEqual(JSON.parse(raw), value)
+  assert.deepEqual(JSON.parse(match![1]), value)
 })
 
 test('vqlJson handles arrays and primitives, not just objects', () => {

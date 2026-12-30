@@ -45,7 +45,7 @@ export const Tabs: React.FC<TabsProps> = (props) => {
 
   return (
     <div className={className} style={fallbackNote}>
-      <div role="tablist" style={{ display: 'flex', gap: 4, borderBottom: '1px solid #d1d5db' }}>
+      <div role="tablist" style={{ display: 'flex', gap: 4, flexWrap: 'wrap', borderBottom: '1px solid currentColor' }}>
         {tabs.map((tab, index) => (
           <button
             key={tab.key ?? index}
@@ -58,6 +58,7 @@ export const Tabs: React.FC<TabsProps> = (props) => {
               padding: '6px 12px',
               border: 'none',
               borderBottom: index === currentIndex ? '2px solid currentColor' : '2px solid transparent',
+              color: 'inherit',
               background: 'transparent',
               cursor: tab.disabled ? 'not-allowed' : 'pointer',
               fontWeight: index === currentIndex ? 600 : 400,

@@ -1,5 +1,11 @@
 import type { DeployContext, DeployResult } from '@veltrixsecops/app-sdk'
-import { buildDarktraceUrl, darktraceAuthFrom, dtGetJson, dtPostJson, type DarktraceAuth } from '../../lib/darktraceApi'
+import {
+  buildDarktraceUrl,
+  darktraceAuthFrom,
+  dtGetJson,
+  dtPostJson,
+  type DarktraceAuth,
+} from '../../lib/darktraceApi'
 import { buildAddBody, entriesFromList, findEntry, normalizeEntry, type IntelfeedEntry } from './_shared'
 
 /**
@@ -17,13 +23,9 @@ import { buildAddBody, entriesFromList, findEntry, normalizeEntry, type Intelfee
  * Darktrace.
  */
 
-/** Read every live watched entry (best-effort) for identity matching + rollback. */
+/** Read every live watched entry for identity matching + rollback. */
 async function listEntries(base: string, auth: DarktraceAuth): Promise<IntelfeedEntry[]> {
-  try {
-    return entriesFromList(await dtGetJson<unknown>(base, '/intelfeed', { fulldetails: true }, auth))
-  } catch {
-    return []
-  }
+  return entriesFromList(await dtGetJson<unknown>(base, '/intelfeed', { fulldetails: true }, auth))
 }
 
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {
@@ -32,7 +34,10 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 
   const auth = darktraceAuthFrom(credential)
   if (!auth) {
-    return { success: false, message: 'Missing Darktrace API token pair (public + private) for intel-feed deployment' }
+    return {
+      success: false,
+      message: 'Missing Darktrace API token pair (public + private) for intel-feed deployment',
+    }
   }
 
   const base = buildDarktraceUrl(component, connectivity, connectivityProvider)
@@ -44,9 +49,11 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   try {
     const live = await listEntries(base, auth)
 
+    const seen = new Set<string>()
     for (const item of items) {
       const entry = normalizeEntry(item.fields.entry)
-      if (!entry) continue
+      if (!entry || seen.has(entry.toLowerCase())) continue
+      seen.add(entry.toLowerCase())
 
       if (findEntry(live, entry)) {
         skipped++ // already watched — idempotent no-op, not ours to roll back

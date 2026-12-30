@@ -1,5 +1,5 @@
 import type { RollbackContext, RollbackResult } from '@veltrixsecops/app-sdk'
-import { buildClient, vqlTimeoutMs, userGrantVQL, userGrantPolicyVQL, userDeleteVQL, buildPolicyDelta } from './_shared'
+import { buildClient, vqlTimeoutMs, userGrantVQL, userGrantPolicyVQL, userDeleteVQL, buildPolicyDelta, readUsers, findUser, GUI_USERS_VQL } from './_shared'
 import type { UserRollbackEntry } from './deploy'
 
 /**
@@ -40,10 +40,20 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
   let skipped = 0
   let policyRestored = 0
   try {
-    for (const { name, existed, roles, permissions, desiredPermissions } of previous) {
+    for (const { name, existed, roles, permissions, desiredPermissions, appliedRoles } of previous) {
       if (!name) continue
       if (!existed) {
+        // Older rollback records have no evidence of which roles were deployed.
+        const lookup = async () => findUser(readUsers(await client.runVQL(GUI_USERS_VQL, { timeoutMs })), name)
+        const current = await lookup()
+        if (!current) continue
+        const same = (a: string[], b: string[]) => a.length === b.length && a.every((v) => b.includes(v))
+        if (!appliedRoles?.length || current.name !== name || !same(current.roles, appliedRoles)
+          || !current.permissions || !same(current.permissions, desiredPermissions)) {
+          return { success: false, message: 'User access changed or could not be verified. Review before removal.' }
+        }
         await client.runVQL(userDeleteVQL(name), { timeoutMs })
+        if (await lookup()) return { success: false, message: 'User removal could not be verified.' }
         deleted++
         continue
       }
@@ -61,7 +71,7 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
       }
     }
     return {
-      success: true,
+      success: skipped === 0,
       message: `Rolled back users: ${deleted} deleted, ${restored} role-restored, ${skipped} skipped (prior roles unknown), ${policyRestored} custom-permission-restored.`,
     }
   } catch (error) {

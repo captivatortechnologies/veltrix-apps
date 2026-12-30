@@ -16,11 +16,7 @@ import { buildEventDefinitionEntity, eventDefinitionsFromList, findEventDefiniti
  * config or delete the one we created.
  */
 async function listEventDefinitions(base: string, headers: Record<string, string>): Promise<GraylogEventDefinition[]> {
-  try {
-    return eventDefinitionsFromList(await getJson<unknown>(`${base}/api/events/definitions`, headers))
-  } catch {
-    return []
-  }
+  return eventDefinitionsFromList(await getJson<unknown>(`${base}/api/events/definitions`, headers))
 }
 
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {

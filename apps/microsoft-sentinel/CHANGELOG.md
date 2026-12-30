@@ -3,6 +3,10 @@
 All notable changes to the Microsoft Sentinel app are documented here. This
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## 1.5.1 — 2026-12-28
+
+Use SecurityInsights 2025-09-01 for stable resources and 2025-10-01-preview for NRT analytics and product settings.
+
 ## 1.5.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

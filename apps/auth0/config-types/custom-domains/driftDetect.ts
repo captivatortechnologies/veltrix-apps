@@ -23,7 +23,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const diffs: DriftDiff[] = []
 
   const creds = resolveClientCredentials(credential)
-  if (!creds) return { hasDrift: false, diffs }
+  if (!creds) return { hasDrift: false, diffs, checked: false }
 
   const domainHost = resolveDomain(component, connectivity, connectivityProvider)
   const base = buildApiBase(domainHost)
@@ -34,7 +34,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     const list = await getJson<Auth0CustomDomain[]>(`${base}/custom-domains`, accessToken)
     live = Array.isArray(list) ? list : []
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   for (const item of items) {

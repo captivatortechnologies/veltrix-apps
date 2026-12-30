@@ -14,7 +14,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const item = items[0]
   if (!item) return { hasDrift: false, diffs }
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildVectraApiBase(component, connectivity, connectivityProvider)
   const headers = buildAuthHeader(credential)
@@ -23,7 +23,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     live = stateFromGet(await getJson<unknown>(`${base}/settings/internal_network`, headers))
   } catch {
-    return { hasDrift: false, diffs } // best-effort: can't read settings, no drift asserted
+    return { hasDrift: false, diffs, checked: false } // best-effort: can't read settings, no drift asserted
   }
 
   const desired = buildDesiredState(item.fields)

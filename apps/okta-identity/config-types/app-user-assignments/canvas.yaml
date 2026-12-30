@@ -1,0 +1,26 @@
+id: okta-identity-app-user-assignments
+name: Direct app assignments
+toolType: okta-identity
+entityType: app-user-assignments
+description: Assign users directly without changing group-derived access.
+item:
+  label: Link
+  identityField: userId
+  repeatable: true
+  minItems: 1
+  maxItems: 50
+  groups:
+    - name: Application access
+      icon: users
+      description: Assign users directly without changing group-derived access. Existing links are preserved during rollback.
+      fields:
+        - key: appId
+          label: Application
+          fieldType: remote-select
+          optionsSource: apps
+          required: true
+        - key: userId
+          label: User
+          fieldType: remote-select
+          optionsSource: users
+          required: true

@@ -1,3 +1,4 @@
+import { METHODS } from './validate'
 import type { RollbackContext, RollbackResult } from '@veltrixsecops/app-sdk'
 import {
   buildIscClient,
@@ -8,7 +9,7 @@ import {
 } from '../../lib/isc'
 import type { RollbackEntry } from './deploy'
 
-const deletePath = (method: string): string => `/v3/mfa/${method}/config/delete`
+const deletePath = (method: string): string => `/v3/mfa/${method}/delete`
 
 export default async function rollback(ctx: RollbackContext): Promise<RollbackResult> {
   const settings = readIscSettings(ctx.settings)
@@ -25,7 +26,11 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
   for (const e of entries) {
     // Only disable a method the app enabled that was previously disabled — a
     // pre-enabled method's prior secret cannot be restored, so it is left as-is.
-    if (!e.priorEnabled) {
+    if (!METHODS.some(method => method === e.method) || typeof e.priorEnabled !== 'boolean') {
+      failures.push('Invalid MFA snapshot')
+      continue
+    }
+    if (e.priorEnabled === false) {
       const resp = await client.delete(deletePath(e.method))
       if (!resp.ok && resp.status !== 404) failures.push(`disable ${e.method}: ${iscErrorMessage(resp)}`)
       else disabled++

@@ -3,6 +3,18 @@
 All notable changes to the Okta app are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## 1.14.0 — 2026-12-29
+
+- Stage inactive Group Push mappings to existing destination groups. Rollback preserves downstream groups.
+- Add direct user assignments and read-only OAuth app grants with ownership-aware rollback, health and drift checks.
+- Support app sign-in and profile enrollment policy types. Keep inactive policies inactive at creation.
+- Retain only public OAuth client IDs in deployment artifacts.
+
+## 1.13.1 — 2026-12-29
+
+- Read every group membership page for deployment, drift detection and rollback. Reject incomplete collections and unsafe pagination links.
+- Require an HTTPS org URL and a valid Okta organization response for connection tests.
+
 ## 1.13.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

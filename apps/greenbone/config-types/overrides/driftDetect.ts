@@ -16,7 +16,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!credential || !credential.username || !credential.password) return { hasDrift: false, diffs }
+  if (!credential || !credential.username || !credential.password) return { hasDrift: false, diffs, checked: false }
 
   const specs = extractSpecs(items).filter((s) => s.itemId && s.text && s.nvtOid)
   if (specs.length === 0) return { hasDrift: false, diffs }

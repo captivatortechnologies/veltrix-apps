@@ -5,9 +5,7 @@ import type { FleetQuery } from './_shared'
 /**
  * Undo a saved-query deploy from rollbackData.previous (written by deploy()): for
  * each entry, PATCH the prior query fields back, or DELETE the query we created
- * (its prior body was null). Applied over the Fleet REST API. Delete-by-name uses
- * DELETE /api/v1/fleet/queries/{name} — verify against a live Fleet (fleetdm)
- * instance.
+ * (its prior body was null). Applied over the Fleet REST API. Delete only by the report ID returned at creation.
  */
 function priorBody(q: FleetQuery): Record<string, unknown> {
   return {
@@ -22,7 +20,7 @@ function priorBody(q: FleetQuery): Record<string, unknown> {
 
 export default async function rollback(ctx: RollbackContext): Promise<RollbackResult> {
   const { component, credential, connectivity, connectivityProvider } = ctx
-  const data = (ctx.rollbackData ?? {}) as { previous?: Array<{ name: string; query: FleetQuery | null }> }
+  const data = (ctx.rollbackData ?? {}) as { previous?: Array<{ name: string; query: FleetQuery | null; createdId?: number }> }
   const previous = data.previous ?? []
   if (previous.length === 0) return { success: true, message: 'Nothing to roll back.' }
 
@@ -36,12 +34,13 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
   let restored = 0
   let deleted = 0
   try {
-    for (const { name, query } of previous) {
+    for (const { name, query, createdId } of [...previous].reverse()) {
       if (query) {
-        await sendJson('PATCH', `${base}${FLEET_API_BASE}/queries/${query.id}`, headers, priorBody(query))
+        await sendJson('PATCH', `${base}${FLEET_API_BASE}/reports/${query.id}`, headers, priorBody(query))
         restored++
       } else {
-        await sendJson('DELETE', `${base}${FLEET_API_BASE}/queries/${encodeURIComponent(name)}`, headers)
+        if (!createdId || !Number.isSafeInteger(createdId)) throw new Error('Missing created report ID.')
+        await sendJson('DELETE', `${base}${FLEET_API_BASE}/reports/${createdId}`, headers)
         deleted++
       }
     }

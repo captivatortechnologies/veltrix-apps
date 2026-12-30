@@ -55,7 +55,7 @@ describe('behavior-rules healthCheck', () => {
   })
 
   it('probes the org with the SSWS token before checking any behavior', async () => {
-    await withFetch([ok({ companyName: 'Acme' }), ok([LIVE])], async (calls) => {
+    await withFetch([ok({ id: 'org1', companyName: 'Acme' }), ok([LIVE])], async (calls) => {
       await healthCheck(healthContext({ sections: [behavior('Impossible travel')] }))
 
       expect(calls[0].path).toBe('/org')
@@ -101,7 +101,7 @@ describe('behavior-rules healthCheck', () => {
   it('passes a check per declared behavior and scores 100 when all are present', async () => {
     const result = await withFetch(
       [
-        ok({ companyName: 'Acme' }),
+        ok({ id: 'org1', companyName: 'Acme' }),
         ok([LIVE]),
         ok([{ id: 'beh-2', name: 'New device', type: 'ANOMALOUS_DEVICE', status: 'ACTIVE' }]),
       ],
@@ -122,7 +122,7 @@ describe('behavior-rules healthCheck', () => {
 
   it('fails the check for a declared behavior that no longer exists in the org', async () => {
     const result = await withFetch(
-      [ok({ companyName: 'Acme' }), ok([LIVE]), EMPTY_LIST],
+      [ok({ id: 'org1', companyName: 'Acme' }), ok([LIVE]), EMPTY_LIST],
       async () =>
         healthCheck(
           healthContext({
@@ -141,7 +141,7 @@ describe('behavior-rules healthCheck', () => {
 
   it('turns a per-behavior lookup error into a failed check instead of throwing', async () => {
     const result = await withFetch(
-      [ok({ companyName: 'Acme' }), apiError('Insufficient permissions', 403)],
+      [ok({ id: 'org1', companyName: 'Acme' }), apiError('Insufficient permissions', 403)],
       async () => healthCheck(healthContext({ sections: [behavior('Impossible travel')] })),
     )
 
@@ -153,7 +153,7 @@ describe('behavior-rules healthCheck', () => {
 
   it('does not accept a case-variant name as the declared behavior', async () => {
     const result = await withFetch(
-      [ok({ companyName: 'Acme' }), ok([{ ...LIVE, name: 'impossible travel' }])],
+      [ok({ id: 'org1', companyName: 'Acme' }), ok([{ ...LIVE, name: 'impossible travel' }])],
       async () => healthCheck(healthContext({ sections: [behavior('Impossible travel')] })),
     )
 
@@ -161,7 +161,7 @@ describe('behavior-rules healthCheck', () => {
   })
 
   it('is healthy with just the org probe when the canvas declares no behaviors', async () => {
-    const result = await withFetch([ok({ companyName: 'Acme' })], async (calls) => {
+    const result = await withFetch([ok({ id: 'org1', companyName: 'Acme' })], async (calls) => {
       const res = await healthCheck(healthContext({ sections: [] }))
       expect(calls).toHaveLength(1)
       return res
@@ -173,7 +173,7 @@ describe('behavior-rules healthCheck', () => {
   })
 
   it('skips a section with no name or type', async () => {
-    const result = await withFetch([ok({ companyName: 'Acme' })], async (calls) => {
+    const result = await withFetch([ok({ id: 'org1', companyName: 'Acme' })], async (calls) => {
       const res = await healthCheck(
         healthContext({ sections: [{ name: 'Blank', fields: { type: '', name: '' } }] }),
       )

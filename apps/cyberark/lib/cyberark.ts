@@ -4,12 +4,12 @@
 // The PVWA REST API lives on the self-hosted PVWA web server:
 //   https://<pvwa-host>/PasswordVault/API/
 // Auth is a two-step *logon flow* (there is no static API key):
-//   1. POST /PasswordVault/API/auth/{method}/Logon  (method ∈ CyberArk|LDAP|RADIUS)
+//   1. POST /PasswordVault/API/Auth/{method}/Logon  (method ∈ CyberArk|LDAP|RADIUS)
 //      body { username, password, concurrentSession: true }
 //      → the response body is a BARE JSON STRING: the session token.
 //   2. Send that token as the RAW `Authorization: <token>` header (NO "Bearer"
 //      prefix) on every subsequent call.
-//   3. POST /PasswordVault/API/auth/Logoff  releases the session.
+//   3. POST /PasswordVault/API/Auth/Logoff  releases the session.
 //
 // This client performs the Logon lazily on the first request, caches the token,
 // and reuses it for the rest of the handler invocation. Collection endpoints
@@ -152,6 +152,7 @@ export class CyberArkClient {
     try {
       const res = await fetch(url.toString(), {
         method,
+        redirect: 'error',
         headers,
         body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
         signal: controller.signal,
@@ -170,7 +171,7 @@ export class CyberArkClient {
    */
   async ensureSession(): Promise<{ ok: boolean; error: string | null }> {
     if (this.token) return { ok: true, error: null }
-    const res = await this.fetchRaw('POST', `/auth/${this.authMethod}/Logon`, {
+    const res = await this.fetchRaw('POST', `/Auth/${this.authMethod}/Logon`, {
       auth: false,
       body: {
         username: this.credentials.username,
@@ -239,20 +240,28 @@ export class CyberArkClient {
       if (!res.ok) return { ok: false, items, status: res.status, body: res.body }
       const parsed = parseJson<CyberArkCollection<T>>(res.body)
       const value = parsed?.value
-      if (Array.isArray(value)) items.push(...value)
-      const returned = Array.isArray(value) ? value.length : 0
+      const invalid = { ok: false, items: [] as T[], status: res.status, body: 'Invalid or incomplete PVWA collection' }
+      if (!Array.isArray(value) || value.some(item => !item || typeof item !== 'object' || Array.isArray(item))) return invalid
       const total = parsed?.count
-      offset += returned
-      if (returned === 0 || returned < PAGE_LIMIT || (typeof total === 'number' && offset >= total)) break
+      if (total != null && (!Number.isSafeInteger(total) || total < 0)) return invalid
+      const more = parsed?.nextLink
+      if (more != null && typeof more !== 'string') return invalid
+      items.push(...value)
+      offset += value.length
+      // A nextLink may accompany a short server-limited page. Never follow a vendor URL
+      // with the session token. Advance on the original endpoint by the actual row count.
+      if (!more && (typeof total === 'number' ? offset >= total : value.length < PAGE_LIMIT))
+        return { ok: true, items, status: lastStatus, body: lastBody }
+      if (!value.length) return invalid
     }
-    return { ok: true, items, status: lastStatus, body: lastBody }
+    return { ok: false, items: [], status: lastStatus, body: 'PVWA pagination limit reached' }
   }
 
   /** Release the session. Best-effort: swallows any error (never throws). */
   async logoff(): Promise<void> {
     if (!this.token) return
     try {
-      await this.fetchRaw('POST', '/auth/Logoff', { auth: true })
+      await this.fetchRaw('POST', '/Auth/Logoff', { auth: true })
     } catch {
       // Ignore — the session will time out on its own.
     } finally {
@@ -385,7 +394,7 @@ export function encodeSafeUrlId(safeUrlIdOrName: string): string {
  * rather than the Gen2 `value` collection envelope — e.g. Platforms responses use
  * `{ "Platforms": [...], "Total": n }` and onboarding rules use
  * `{ "AutomaticOnboardingRules": [...], "Total": n }`. Returns the first matching
- * array, or [] on a missing key / malformed body (never throws). A bare top-level
+ * array. Missing keys and incomplete responses must block reconciliation. A bare top-level
  * array (some classic Web Services endpoints, e.g. Applications, respond this way
  * on certain PVWA builds) is also accepted directly, ahead of the named-key check.
  * These endpoints are not offset/limit paginated, so a single request returns the
@@ -394,13 +403,17 @@ export function encodeSafeUrlId(safeUrlIdOrName: string): string {
 export function parseCollectionArray<T = unknown>(body: string, keys: string[]): T[] {
   const parsed = parseJson<unknown>(body)
   if (Array.isArray(parsed)) return parsed as T[]
-  if (!parsed || typeof parsed !== 'object') return []
-  const record = parsed as Record<string, unknown>
-  for (const key of keys) {
-    const value = record[key]
-    if (Array.isArray(value)) return value as T[]
+  if (parsed && typeof parsed === 'object') {
+    const record = parsed as Record<string, unknown>
+    const total = record.Total ?? record.total ?? record.count
+    for (const key of keys) {
+      const value = record[key]
+      if (!Array.isArray(value)) continue
+      if (record.nextLink || (total != null && total !== value.length)) break
+      return value as T[]
+    }
   }
-  return []
+  throw Error('Invalid or incomplete PVWA collection.')
 }
 
 /**

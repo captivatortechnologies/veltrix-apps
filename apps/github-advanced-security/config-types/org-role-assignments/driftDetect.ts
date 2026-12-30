@@ -13,9 +13,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, settings, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
   const built = buildGithubClient(component.hostname, credential, settings ?? {})
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const roleListCache = new Map<string, OrgRole[] | null>()
@@ -31,7 +32,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       roleListCache.set(desired.org, res.ok ? parseJson<OrgRole[]>(res.body) ?? [] : null)
     }
     const roles = roleListCache.get(desired.org)
-    if (roles == null) continue
+    if (roles == null) { checkedAll = false; continue }
 
     const role = findRoleByName(roles, desired.roleName)
     if (!role?.id) continue // role no longer exists — nothing meaningful to diff
@@ -42,12 +43,12 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       teamListCache.set(teamCacheKey, res.ok ? parseJson<OrgRoleTeam[]>(res.body) ?? [] : null)
     }
     const teams = teamListCache.get(teamCacheKey)
-    if (teams == null) continue
+    if (teams == null) { checkedAll = false; continue }
 
     if (!teamIsAssigned(teams, desired.team)) {
       diffs.push({ field: `${fullName}.assigned`, expected: true, actual: false, severity: 'warning' })
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

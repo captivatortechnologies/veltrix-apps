@@ -166,22 +166,23 @@ export class InsightIDRClient {
   ): Promise<{ ok: boolean; items: T[]; status: number; body: string }> {
     const items: T[] = []
     let position: string | undefined
-    let lastStatus = 0
-    let lastBody = ''
+    const seen = new Set<string>()
     const maxPages = 200
     for (let page = 0; page < maxPages; page++) {
       const res = await this.request('GET', path, { query: { ...query, size: PAGE_SIZE, position } })
-      lastStatus = res.status
-      lastBody = res.body
       if (!res.ok) return { ok: false, items, status: res.status, body: res.body }
       const envelope = parseJson<CursorCollection<T>>(res.body)
       const data = envelope?.data
-      if (Array.isArray(data)) items.push(...data)
+      if (!Array.isArray(data)) throw new Error('Invalid InsightIDR collection response')
+      items.push(...data)
       const next = envelope?.position
-      if (!next || !Array.isArray(data) || data.length === 0) break
+      if (next == null) return { ok: true, items, status: res.status, body: res.body }
+      if (typeof next !== 'string' || !next.trim() || seen.has(next))
+        throw new Error('Invalid or repeated InsightIDR cursor')
+      seen.add(next)
       position = next
     }
-    return { ok: true, items, status: lastStatus, body: lastBody }
+    throw new Error('Incomplete InsightIDR listing after 200 pages')
   }
 }
 

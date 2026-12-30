@@ -30,7 +30,10 @@ export function OnboardingDialog({ controller, environments, namePlaceholder }: 
       onSubmit={controller.submit}
       submitText="Continue"
       isSubmitting={controller.submitting}
-      submitDisabled={!controller.name.trim() || !controller.environmentId}
+      submitDisabled={
+        !controller.name.trim() || !controller.environmentId ||
+        descriptor.requiredSettings.some(key => !controller.settings[key]?.trim())
+      }
       error={controller.error}
       size="md"
     >

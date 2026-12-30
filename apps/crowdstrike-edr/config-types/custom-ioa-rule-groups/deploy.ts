@@ -52,7 +52,7 @@ const DEPLOY_COMMENT = 'Managed by Veltrix (crowdstrike-edr app)'
  * The rule group is on the /ioarules/ service, not the /policy/entities/*
  * family, so this writes its own find/CRUD rather than using the policy
  * adapter. For each declared rule group:
- *   - GET   /ioarules/combined/rule-groups/v1?filter=platform:'…'+name:~'…'  — find + capture prior state
+ *   - GET   /ioarules/queries/rule-groups-full/v1?filter=platform:'…'+name:~'…'  — find + capture prior state
  *   - POST  /ioarules/entities/rule-groups/v1   — create missing (new groups start disabled)
  *   - POST  /ioarules/entities/rules/v1         — create each declared rule missing under the group
  *   - PATCH /ioarules/entities/rules/v1         — converge declared rules (fields + enablement)
@@ -228,7 +228,7 @@ export async function findRuleGroup(
   const caseInsensitive: LiveRuleGroup[] = []
 
   for (let offset = 0; ; offset += limit) {
-    const res = await client.request('GET', '/ioarules/combined/rule-groups/v1', {
+    const res = await client.request('GET', '/ioarules/queries/rule-groups-full/v1', {
       query: {
         filter: `platform:'${fqlEscape(platform)}'+name:~'${fqlEscape(name)}'`,
         limit,

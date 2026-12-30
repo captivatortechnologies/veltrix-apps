@@ -5,7 +5,7 @@ import { extractAccessRuleSpecs, accessRuleDriftDiffs, accessRulesPath } from '.
 
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const specs = extractAccessRuleSpecs(ctx.deployedConfig).filter((s) => s.policyName && s.name)
-  if (specs.length === 0) return { hasDrift: false, diffs: [] }
+  if (specs.length === 0) return { hasDrift: false, diffs: [], checked: false }
 
   const built = buildFmcClient(ctx.component.hostname, ctx.credential, ctx.settings)
   if ('error' in built) return { hasDrift: false, diffs: [], checked: false }

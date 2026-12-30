@@ -1,6 +1,6 @@
 import type { DeployContext, DeployResult } from '@veltrixsecops/app-sdk'
 import { cyberArkErrorMessage, parseCollectionArray, parseJson, buildCyberArkClient, type CyberArkClient } from '../../lib/cyberark'
-import {
+import validate, {
   groupMemberKey,
   vaultGroupKey,
   extractVaultGroupSpecs,
@@ -39,6 +39,8 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   }
   const { client, pvwaUrl } = built
 
+  const validation = await validate(ctx)
+  if (!validation.valid) return { success: false, message: validation.errors[0].message }
   const specs = extractVaultGroupSpecs(ctx.canvas).filter((s) => s.groupName)
   const rollbackState: VaultGroupRollbackEntry[] = []
   const createdIds: string[] = []
@@ -50,40 +52,37 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
     for (const spec of specs) {
       const label = spec.groupName
       const key = vaultGroupKey(spec)
-      let live = byKey.get(key)
-      const existedBefore = !!live
-
-      if (live?.id !== undefined) {
-        const changed = (live.description ?? '') !== spec.description || (live.location ?? '\\') !== spec.location
-        if (changed) {
-          const res = await client.request('PUT', `/UserGroups/${encodeURIComponent(String(live.id))}`, {
+      const live = byKey.get(key)
+      const desired = parseGroupMembers(spec.membersJson).value
+      if (!desired) throw Error('Invalid membership. No changes applied to this group.')
+      let groupId: string
+      let priorMembers: LiveGroupMember[]
+      if (live) {
+        groupId = String(live.id)
+        // Collect rollback state before the first write, including membership changes.
+        priorMembers = await listGroupMembers(client, groupId)
+        const prior = { groupName: live.groupName ?? label, description: live.description ?? '', location: live.location ?? '\\' }
+        rollbackState.push({ key, label, existed: true, id: groupId, prior, priorMembers })
+        if (prior.description !== spec.description || prior.location !== spec.location) {
+          const res = await client.request('PUT', '/UserGroups/' + encodeURIComponent(groupId), {
             body: { groupName: spec.groupName, description: spec.description, location: spec.location },
           })
-          if (!res.ok) throw new Error(`Failed to update group "${label}": ${cyberArkErrorMessage(res)}`)
+          if (!res.ok) throw Error('Failed to update group ' + label + ': ' + cyberArkErrorMessage(res))
         }
       } else {
-        const res = await client.request('POST', '/UserGroups/', { body: { groupName: spec.groupName, description: spec.description, location: spec.location } })
-        if (!res.ok) throw new Error(`Failed to create group "${label}": ${cyberArkErrorMessage(res)}`)
-        live = parseJson<LiveVaultGroup>(res.body) ?? { groupName: spec.groupName }
-        if (live.id !== undefined) createdIds.push(String(live.id))
-      }
-
-      const groupId = live?.id !== undefined ? String(live.id) : undefined
-      let priorMembers: LiveGroupMember[] = []
-      if (groupId) {
+        const res = await client.request('POST', '/UserGroups', { body: { groupName: spec.groupName, description: spec.description, location: spec.location } })
+        if (!res.ok) throw Error('Failed to create group ' + label + ': ' + cyberArkErrorMessage(res))
+        const created = parseJson<LiveVaultGroup>(res.body)
+        if (!created || !validGroupId(created.id) || (created.groupName !== undefined && vaultGroupKey({groupName: created.groupName}) !== key)) {
+          rollbackState.push({key, label, existed:false, priorMembers:[]})
+          throw Error('Group created without a reliable ID. Verify it in PVWA before retrying.')
+        }
+        groupId = String(created.id)
+        createdIds.push(groupId)
+        rollbackState.push({key, label, existed:false, id: groupId, priorMembers:[]})
         priorMembers = await listGroupMembers(client, groupId)
-        const desired = parseGroupMembers(spec.membersJson).value ?? []
-        await reconcileGroupMembers(client, groupId, desired, priorMembers)
       }
-
-      rollbackState.push({
-        key,
-        label,
-        existed: existedBefore,
-        id: groupId,
-        prior: existedBefore ? { groupName: live?.groupName ?? label, description: live?.description ?? '', location: live?.location ?? '\\' } : undefined,
-        priorMembers,
-      })
+      await reconcileGroupMembers(client, groupId, desired, priorMembers)
       deployed.push(label)
     }
 
@@ -111,7 +110,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 
 /** List all Vault groups; throws on a non-OK response. */
 export async function listGroups(client: CyberArkClient): Promise<LiveVaultGroup[]> {
-  const res = await client.request('GET', '/UserGroups/')
+  const res = await client.request('GET', '/UserGroups')
   if (!res.ok) throw new Error(`Failed to list Vault groups: ${cyberArkErrorMessage(res)}`)
   return parseCollectionArray<LiveVaultGroup>(res.body, ['value', 'UserGroups'])
 }
@@ -119,15 +118,46 @@ export async function listGroups(client: CyberArkClient): Promise<LiveVaultGroup
 /** Index Vault groups by their natural key (group name, lower-cased). */
 export async function mapGroups(client: CyberArkClient): Promise<Map<string, LiveVaultGroup>> {
   const groups = await listGroups(client)
-  return new Map(groups.filter((g) => typeof g.groupName === 'string' && g.groupName).map((g) => [vaultGroupKey({ groupName: g.groupName as string }), g]))
+  const indexed = new Map<string, LiveVaultGroup>()
+  const ids = new Set<string>()
+  for (const group of groups) {
+    if (typeof group?.groupName !== 'string' || !group.groupName.trim() || !validGroupId(group.id))
+      throw Error('Incomplete Vault group identity.')
+    const key = vaultGroupKey({groupName:group.groupName})
+    if (indexed.has(key) || ids.has(String(group.id))) throw Error('Ambiguous Vault group inventory.')
+    indexed.set(key,group)
+    ids.add(String(group.id))
+  }
+  return indexed
 }
 
-/** List a group's members (includeMembers=True); [] (not throw) on a non-OK response. */
+export function validGroupId(id: unknown) {
+  return typeof id === 'number' ? Number.isSafeInteger(id) && id > 0 : typeof id === 'string' && /^[1-9][0-9]*$/.test(id)
+}
+
+export function checkMembers(members: LiveGroupMember[] | undefined): asserts members is LiveGroupMember[] {
+  if (!Array.isArray(members)) throw Error('Missing Vault group membership.')
+  const seen = new Set<string>()
+  for (const member of members) {
+    const name = member?.username ?? member?.memberId
+    if (typeof name !== 'string' || !name.trim() || !['vault','domain'].includes(member.memberType?.toLowerCase() ?? 'vault'))
+      throw Error('Invalid Vault group member.')
+    if (member.memberType?.toLowerCase() === 'domain' && !member.domainName?.trim())
+      throw Error('Incomplete domain member.')
+    const signature = liveMemberSignature(member)
+    if (seen.has(signature)) throw Error('Ambiguous Vault group member.')
+    seen.add(signature)
+  }
+}
+
+/** An unreadable membership must never be interpreted as an empty group. */
 export async function listGroupMembers(client: CyberArkClient, groupId: string): Promise<LiveGroupMember[]> {
   const res = await client.request('GET', `/UserGroups/${encodeURIComponent(groupId)}`, { query: { includeMembers: true } })
-  if (!res.ok) return []
-  const parsed = parseJson<LiveVaultGroup>(res.body)
-  return Array.isArray(parsed?.members) ? (parsed?.members as LiveGroupMember[]) : []
+  if (!res.ok) throw Error('Failed to read Vault group membership (HTTP ' + res.status + ').')
+  const parsed = parseJson<LiveVaultGroup & {nextLink?: string}>(res.body)
+  if (!parsed || String(parsed.id) !== groupId || parsed.nextLink) throw Error('Incomplete or mismatched Vault group.')
+  checkMembers(parsed.members)
+  return parsed.members
 }
 
 function liveMemberSignature(m: LiveGroupMember): string {
@@ -155,7 +185,7 @@ export async function reconcileGroupMembers(client: CyberArkClient, groupId: str
     if (desiredSignatures.has(liveMemberSignature(entry))) continue
     const memberName = entry.username ?? entry.memberId
     if (!memberName) continue
-    const res = await client.request('DELETE', `/UserGroups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(memberName)}`)
+    const res = await client.request('DELETE', `/UserGroups/${encodeURIComponent(groupId)}/Members/${encodeURIComponent(memberName)}`)
     if (res.status !== 404 && !res.ok) throw new Error(`Failed to remove member "${memberName}" from group ${groupId}: ${cyberArkErrorMessage(res)}`)
   }
 }

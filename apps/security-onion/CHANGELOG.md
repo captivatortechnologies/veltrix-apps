@@ -2,6 +2,10 @@
 
 All notable changes to the Security Onion app are documented here.
 
+## [0.8.0] - 2026-12-29
+
+- Reject failed or unrelated sign-in pages. Add an optional authenticated Connect grid information check.
+
 ## 0.7.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

@@ -3,7 +3,7 @@ import { ConnectionsManager } from '@veltrixsecops/app-sdk/connections'
 
 /**
  * Okta — Connections. Thin wrapper over the shared SDK `<ConnectionsManager>`.
- * Okta authenticates with an SSWS API token.
+ * Supports SSWS tokens and registered OAuth clients.
  */
 export default function ConnectionsPage() {
   return (

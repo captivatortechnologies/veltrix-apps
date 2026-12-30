@@ -4,7 +4,7 @@ import { getJson, FLEET_API_BASE } from '../../lib/fleetApi'
 /** Canvas platform choices — kept in sync with canvas.yaml / validate.ts. */
 export const PLATFORMS = new Set(['all', 'linux', 'darwin', 'windows'])
 
-/** A saved query as Fleet returns it from GET /api/v1/fleet/queries. */
+/** A saved query as Fleet returns it from GET /api/v1/fleet/reports. */
 export interface FleetQuery {
   id: number
   name: string
@@ -15,10 +15,7 @@ export interface FleetQuery {
   observer_can_run?: boolean
 }
 
-/** GET /api/v1/fleet/queries response shape: { queries: FleetQuery[] }. */
-interface FleetQueryListResponse {
-  queries?: FleetQuery[]
-}
+
 
 /**
  * Fleet stores a query's platform as a comma-separated string ('' = all
@@ -37,20 +34,21 @@ export function normalizeObserverCanRun(value: unknown): boolean {
   return s === 'yes' || s === 'true' || s === '1'
 }
 
-/**
- * Find a saved query by exact name in the live Fleet list (best-effort). Returns
- * null when it does not exist or the list can't be read — callers treat that as
- * "new query". Fleet has no documented get-by-name, so we list and match.
- */
+// Check every matching page before inferring absence.
 export async function findQueryByName(
   base: string,
   headers: Record<string, string>,
   name: string,
 ): Promise<FleetQuery | null> {
-  try {
-    const res = await getJson<FleetQueryListResponse>(`${base}${FLEET_API_BASE}/queries`, headers)
-    return (res.queries ?? []).find((q) => q.name === name) ?? null
-  } catch {
-    return null
+  for (let page = 0; page < 100; page++) {
+    const path = FLEET_API_BASE + '/reports?per_page=100&page=' + page + '&query=' + encodeURIComponent(name)
+    const res = await getJson<{ reports: Array<FleetQuery & { fleet_id?: number | null }>; meta?: { has_next_results?: boolean } }>(base + path, headers)
+    const rows = res?.reports
+    if (!Array.isArray(rows) || rows.some(row => !row?.name || !Number.isSafeInteger(row.id) || row.id < 1))
+      throw new Error('Invalid Fleet reports response')
+    const item = rows.find(row => row.name === name && row.fleet_id == null)
+    if (item) return item
+    if (!(res.meta?.has_next_results ?? rows.length === 100)) return null
   }
+  throw new Error('Fleet search did not finish')
 }

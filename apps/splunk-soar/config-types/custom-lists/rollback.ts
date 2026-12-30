@@ -1,3 +1,4 @@
+import { usableListId } from './readList'
 import type { RollbackContext, RollbackResult } from '@veltrixsecops/app-sdk'
 import { buildSoarUrl, buildAuthHeader, sendJson } from '../../lib/soarApi'
 
@@ -13,7 +14,12 @@ import { buildSoarUrl, buildAuthHeader, sendJson } from '../../lib/soarApi'
 export default async function rollback(ctx: RollbackContext): Promise<RollbackResult> {
   const { component, credential, connectivity } = ctx
   const data = (ctx.rollbackData ?? {}) as {
-    previous?: Array<{ name: string; listId: number | string | null; existedBefore: boolean; content: string[][] | null }>
+    previous?: Array<{
+      name: string
+      listId: number | string | null
+      existedBefore: boolean
+      content: string[][] | null
+    }>
   }
   const previous = data.previous ?? []
   if (previous.length === 0) return { success: true, message: 'Nothing to roll back.' }
@@ -27,8 +33,11 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
   let removed = 0
   let skipped = 0
   try {
-    for (const { listId, existedBefore, content } of previous) {
-      if (listId == null) continue
+    for (const { listId, existedBefore, content } of [...previous].reverse()) {
+      if (!usableListId(listId) || typeof existedBefore !== 'boolean') {
+        skipped++
+        continue
+      }
       const url = `${base}/rest/decided_list/${encodeURIComponent(String(listId))}`
       if (!existedBefore) {
         await sendJson('DELETE', url, headers)
@@ -41,10 +50,16 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
       }
     }
     const skippedNote = skipped
-      ? ` ${skipped} updated list(s) were NOT restored — their prior content could not be read at deploy time.`
+      ? ` ${skipped} list(s) could not be restored because recovery data was incomplete.`
       : ''
-    return { success: true, message: `Rolled back custom lists: ${restored} restored, ${removed} removed.${skippedNote}` }
+    return {
+      success: skipped === 0,
+      message: `Rolled back custom lists: ${restored} restored, ${removed} removed.${skippedNote}`,
+    }
   } catch (error) {
-    return { success: false, message: `Rollback failed: ${error instanceof Error ? error.message : 'Unknown error'}` }
+    return {
+      success: false,
+      message: `Rollback failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+    }
   }
 }

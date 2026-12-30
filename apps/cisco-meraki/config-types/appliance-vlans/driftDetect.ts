@@ -12,9 +12,10 @@ import { buildVlanBody, declaredVlanKeys, extractVlanSpecs, parseJsonObject, typ
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
   const built = buildMerakiClient(ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const specs = extractVlanSpecs(ctx.deployedConfig).filter((s) => s.networkId && s.id)
@@ -36,7 +37,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   for (const spec of specs) {
     const label = `${spec.networkId}/${spec.id}`
     const live = await loadNetwork(spec.networkId)
-    if (live === null) continue
+    if (live === null) { checkedAll = false; continue }
 
     const match = live.find((v) => String(v.id ?? '').trim() === spec.id)
     if (!match) {
@@ -55,5 +56,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

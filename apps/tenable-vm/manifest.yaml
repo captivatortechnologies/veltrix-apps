@@ -1,6 +1,6 @@
 id: tenable-vm
 name: Tenable Vulnerability Management
-version: "1.4.0"
+version: "1.5.0"
 vendor: Veltrix
 description: >
   Manage Tenable Vulnerability Management (tenable.io) configuration as code

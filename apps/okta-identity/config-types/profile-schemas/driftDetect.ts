@@ -61,7 +61,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
         }
 
         // Subset compare so Okta-populated defaults do not read as drift.
-        if (!isSubset(desired, liveAttr)) {
+        // Okta omits "required" on optional custom properties.
+        const comparable = liveAttr && typeof liveAttr === 'object' ? { required: false, ...liveAttr } : liveAttr
+        if (!isSubset(desired, comparable)) {
           diffs.push({
             field: `${label}.${name}`,
             expected: stableStringify(desired),

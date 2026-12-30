@@ -8,7 +8,7 @@ import {
 } from '../../lib/isc'
 import type { RollbackEntry } from './deploy'
 
-const BASE = '/beta/non-employee-sources'
+const BASE = '/v2026/non-employee-sources'
 
 export default async function rollback(ctx: RollbackContext): Promise<RollbackResult> {
   const settings = readIscSettings(ctx.settings)

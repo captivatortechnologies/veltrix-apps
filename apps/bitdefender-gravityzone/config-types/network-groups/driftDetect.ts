@@ -11,13 +11,14 @@ import { extractNetworkGroupSpecs, findLiveGroup } from './_shared'
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
   const built = buildGravityZoneClient(ctx.component.hostname, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const specs = extractNetworkGroupSpecs(ctx.deployedConfig).filter((s) => s.groupName)
-  if (specs.length === 0) return { hasDrift: false, diffs: [] }
+  if (specs.length === 0) return { hasDrift: false, diffs: [], checked: false }
 
   const liveByParent = new Map<string, Awaited<ReturnType<typeof getCustomGroupsList>>>()
 
@@ -28,6 +29,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       try {
         live = await getCustomGroupsList(client, spec.parentId || undefined)
       } catch {
+        incomplete = true
         continue
       }
       liveByParent.set(parentKey, live)
@@ -44,5 +46,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

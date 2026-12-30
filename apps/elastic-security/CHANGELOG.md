@@ -3,6 +3,20 @@
 All notable changes to the Elastic Security app are documented here. This
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## 1.4.2 — 2026-12-28
+
+### Fixed
+
+- Read nested Kibana tag attributes during comparison and rollback. Rejected writes no longer create a tag undo operation.
+- Keep rollback data for partially applied value lists and exception lists when a later item fails.
+- Timeline rollback verifies saved object identity before restoring an update. It refuses missing prior data and checks for a surviving template when the creation ID is missing.
+
+## 1.4.1 — 2026-12-28
+
+### Fixed
+
+- Ignore empty settings added by Elasticsearch when comparing transforms. Explicit setting changes still produce drift.
+
 ## 1.4.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

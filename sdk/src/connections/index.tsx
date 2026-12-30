@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react'
 import { removeCredential, type CredentialSummary } from '../client'
-import { Alert, Badge, Card, CardBody, CardHeader, useConfirmDialog } from '../ui'
+import { Alert, Badge, Button, Card, CardBody, useConfirmDialog } from '../ui'
 import { ConnectionFormDialog } from './ConnectionFormDialog'
 import { ConnectionsHeaderActions } from './ConnectionsHeaderActions'
 import { ConnectionsTable } from './ConnectionsTable'
@@ -100,8 +100,9 @@ export const ConnectionsManager: React.FC<ConnectionsManagerProps> = ({
 
   return (
     <Card variant="bordered">
-      <CardHeader
-        actions={
+      <CardBody>
+        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'start', justifyContent: 'space-between', marginBottom: 20 }}>
+          <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>{title}</h2>
           <ConnectionsHeaderActions
             isLoading={isLoading}
             descriptors={onboardingController.descriptors}
@@ -110,11 +111,7 @@ export const ConnectionsManager: React.FC<ConnectionsManagerProps> = ({
             onConnect={onboardingController.open}
             onAdd={formController.openCreate}
           />
-        }
-      >
-        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>{title}</h2>
-      </CardHeader>
-      <CardBody>
+        </div>
         {notice ? (
           <div role="status" style={{ marginBottom: 12 }}>
             <Badge variant="success" size="sm">
@@ -130,7 +127,10 @@ export const ConnectionsManager: React.FC<ConnectionsManagerProps> = ({
           </div>
         ) : null}
         {loadError ? (
-          <p role="alert">Failed to load connections: {loadError}</p>
+          <div role="alert">
+            <p>Failed to load connections: {loadError}</p>
+            <Button variant="secondary" onClick={() => void reload()}>Retry</Button>
+          </div>
         ) : (
           <ConnectionsTable
             connections={connections}

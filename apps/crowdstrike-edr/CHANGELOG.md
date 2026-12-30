@@ -3,6 +3,10 @@
 All notable changes to the CrowdStrike Falcon app are documented here. This
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## 1.14.1 — 2026-12-28
+
+Use the Falcon full rule-group query for custom IOA deployment and drift checks.
+
 ## 1.14.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

@@ -31,12 +31,13 @@ export interface RollbackEntry {
 }
 
 /** Resolve the Directory-scope policy id governing a role via its assignment. */
-export async function resolvePolicyId(client: GraphClient, roleDefinitionId: string): Promise<string | null> {
+export async function resolvePolicyId(client: GraphClient, roleDefinitionId: string): Promise<string | null | undefined> {
   const filter = `scopeId eq '/' and scopeType eq 'Directory' and roleDefinitionId eq '${roleDefinitionId}'`
   const path = `/policies/roleManagementPolicyAssignments?$filter=${encodeURIComponent(filter)}&$select=policyId,roleDefinitionId`
   const res = await client.get(path)
-  if (!res.ok) return null
+  if (!res.ok) return undefined
   const parsed = parseJson<{ value?: Array<{ policyId?: string }> }>(res.body)
+  if (!Array.isArray(parsed?.value)) return undefined
   return parsed?.value?.[0]?.policyId ?? null
 }
 

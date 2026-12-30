@@ -3,6 +3,19 @@
 All notable changes to the Cortex XDR app are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.5.1] - 2026-12-29
+
+- Fail the asset group health probe on HTTP 404 and flag the unverified endpoint group APIs in setup.
+- Report incomplete, ambiguous or unreadable endpoint group and alert exclusion comparisons as unchecked.
+
+## [0.5.0] - 2026-12-28
+
+- Use asset groups for health checks and query current indicators before changes and rollback.
+
+## 0.4.1 — 2026-12-28
+
+- Use one health probe for all configuration types and report rate-limited checks as unhealthy.
+
 ## 0.4.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

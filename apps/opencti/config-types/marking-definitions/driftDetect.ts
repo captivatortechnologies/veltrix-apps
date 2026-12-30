@@ -14,7 +14,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildOpenctiUrl(component, connectivity, connectivityProvider)
   const headers = buildAuthHeader(credential)
@@ -23,7 +23,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     live = markingsFromList(await graphql<unknown>(base, headers, LIST_MARKINGS_QUERY))
   } catch {
-    return { hasDrift: false, diffs } // best-effort: can't read markings, no drift asserted
+    return { hasDrift: false, diffs, checked: false } // best-effort: can't read markings, no drift asserted
   }
 
   for (const item of items) {

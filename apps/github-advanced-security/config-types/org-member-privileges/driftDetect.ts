@@ -11,9 +11,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, settings, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
   const built = buildGithubClient(component.hostname, credential, settings ?? {})
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   for (const item of items) {
@@ -21,7 +22,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     if (!desired.org) continue
 
     const res = await client.getOrg(desired.org)
-    if (!res.ok) continue // best-effort: can't read the org, assert no drift
+    if (!res.ok) { incomplete = true; continue } // best-effort: can't read the org, assert no drift
     const live = parseJson<OrgMemberPrivileges>(res.body) ?? {}
     const body = buildOrgPatch(desired)
 
@@ -33,5 +34,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

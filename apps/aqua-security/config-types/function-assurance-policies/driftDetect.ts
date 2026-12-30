@@ -17,9 +17,10 @@ const ASSURANCE_TYPE = 'function' as const
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const specs = extractAssurancePolicySpecs(ctx.canvas)
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
   const built = buildAquaClient(ctx.component?.hostname ?? null, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   for (const spec of specs) {
@@ -29,6 +30,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     try {
       live = await client.getAssurancePolicy(ASSURANCE_TYPE, spec.name)
     } catch {
+      incomplete = true
       continue // best-effort: can't read this policy, no drift asserted
     }
 
@@ -45,5 +47,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     diffs.push(...diffAssurancePolicy(spec, live))
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

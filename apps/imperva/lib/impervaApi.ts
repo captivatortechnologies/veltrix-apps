@@ -164,7 +164,10 @@ export class ImpervaClient {
     this.timeoutMs = opts.timeoutMs
   }
 
-  async post(path: string, params: Record<string, string | number | boolean | undefined> = {}): Promise<ImpervaResponse> {
+  async post(
+    path: string,
+    params: Record<string, string | number | boolean | undefined> = {},
+  ): Promise<ImpervaResponse> {
     const body = new URLSearchParams()
     body.set('api_id', this.credentials.apiId)
     body.set('api_key', this.credentials.apiKey)
@@ -282,37 +285,85 @@ export interface IncapRule {
   [key: string]: unknown
 }
 
-/**
- * Extract the rules array from a v1 `incapRules/list` response. The exact shape is
- * tolerated defensively across the forms Imperva has used:
- *   { incap_rules: [...] } | { rules: [...] } | { incap_rules: { All: [...] } } |
- *   { rules: { All: [...] } } | [...]
- */
-export function rulesFromResponse(payload: ImpervaEnvelope | unknown[] | null): IncapRule[] {
-  if (Array.isArray(payload)) return payload as IncapRule[]
-  if (!payload || typeof payload !== 'object') return []
-  const obj = payload as Record<string, unknown>
-  const container = obj.incap_rules ?? obj.rules
-  if (Array.isArray(container)) return container as IncapRule[]
-  if (container && typeof container === 'object') {
-    const all = (container as Record<string, unknown>).All
-    if (Array.isArray(all)) return all as IncapRule[]
-    // Fall back to concatenating any array-valued buckets (e.g. { All, Alert, ... }).
-    return Object.values(container as Record<string, unknown>).flatMap((v) => (Array.isArray(v) ? (v as IncapRule[]) : []))
+/** Preserve the distinction between an empty list and an unreadable list. */
+export function requireInventory(payload: ImpervaEnvelope | null) {
+  if (
+    !payload ||
+    payload.next ||
+    payload.next_page ||
+    payload.nextPageToken ||
+    [payload.has_more, payload.hasMore, payload.truncated, payload.partial].some((x) =>
+      /^(1|true)$/i.test(String(x)),
+    )
+  ) {
+    throw new Error('Incomplete Imperva inventory')
   }
-  return []
+}
+
+export function validId(value: unknown): value is string | number {
+  return typeof value === 'number'
+    ? Number.isSafeInteger(value) && value > 0
+    : typeof value === 'string' && !!value.trim() && value.trim() !== '0'
+}
+
+export function requireUnique(rows: { id: unknown; name: unknown }[]) {
+  const names = new Set<string>()
+  const ids = new Set<string>()
+  for (const row of rows) {
+    const name = typeof row.name === 'string' ? row.name.trim().toLowerCase() : ''
+    if (!name || !validId(row.id) || names.has(name) || ids.has(String(row.id)))
+      throw new Error('Missing or ambiguous Imperva inventory identity')
+    names.add(name)
+    ids.add(String(row.id))
+  }
+}
+
+export function ruleFamily(action: string) {
+  if (action === 'RULE_ACTION_RATE') return 'rate_rules'
+  if (action === 'RULE_ACTION_CUSTOM_ERROR_RESPONSE') return 'custom_error_response_rules'
+  return 'delivery_rules'
+}
+
+/** The CLI lists ACL, delivery, rate and custom error rules in separate collections. */
+export function rulesFromResponse(
+  payload: ImpervaEnvelope | unknown[] | null,
+  family = 'incap_rules',
+): IncapRule[] {
+  const obj = Array.isArray(payload) ? { rules: payload } : payload
+  requireInventory(obj)
+  const collection = obj && (family in obj ? obj[family] : obj.rules)
+  const groups = Array.isArray(collection)
+    ? [collection]
+    : collection && typeof collection === 'object'
+      ? 'All' in collection
+        ? [collection.All]
+        : Object.values(collection)
+      : []
+  if (!groups.length || !groups.every(Array.isArray))
+    throw new Error('Incomplete Imperva rule list for ' + family)
+  const rows = groups.flat() as IncapRule[]
+  requireUnique(rows.map((row) => ({ id: ruleIdOf(row), name: row.name })))
+  return rows
 }
 
 /** The rule id from a rule (v1 `rule_id`, falling back to `id`), or null. */
 export function ruleIdOf(rule: IncapRule): number | string | null {
-  return rule.rule_id ?? rule.id ?? null
+  const id = rule?.rule_id ?? rule?.id
+  return validId(id) ? id : null
 }
 
 /** Find a live rule by (case-insensitive) name — the stable identity within a site. */
 export function findRule(rules: IncapRule[], name: string): IncapRule | null {
   const n = name.trim().toLowerCase()
   if (!n) return null
-  return rules.find((r) => String(r.name ?? '').trim().toLowerCase() === n) ?? null
+  return (
+    rules.find(
+      (r) =>
+        String(r.name ?? '')
+          .trim()
+          .toLowerCase() === n,
+    ) ?? null
+  )
 }
 
 /**
@@ -322,7 +373,9 @@ export function findRule(rules: IncapRule[], name: string): IncapRule | null {
  */
 export function normalizeEnabled(value: unknown): boolean {
   if (typeof value === 'boolean') return value
-  const s = String(value ?? '').trim().toLowerCase()
+  const s = String(value ?? '')
+    .trim()
+    .toLowerCase()
   if (s === 'disabled' || s === 'false' || s === '0' || s === 'no') return false
   return true
 }

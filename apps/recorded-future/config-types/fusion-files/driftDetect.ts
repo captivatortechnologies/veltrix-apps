@@ -15,19 +15,20 @@ import { contentSha256, fusionPaths, normalizeEtag, normalizePath } from './_sha
 async function liveEtag(client: RecordedFutureClient, path: string): Promise<{ found: boolean; etag: string }> {
   const res = await client.raw('HEAD', fusionPaths.file(path))
   if (res.status === 404) return { found: false, etag: '' }
-  if (!res.ok) return { found: false, etag: '' }
+  if (!res.ok) throw new Error('Cannot verify remote state')
   return { found: true, etag: normalizeEtag(res.headers.get('etag')) }
 }
 
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const { credential, settings, component, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
+  let incomplete = false
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const built = buildRecordedFutureClient(credential, settings, component?.hostname)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   for (const item of items) {
@@ -39,6 +40,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     try {
       state = await liveEtag(client, path)
     } catch {
+      incomplete = true
       continue // best-effort: transient error — no drift asserted for this file
     }
 
@@ -46,7 +48,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       diffs.push({ field: path, expected: 'present', actual: 'missing', severity: 'warning' })
       continue
     }
-    if (!state.etag) continue // ETag unreadable — no drift asserted
+    if (!state.etag) { incomplete = true; continue }
 
     const expected = contentSha256(content)
     if (state.etag !== expected) {
@@ -54,5 +56,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

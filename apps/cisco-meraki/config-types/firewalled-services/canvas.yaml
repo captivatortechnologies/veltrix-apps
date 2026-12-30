@@ -13,6 +13,7 @@ item:
       fields:
         - key: "network_id"
           label: "Meraki Network ID"
+          helpText: "Enter the network ID shown in Meraki Dashboard. Use a separate item for each network."
           fieldType: "text"
           required: true
     - name: "Services"

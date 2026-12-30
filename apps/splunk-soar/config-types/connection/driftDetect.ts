@@ -14,7 +14,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
 
   if (!credential || !connectivity) {
     // Without credential/connectivity there is nothing to compare against.
-    return { hasDrift: false, diffs: [] }
+    return { hasDrift: false, diffs: [], checked: false }
   }
 
   const baseUrl = buildSoarUrl(component, connectivity)

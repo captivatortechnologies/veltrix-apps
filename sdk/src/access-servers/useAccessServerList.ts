@@ -54,12 +54,12 @@ export function useAccessServerList(servers: InventoryItem[]): AccessServerListV
     const term = search.trim().toLowerCase()
     const filtered = servers.filter((server) => {
       if (term) {
-        const haystack = [server.hostname ?? '', ...(server.domains ?? []), ...(server.ipRanges ?? [])]
+        const haystack = [server.hostname ?? '', ...(server.tags ?? []).map(tag => tag.name), ...(server.domains ?? []), ...(server.ipRanges ?? [])]
           .join(' ')
           .toLowerCase()
         if (!haystack.includes(term)) return false
       }
-      if (environmentFilter && server.tags?.[0]?.id !== environmentFilter) return false
+      if (environmentFilter && !server.tags?.some(tag => tag.id === environmentFilter)) return false
       if (typeFilter && !server.type?.includes(typeFilter)) return false
       if (providerFilter && server.connectivityProviderId !== providerFilter) return false
       return true

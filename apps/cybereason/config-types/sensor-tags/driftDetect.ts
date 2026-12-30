@@ -16,7 +16,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildCybereasonUrl(component, connectivity, connectivityProvider)
   const timeoutMs = resolveTimeoutMs(settings)
@@ -62,7 +62,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       }
     }
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   return { hasDrift: diffs.length > 0, diffs }

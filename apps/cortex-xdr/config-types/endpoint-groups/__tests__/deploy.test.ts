@@ -103,32 +103,27 @@ describe('cortex-xdr endpoint-groups deploy handler', () => {
   })
 
   it('records the LIVE prior body of an existing group, not the canvas values', async () => {
-    await withFetch(
-      [cortexReply({ groups: [LIVE_WORKSTATIONS] }), cortexReply({})],
-      async () => {
-        const result = await deploy(
-          ctx([
-            item({
-              name: 'workstations',
-              group_type: 'dynamic',
-              description: 'the description the canvas wants',
-            }),
-          ]),
-        )
+    await withFetch([cortexReply({ groups: [LIVE_WORKSTATIONS] }), cortexReply({})], async () => {
+      const result = await deploy(
+        ctx([
+          item({
+            name: 'workstations',
+            group_type: 'dynamic',
+            description: 'the description the canvas wants',
+          }),
+        ]),
+      )
 
-        expect(result.success).toBe(true)
-        // Matched case-insensitively, and the snapshot is what Cortex returned —
-        // rollback must restore the console's state, not replay the canvas.
-        expect(previousOf(result)).toEqual([{ name: 'workstations', prior: LIVE_WORKSTATIONS }])
-      },
-    )
+      expect(result.success).toBe(true)
+      // Matched case-insensitively, and the snapshot is what Cortex returned —
+      // rollback must restore the console's state, not replay the canvas.
+      expect(previousOf(result)).toEqual([{ name: 'workstations', prior: LIVE_WORKSTATIONS }])
+    })
   })
 
   it('parses a JSON filter into the request body rather than sending the raw string', async () => {
     await withFetch([EMPTY_REPLY, cortexReply({})], async (calls) => {
-      await deploy(
-        ctx([item({ name: 'Laptops', group_type: 'dynamic', filter: '{"os":"WINDOWS"}' })]),
-      )
+      await deploy(ctx([item({ name: 'Laptops', group_type: 'dynamic', filter: '{"os":"WINDOWS"}' })]))
 
       expect(requestData(callsTo(calls, CREATE)[0]).filter).toEqual({ os: 'WINDOWS' })
     })
@@ -146,21 +141,18 @@ describe('cortex-xdr endpoint-groups deploy handler', () => {
   })
 
   it('reports the vendor reason and stops at the first rejected group', async () => {
-    await withFetch(
-      [EMPTY_REPLY, cortexReply({}), cortexError('endpoint not found', 404)],
-      async (calls) => {
-        const result = await deploy(ctx([item({ name: 'First' }), item({ name: 'Second' })]))
+    await withFetch([EMPTY_REPLY, cortexReply({}), cortexError('endpoint not found', 404)], async (calls) => {
+      const result = await deploy(ctx([item({ name: 'First' }), item({ name: 'Second' })]))
 
-        expect(result.success).toBe(false)
-        expect(result.message).toMatch(/Second/)
-        expect(result.message).toMatch(/endpoint not found/)
-        // What already landed is reported, so the operator knows the half-applied state.
-        expect(result.artifacts?.applied).toEqual(['First'])
-        expect(previousOf(result)).toHaveLength(2)
-        // Nothing is attempted after the failure.
-        expect(callsTo(calls, CREATE)).toHaveLength(2)
-      },
-    )
+      expect(result.success).toBe(false)
+      expect(result.message).toMatch(/Second/)
+      expect(result.message).toMatch(/endpoint not found/)
+      // What already landed is reported, so the operator knows the half-applied state.
+      expect(result.artifacts?.applied).toEqual(['First'])
+      expect(previousOf(result)).toHaveLength(2)
+      // Nothing is attempted after the failure.
+      expect(callsTo(calls, CREATE)).toHaveLength(2)
+    })
   })
 
   it('returns a failed result rather than throwing on an unparseable filter', async () => {
@@ -193,4 +185,19 @@ describe('cortex-xdr endpoint-groups deploy handler', () => {
       expect(mentionsApiKey(result.rollbackData)).toBe(false)
     })
   })
+})
+
+it('stops before writing if the previous state is unknown or ambiguous', async () => {
+  for (const response of [
+    cortexError('unavailable', 404),
+    cortexReply({}),
+    cortexReply([{ name: 'A' }, { name: 'A' }]),
+  ]) {
+    await withFetch([response], async (calls) => {
+      const result = await deploy(ctx([item({ name: 'Servers' })]))
+      expect(result.success).toBe(false)
+      expect(calls.length).toBe(1)
+      expect(previousOf(result)).toEqual([])
+    })
+  }
 })

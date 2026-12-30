@@ -47,12 +47,29 @@ export function buildPackSpec(fields: Record<string, unknown>): PackSpec {
   const id = String(fields.id ?? '').trim()
   if (!id) return { id: '', body: null, error: null }
   if (!PACK_ID_RE.test(id)) {
-    return { id, body: null, error: `Pack ID "${id}" may contain only letters, digits, underscore and hyphen.` }
+    return {
+      id,
+      body: null,
+      error: `Pack ID "${id}" may contain only letters, digits, underscore and hyphen.`,
+    }
   }
   const source = String(fields.source ?? '').trim()
-  if (!source) return { id, body: null, error: 'source is required — a git URL or Pack registry reference to install from.' }
+  if (!source)
+    return {
+      id,
+      body: null,
+      error: 'source is required — a git URL or Pack registry reference to install from.',
+    }
 
-  const body: Record<string, unknown> = { id, source, disabled: Boolean(fields.disabled) }
+  const body: Record<string, unknown> = { id, source }
+  for (const [field, property] of [['disabled', 'disabled'], ['allow_custom_functions', 'allowCustomFunctions']]) {
+    const value = fields[field]
+    if (value === undefined) continue
+    if (typeof value !== 'boolean' && value !== 'true' && value !== 'false') {
+      return { id, body: null, error: field + ' must be a boolean.' }
+    }
+    body[property] = value === true || value === 'true'
+  }
   const spec = String(fields.spec ?? '').trim()
   if (spec) body.spec = spec
   const displayName = String(fields.display_name ?? '').trim()
@@ -61,7 +78,6 @@ export function buildPackSpec(fields: Record<string, unknown>): PackSpec {
   if (description) body.description = description
   const author = String(fields.author ?? '').trim()
   if (author) body.author = author
-  if (fields.allow_custom_functions !== undefined) body.allowCustomFunctions = Boolean(fields.allow_custom_functions)
 
   return { id, body, error: null }
 }
@@ -70,12 +86,14 @@ export function groupOf(fields: Record<string, unknown>, settings: Record<string
   return resolveWorkerGroup(fields, settings)
 }
 
-export async function listPacks(base: string, headers: Record<string, string>, group: string): Promise<PackInstallInfo[]> {
-  try {
-    return itemsFromList<PackInstallInfo>(await getJson<unknown>(groupResourcePath(base, group, PACKS_RESOURCE), headers))
-  } catch {
-    return []
-  }
+export async function listPacks(
+  base: string,
+  headers: Record<string, string>,
+  group: string,
+): Promise<PackInstallInfo[]> {
+  const result = await getJson<{ items?: unknown }>(groupResourcePath(base, group, PACKS_RESOURCE), headers)
+  if (!Array.isArray(result) && !Array.isArray(result?.items)) throw new Error('Invalid Cribl pack list')
+  return itemsFromList<PackInstallInfo>(result)
 }
 
 export function findPack(packs: PackInstallInfo[], id: string): PackInstallInfo | null {
@@ -83,7 +101,12 @@ export function findPack(packs: PackInstallInfo[], id: string): PackInstallInfo 
 }
 
 /** PATCH .../packs/<id> takes its "Upgrade Pack" params on the query string, not a JSON body. */
-export function upgradeQuery(params: { source?: string; spec?: string; minor?: boolean; disabled?: boolean }): string {
+export function upgradeQuery(params: {
+  source?: string
+  spec?: string
+  minor?: boolean
+  disabled?: boolean
+}): string {
   const qs = new URLSearchParams()
   if (params.source) qs.set('source', params.source)
   if (params.spec) qs.set('spec', params.spec)
@@ -101,7 +124,12 @@ export async function connectFor(ctx: {
   settings?: Record<string, unknown>
   credential: Parameters<typeof criblConnect>[1]
 }): Promise<{ base: string; headers: Record<string, string> }> {
-  const base = buildCriblUrl(ctx.component, ctx.connectivity, ctx.connectivityProvider, Number(ctx.settings?.cribl_api_port) || undefined)
+  const base = buildCriblUrl(
+    ctx.component,
+    ctx.connectivity,
+    ctx.connectivityProvider,
+    Number(ctx.settings?.cribl_api_port) || undefined,
+  )
   const headers = await criblConnect(base, ctx.credential)
   return { base, headers }
 }

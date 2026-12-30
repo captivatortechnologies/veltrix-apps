@@ -67,9 +67,7 @@ function rebuilt(overrides: Partial<GroupRuleRollbackEntry> = {}): GroupRuleRoll
 describe('group-rules rollback', () => {
   it('refuses before touching the org when no credential is configured', async () => {
     await withFetch([], async (calls) => {
-      const result = await rollback(
-        rollbackContext({ previousState: [created()] }, { credential: null }),
-      )
+      const result = await rollback(rollbackContext({ previousState: [created()] }, { credential: null }))
       expect(result.success).toBe(false)
       expect(result.message).toMatch(/API token/i)
       expect(calls).toHaveLength(0)
@@ -117,6 +115,15 @@ describe('group-rules rollback', () => {
     expect(leaksToken(result)).toBe(false)
   })
 
+  it('requests removal of memberships only for a recorded active creation', async () => {
+    await withFetch([ok({}), ok({})], async (calls) => {
+      const result = await rollback(
+        rollbackContext({ previousState: [created({ removeAssignedUsers: true })] }),
+      )
+      expect(result.success).toBe(true)
+      expect(writeCalls(calls)[1].query.removeUsers).toBe('true')
+    })
+  })
   it('deactivates before deleting a rule this deploy created', async () => {
     await withFetch([ok({}), ok({})], async (calls) => {
       const result = await rollback(rollbackContext({ previousState: [created()] }))
@@ -218,9 +225,7 @@ describe('group-rules rollback', () => {
 
   it('still recreates the original when the rebuild left no live id behind', async () => {
     await withFetch([ok({ id: '0prRESTORED' }), ok({})], async (calls) => {
-      const result = await rollback(
-        rollbackContext({ previousState: [rebuilt({ liveId: undefined })] }),
-      )
+      const result = await rollback(rollbackContext({ previousState: [rebuilt({ liveId: undefined })] }))
 
       expect(result.success).toBe(true)
       expect(writeCalls(calls)[0].path).toBe('/groups/rules')

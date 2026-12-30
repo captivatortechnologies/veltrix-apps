@@ -18,7 +18,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const keys = [...new Set(items.map((item) => String(item.fields.key ?? '').trim()).filter(Boolean))]
   if (keys.length === 0) return { hasDrift: false, diffs }
@@ -31,7 +31,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     const res = await getJson<SettingsValuesResponse>(`${base}/api/settings/values?keys=${encodeURIComponent(keys.join(','))}`, headers)
     live = settingsFromValues(res)
   } catch {
-    return { hasDrift: false, diffs } // best-effort: can't read settings, no drift asserted
+    return { hasDrift: false, diffs, checked: false } // best-effort: can't read settings, no drift asserted
   }
 
   for (const item of items) {

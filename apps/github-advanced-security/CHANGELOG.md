@@ -2,6 +2,10 @@
 
 All notable changes to the GitHub Advanced Security app are documented here.
 
+## 0.4.1 — 2026-12-28
+
+Select GitHub REST 2026-03-10 for GitHub.com. Keep the 2022-11-28 compatibility header for Enterprise Server.
+
 ## 0.4.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

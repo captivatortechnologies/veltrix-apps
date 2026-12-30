@@ -27,6 +27,7 @@ import {
   sandboxListCommand,
   sandboxDeleteCommand,
   sandboxRunCommand,
+  sandboxTargetsCommand,
 } from '../src/commands/sandbox.mjs'
 import { devCommand } from '../src/commands/dev.mjs'
 import { deployCommand, deployStatusCommand, deployRollbackCommand } from '../src/commands/deploy.mjs'
@@ -118,11 +119,19 @@ sandbox
   .action(sandboxDeleteCommand)
 
 sandbox
+  .command('targets')
+  .description('List sandbox targets and the configurations they support')
+  .argument('<name>', 'Sandbox name')
+  .option('--profile <name>', 'Profile name', 'default')
+  .action(sandboxTargetsCommand)
+
+sandbox
   .command('run')
   .description('Invoke a pipeline handler inside a synced sandbox')
   .argument('<name>', 'Sandbox name')
   .argument('<config-type-id>', 'Configuration type id (e.g. indexes)')
-  .argument('<handler>', 'Handler name (validate, deploy, rollback, healthCheck, driftDetect, getStatus)')
+  .argument('<handler>', 'Handler name (validate, healthCheck, driftDetect, getStatus)')
+  .option('--target <component-id>', 'Target from sandbox targets for healthCheck or driftDetect')
   .option('--profile <name>', 'Profile name', 'default')
   .action(sandboxRunCommand)
 
@@ -132,6 +141,7 @@ program
   .argument('[dir]', 'App directory', '.')
   .requiredOption('--sandbox <name>', 'Sandbox to sync into (see `veltrix sandbox create`)')
   .option('--create', 'Create the sandbox first if it does not exist')
+  .option('--target <component-id>', 'Target for healthCheck or driftDetect with --run')
   .option('--run <spec>', 'Invoke <configTypeId>:<handler> after each successful sync')
   .option('--logs', 'Stream live sandbox logs when the platform supports it')
   .option('--no-pull', 'Disable reverse sync — do not apply portal edits to local files (one-way)')

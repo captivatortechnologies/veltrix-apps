@@ -1,5 +1,5 @@
 import React from 'react'
-import { AppOverview } from '@veltrixsecops/app-sdk/ui'
+import { AppLink, AppOverview } from '@veltrixsecops/app-sdk/ui'
 
 /**
  * Akamai — Overview. The platform's shared Overview shows setup progress, the pipeline at
@@ -9,15 +9,13 @@ export default function OverviewPage() {
   return (
     <AppOverview>
       <p>
-        Manages Akamai edge security configuration as code. Author a configuration in the
-        Configuration Canvas and deploy it through the pipeline — validate, deploy, health check,
-        drift detection and rollback are handled per configuration type. Network Lists are applied
-        over the Akamai Network Lists API v2, authenticated with EdgeGrid (EG1-HMAC-SHA256) request
-        signing.
+        Manage network and client lists, Edge DNS, Cloudlets and EdgeWorkers. Deploy changes
+        through the pipeline and review each configuration’s history.
       </p>
       <p>
-        <strong>Note:</strong> activating a network list (STAGING / PRODUCTION) is a separate step
-        in Akamai and is out of scope for this version — the app manages list content only.
+        Updating a network list and activating it are separate steps. Use{' '}
+        <AppLink page="/config/network-list-activation">Network List Activation</AppLink>{' '}
+        to choose staging or production.
       </p>
     </AppOverview>
   )

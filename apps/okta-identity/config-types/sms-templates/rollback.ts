@@ -27,6 +27,7 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
 
   try {
     for (const entry of previousState) {
+      if (entry.id === 'default') throw new Error('Cannot modify the built-in Okta SMS template.')
       if (!entry.existed) {
         // Deploy created this template — remove it (404 = already deleted).
         if (entry.id) {

@@ -78,10 +78,10 @@ in the same tag.
 | Configuration type | Wazuh REST API operations |
 | --- | --- |
 | CDB Lists | `GET`/`PUT /lists/files/{filename}` (raw CDB body, `overwrite=true`) |
-| Agent Groups | `PUT /groups?group_id=` (create) + `GET`/`PUT /groups/{group_id}/configuration` (shared `agent.conf`) |
-| Custom Rules | `GET`/`PUT /rules/files/{filename}` (raw ruleset XML); best-effort `PUT /manager/restart` to activate |
-| Custom Decoders | `GET`/`PUT /decoders/files/{filename}` (raw decoder XML); best-effort `PUT /manager/restart` to activate |
-| Manager Configuration | `GET`/`PUT /manager/configuration` (whole `ossec.conf`, `raw=true` round-trip); best-effort `GET /manager/configuration/validation` + `PUT /manager/restart` |
+| Agent Groups | POST /groups, GET /groups/{group}/files/agent.conf?raw=true, PUT /groups/{group}/configuration |
+| Custom Rules | `GET`/`PUT /rules/files/{filename}` (raw ruleset XML); validation and `PUT /manager/restart` to activate |
+| Custom Decoders | `GET`/`PUT /decoders/files/{filename}` (raw decoder XML); validation and `PUT /manager/restart` to activate |
+| Manager Configuration | `GET`/`PUT /manager/configuration` (whole `ossec.conf`, `raw=true` round-trip); `GET /manager/configuration/validation` + `PUT /manager/restart` |
 | API Users | `GET`/`POST /security/users`, `PUT /security/users/{id}` (password), `PUT /security/users/{id}/run_as`, `POST`/`DELETE /security/users/{id}/roles` |
 | API Roles | `GET`/`POST /security/roles`, `POST`/`DELETE /security/roles/{id}/policies`, `POST`/`DELETE /security/roles/{id}/rules` |
 | API Policies | `GET`/`POST /security/policies`, `PUT /security/policies/{id}` (`{ actions, resources, effect }`) |
@@ -167,3 +167,7 @@ call order, not necessarily the declared list order — Wazuh's policy-priority
 `position` query parameter is not managed by this app.
 
 Apache-2.0.
+
+### Manager integration test
+
+From the apps repository run `node scripts/check-wazuh-sandbox.mjs` with local Docker. The test starts a disposable Wazuh Manager 4.12.0 on loopback and removes it on exit. Set VELTRIX_MAIN_DIR and VELTRIX_COMMUNITY_DIR to also check the sandbox process runners. Rules and decoder rollbacks verify restored files. Restart the manager to activate restored rules and decoders.

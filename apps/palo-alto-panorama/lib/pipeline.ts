@@ -73,7 +73,7 @@ export async function runDeploy(
     const commit = await commitIfEnabled(client, settings, deployed.length > 0)
 
     return {
-      success: true,
+      success: commit.committed || !commit.jobId,
       message: `Deployed ${deployed.length} ${typeLabel} to ${panoramaUrl} (${where}). ${commit.message}`,
       artifacts: {
         panoramaUrl,
@@ -154,7 +154,7 @@ export async function runRollback(ctx: RollbackContext, typeLabel: string): Prom
       ? ` Not restored (no prior state was recorded for them): ${unrestorable.map((r) => r.name).join(', ')}.`
       : ''
     return {
-      success: unrestorable.length === 0,
+      success: unrestorable.length === 0 && (commit.committed || !commit.jobId),
       message:
         `Rolled back ${deleted.length} created and ${restored.length} overwritten ` +
         `${typeLabel}.${note} ${commit.message}`,
@@ -275,6 +275,7 @@ export async function runDriftDetect<T extends { name: string }>(
     // Reported the same way as a refused list below — visibly, not silently —
     // rather than propagating. Deploy and rollback already wrap their work.
     return {
+      checked: false,
       hasDrift: true,
       diffs: [
         {
@@ -288,6 +289,7 @@ export async function runDriftDetect<T extends { name: string }>(
   }
   if (!listed.ok) {
     return {
+      checked: false,
       hasDrift: true,
       diffs: [{ field: 'panorama', expected: 'reachable', actual: `list failed (HTTP ${listed.status})`, severity: 'critical' }],
     }

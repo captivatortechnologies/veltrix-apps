@@ -12,6 +12,7 @@ export interface BindingRollbackEntry {
   role: string
   /** True when the binding already existed before this deploy touched it. */
   existed: boolean
+  members?: string[]
   /**
    * Prior member references (principal URLs/ORNs) captured before an update, so
    * rollback can reconcile the membership back to exactly what it was. Only set
@@ -61,7 +62,9 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   }
   const { client, baseUrl } = built
 
-  const specs = extractBindingSpecs(ctx.canvas).filter((s) => s.resourceSet && s.role && s.members.length > 0)
+  const specs = extractBindingSpecs(ctx.canvas, baseUrl).filter(
+    (s) => s.resourceSet && s.role && s.members.length > 0,
+  )
   const rollbackState: BindingRollbackEntry[] = []
   const createdIds: string[] = []
   const deployed: string[] = []
@@ -92,7 +95,12 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         if (!res.ok) {
           throw new Error(`Failed to create binding "${label}": ${oktaErrorMessage(res)}`)
         }
-        rollbackState.push({ resourceSet: spec.resourceSet, role: spec.role, existed: false })
+        rollbackState.push({
+          resourceSet: spec.resourceSet,
+          role: spec.role,
+          existed: false,
+          members: spec.members,
+        })
         createdIds.push(label)
       }
 
@@ -151,9 +159,7 @@ export async function listBindingMembers(
     query: { limit: BINDING_MEMBER_LIMIT },
   })
   if (!res.ok) {
-    throw new Error(
-      `Failed to list members for binding "${resourceSet}:${role}": ${oktaErrorMessage(res)}`,
-    )
+    throw new Error(`Failed to list members for binding "${resourceSet}:${role}": ${oktaErrorMessage(res)}`)
   }
   return parseJson<{ members?: LiveBindingMember[] }>(res.body)?.members ?? []
 }
@@ -197,9 +203,7 @@ export async function reconcileBindingMembers(
       body: { additions },
     })
     if (!res.ok) {
-      throw new Error(
-        `Failed to add members to binding "${resourceSet}:${role}": ${oktaErrorMessage(res)}`,
-      )
+      throw new Error(`Failed to add members to binding "${resourceSet}:${role}": ${oktaErrorMessage(res)}`)
     }
   }
 

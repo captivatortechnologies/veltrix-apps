@@ -182,11 +182,11 @@ export async function driftOrderedList<T>(
   const diffs: DriftDiff[] = []
 
   const built = buildMerakiClient(ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const specs = extractOrderedListSpecs(ctx.deployedConfig).filter((s) => s.networkId)
-  if (specs.length === 0) return { hasDrift: false, diffs: [] }
+  if (specs.length === 0) return { hasDrift: false, diffs: [], checked: false }
 
   for (const spec of specs) {
     const { rules: parsedRules, error } = parseOrderedListRules<T>(spec.rulesRaw)

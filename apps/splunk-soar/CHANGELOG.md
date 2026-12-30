@@ -3,6 +3,10 @@
 All notable changes to the Splunk SOAR app are documented here. This file
 starts at v1.2.0 — prior releases (v1.0.0–v1.1.2) predate this changelog.
 
+## 1.3.1 — 2026-12-29
+
+- Read custom lists by name, verify the prior rows before replacement and report incomplete recovery.
+
 ## 1.3.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

@@ -144,6 +144,7 @@ export default function ActivatePage() {
               <FormField label="Confirm password" htmlFor="pw2">
                 <Input
                   id="pw2"
+                  aria-invalid={!!confirm && password !== confirm}
                   type="password"
                   value={confirm}
                   autoComplete="new-password"
@@ -151,8 +152,9 @@ export default function ActivatePage() {
                 />
               </FormField>
 
+              {confirm && <p role="status">{password === confirm ? 'Passwords match.' : 'The two passwords differ.'}</p>}
               <div style={{ marginTop: 16 }}>
-                <Button type="submit" variant="primary" isLoading={phase === 'submitting'}>
+                <Button type="submit" disabled={!password || password !== confirm} variant="primary" isLoading={phase === 'submitting'}>
                   Set password
                 </Button>
               </div>

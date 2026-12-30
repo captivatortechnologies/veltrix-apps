@@ -16,7 +16,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, deployedConfig, settings } = ctx
   const diffs: DriftDiff[] = []
 
-  if (!resolveGrant(credential)) return { hasDrift: false, diffs }
+  if (!resolveGrant(credential)) return { hasDrift: false, diffs, checked: false }
 
   const admin = buildAdminClient({ component, connectivity, connectivityProvider, credential, settings })
 
@@ -26,11 +26,11 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   let live: ClientProfileRepresentation[]
   try {
     const res = await admin.get('/client-policies/profiles')
-    if (!res.ok) return { hasDrift: false, diffs } // best-effort: can't read, don't assert drift
+    if (!res.ok) return { hasDrift: false, diffs, checked: false } // best-effort: can't read, don't assert drift
     const parsed = parseJson<ClientProfilesRepresentation>(res.body)
     live = parsed?.profiles ?? []
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   for (const spec of specs) {

@@ -5,6 +5,7 @@ import { extractProfileSchemaSpecs, type ProfileSchemaSpec } from './validate'
 export interface ProfileSchemaRollbackEntry {
   schemaType: 'user' | 'group'
   userTypeId: string
+  customTypeId?: string
   /**
    * The prior state of every attribute this deploy managed: name -> prior
    * definition (object) or `null` when the attribute did not exist before. Replayed
@@ -69,17 +70,16 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       const liveProps = live.definitions?.custom?.properties ?? {}
       const priorAttributes: Record<string, unknown> = {}
       for (const name of Object.keys(spec.attributes)) {
-        priorAttributes[name] = Object.prototype.hasOwnProperty.call(liveProps, name)
-          ? liveProps[name]
-          : null
+        priorAttributes[name] = Object.prototype.hasOwnProperty.call(liveProps, name) ? liveProps[name] : null
       }
       rollbackState.push({
         schemaType: spec.schemaType,
-        userTypeId: spec.userTypeId,
+        userTypeId: live.resolvedSchemaId,
+        ...(/^oty[\w-]+$/.test(spec.userTypeId) ? { customTypeId: spec.userTypeId } : {}),
         priorAttributes,
       })
 
-      const res = await client.request('POST', schemaPath(spec.schemaType, spec.userTypeId), {
+      const res = await client.request('POST', schemaPath(spec.schemaType, live.resolvedSchemaId), {
         body: buildCustomUpdateBody(spec.attributes),
       })
       if (!res.ok) {
@@ -119,7 +119,7 @@ export function schemaLabel(schemaType: 'user' | 'group', userTypeId: string): s
 }
 
 /**
- * REST path for a profile schema. User schemas are keyed by the user-type id (or
+ * REST path for a profile schema. User schemas are keyed by the schema id (or
  * `default`); the group schema is always `/meta/schemas/group/default`. The user
  * type id is URL-encoded (it may be a machine name).
  */
@@ -134,13 +134,28 @@ export async function getSchema(
   client: OktaClient,
   schemaType: 'user' | 'group',
   userTypeId: string,
-): Promise<LiveSchema | null> {
-  const res = await client.request('GET', schemaPath(schemaType, userTypeId))
+): Promise<(LiveSchema & { resolvedSchemaId: string }) | null> {
+  // The picker supplies an oty user type. Resolve its schema ID without
+  // following an external URL or forwarding credentials to any other host.
+  let resolvedSchemaId = userTypeId
+  if (schemaType === 'user' && /^oty[\w-]+$/.test(userTypeId)) {
+    const type = await client.request('GET', '/meta/types/user/' + userTypeId)
+    if (type.status === 404) return null
+    if (!type.ok) throw new Error('Could not resolve Okta user type: ' + oktaErrorMessage(type))
+    const resource = parseJson<{ id?: string; _links?: { schema?: { href?: string } } }>(type.body)
+    const link = resource?._links?.schema?.href
+    const match = link && new URL(link).pathname.match(/^\/api\/v1\/meta\/schemas\/user\/(osc[\w-]+)$/)
+    if (resource?.id !== userTypeId || !match) throw new Error('Invalid Okta user type schema link')
+    resolvedSchemaId = match[1]
+  }
+  const res = await client.request('GET', schemaPath(schemaType, resolvedSchemaId))
   if (res.status === 404) return null
   if (!res.ok) {
     throw new Error(`Failed to fetch ${schemaLabel(schemaType, userTypeId)}: ${oktaErrorMessage(res)}`)
   }
-  return parseJson<LiveSchema>(res.body)
+  const schema = parseJson<LiveSchema>(res.body)
+  if (!schema) throw new Error('Incomplete Okta profile schema')
+  return { ...schema, resolvedSchemaId }
 }
 
 /**

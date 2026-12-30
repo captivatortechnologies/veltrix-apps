@@ -5,7 +5,7 @@ import {
   hostHeaderValidation,
   localhostHostValidation,
 } from '@modelcontextprotocol/sdk/server/middleware/hostHeaderValidation.js';
-import { DEFAULT_HTTP_HOST, isVeltrixApiKey } from './config';
+import { DEFAULT_HTTP_HOST, isVeltrixApiKey, type VeltrixEdition } from './config';
 import { buildMcpServer } from './server';
 
 export const SHUTDOWN_GRACE_MS = 10_000;
@@ -29,6 +29,7 @@ export function extractApiKey(headers: IncomingHttpHeaders): string | undefined 
 }
 
 export interface HttpAppOptions {
+  edition?: VeltrixEdition;
   apiUrl: string;
   /** Optional server-side fallback key when the client sends none. */
   fallbackApiKey?: string;
@@ -74,16 +75,16 @@ export function createHttpApp(options: HttpAppOptions): Express {
         res,
         401,
         -32001,
-        'Missing Veltrix API key. Send "Authorization: Bearer <vltx_...>" or an "x-api-key" header.',
+        'Missing Veltrix API key. Send "Authorization: Bearer <api-key>" or an "x-api-key" header.',
       );
       return;
     }
-    if (!isVeltrixApiKey(apiKey)) {
-      jsonRpcError(res, 401, -32001, 'Invalid Veltrix API key format. Keys start with "vltx_".');
+    if (!isVeltrixApiKey(apiKey, options.edition)) {
+      jsonRpcError(res, 401, -32001, 'Invalid Veltrix API key format. Check the configured Veltrix edition.');
       return;
     }
 
-    const server = buildMcpServer({ apiUrl: options.apiUrl, apiKey, timeoutMs: options.apiTimeoutMs });
+    const server = buildMcpServer({ edition: options.edition, apiUrl: options.apiUrl, apiKey, timeoutMs: options.apiTimeoutMs });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     res.on('close', () => {
       void transport.close();

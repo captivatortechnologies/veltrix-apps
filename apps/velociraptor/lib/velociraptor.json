@@ -1,0 +1,70 @@
+{
+  "nested": {
+    "proto": {
+      "nested": {
+        "VQLRequest": {
+          "fields": {
+            "VQL": {
+              "type": "string",
+              "id": 1
+            },
+            "Name": {
+              "type": "string",
+              "id": 2
+            }
+          }
+        },
+        "VQLCollectorArgs": {
+          "fields": {
+            "Query": {
+              "rule": "repeated",
+              "type": "VQLRequest",
+              "id": 2
+            },
+            "max_row": {
+              "type": "uint64",
+              "id": 4
+            },
+            "max_wait": {
+              "type": "uint64",
+              "id": 6
+            },
+            "org_id": {
+              "type": "string",
+              "id": 35
+            }
+          }
+        },
+        "VQLResponse": {
+          "fields": {
+            "Response": {
+              "type": "string",
+              "id": 1
+            },
+            "log": {
+              "type": "string",
+              "id": 9
+            },
+            "JSONLResponse": {
+              "type": "string",
+              "id": 10
+            },
+            "CompressedJsonResponse": {
+              "type": "bytes",
+              "id": 15
+            }
+          }
+        },
+        "API": {
+          "methods": {
+            "Query": {
+              "requestType": "VQLCollectorArgs",
+              "responseType": "VQLResponse",
+              "responseStream": true
+            }
+          }
+        }
+      }
+    }
+  }
+}

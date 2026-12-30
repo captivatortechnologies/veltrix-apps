@@ -35,9 +35,7 @@ const live = (id: string, name: string, type = 'OKTA_GROUP'): Record<string, unk
 describe('groups healthCheck', () => {
   it('fails closed with a single credential check when no credential is configured', async () => {
     await withFetch([], async (calls) => {
-      const result = await healthCheck(
-        healthContext({ sections: [group('Engineering')], credential: null }),
-      )
+      const result = await healthCheck(healthContext({ sections: [group('Engineering')], credential: null }))
 
       expect(result.healthy).toBe(false)
       expect(result.score).toBe(0)
@@ -142,9 +140,8 @@ describe('groups healthCheck', () => {
   })
 
   it('fails the check for a declared group that no longer exists in the org', async () => {
-    const result = await withFetch(
-      [ok({ id: 'org1' }), ok([live('00g1', 'Engineering')])],
-      async () => healthCheck(healthContext({ sections: [group('Engineering'), group('Gone')] })),
+    const result = await withFetch([ok({ id: 'org1' }), ok([live('00g1', 'Engineering')])], async () =>
+      healthCheck(healthContext({ sections: [group('Engineering'), group('Gone')] })),
     )
 
     expect(result.healthy).toBe(false)
@@ -181,6 +178,72 @@ describe('groups healthCheck', () => {
     await withFetch([ok({ id: 'org1' }), ok([live('00g1', 'Engineering')])], async (calls) => {
       await healthCheck(healthContext({ sections: [group('Engineering')] }))
       expect(writeCalls(calls)).toHaveLength(0)
+    })
+  })
+})
+
+describe('post-deployment identity checks', () => {
+  const ctx = () => ({
+    ...healthContext({ sections: [group('Engineering')] }),
+    currentRollbackData: { previousState: [{ name: 'Engineering', id: '00g123' }] },
+  })
+  it('uses the write receipt without relying on the group listing', async () => {
+    await withFetch([ok({ id: 'org1' }), ok(live('00g123', 'Engineering'))], async (calls) => {
+      expect((await healthCheck(ctx())).score).toBe(100)
+      expect(calls.map((c) => c.path)).toEqual(['/org', '/groups/00g123'])
+    })
+  })
+  const managed = () => ({
+    ...ctx(),
+    ...healthContext({
+      sections: [
+        {
+          name: 'Engineering',
+          fields: { name: 'Engineering', manageMembership: true, memberUserIds: ['00u123'] },
+        },
+      ],
+    }),
+  })
+  it('rechecks exact membership after a stale read without repeating writes', async () => {
+    await withFetch(
+      [ok({ id: 'org1' }), ok(live('00g123', 'Engineering')), ok([]), ok([{ id: '00u123' }])],
+      async (calls) => {
+        expect((await healthCheck(managed())).score).toBe(100)
+        expect(calls).toHaveLength(4)
+        expect(writeCalls(calls)).toHaveLength(0)
+      },
+    )
+  })
+  it('fails when the user count matches but the member is different', async () => {
+    await withFetch(
+      [
+        ok({ id: 'org1' }),
+        ok(live('00g123', 'Engineering')),
+        ...Array.from({ length: 5 }, () => ok([{ id: '00u999' }])),
+      ],
+      async (calls) => {
+        const result = await healthCheck(managed())
+        expect(result.healthy).toBe(false)
+        expect(result.checks[1].message).toMatch(/membership differs/)
+        expect(calls).toHaveLength(7)
+      },
+    )
+  }, 10000)
+  it('rejects a different group even if its display name matches', async () => {
+    await withFetch([ok({ id: 'org1' }), ok(live('00g999', 'Engineering'))], async () => {
+      expect((await healthCheck(ctx())).healthy).toBe(false)
+    })
+  })
+  it('refuses an empty journal instead of matching a group by name', async () => {
+    await withFetch([ok({ id: 'org1' })], async (calls) => {
+      expect(
+        (
+          await healthCheck({ ...ctx(), currentRollbackData: { previousState: [] } } as ReturnType<
+            typeof ctx
+          >)
+        ).healthy,
+      ).toBe(false)
+      expect(calls).toHaveLength(1)
     })
   })
 })

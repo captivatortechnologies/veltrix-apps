@@ -24,7 +24,9 @@ export async function getTrustedCluster(
   if (!res.ok) {
     throw new Error(`Failed to list trusted clusters: ${teleportErrorMessage(res)}`)
   }
-  const items = parseJson<Array<{ name?: string; content?: string }>>(res.body) ?? []
+  const items = parseJson<Array<{ name?: string; content?: string }>>(res.body)
+  if (!Array.isArray(items) || items.some(item => !item?.name || !item.content?.trim()))
+    throw new Error('Incomplete trusted cluster response')
   const match = items.find((item) => item.name === name)
   return match ? { content: match.content } : null
 }

@@ -8,6 +8,7 @@ import {
   Badge,
   Select,
   Textarea,
+  SearchBox,
   DataTable,
   useConfirmDialog,
   type DataTableColumn,
@@ -113,6 +114,7 @@ const MUTED: React.CSSProperties = { fontSize: 13, color: 'rgb(var(--color-conte
  */
 export default function LicensePage() {
   const { confirm } = useConfirmDialog()
+  const [query, setQuery] = useState('')
   const [licenses, setLicenses] = useState<RecordedLicense[]>([])
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -246,6 +248,9 @@ export default function LicensePage() {
     }
   }
 
+  const matches = licenses.filter(row =>
+    [row.label, row.guid, statusBadge(row.status).label].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
+  )
   const columns: DataTableColumn<RecordedLicense>[] = useMemo(
     () => [
       {
@@ -306,7 +311,7 @@ export default function LicensePage() {
     () =>
       connections.map((c) => ({
         value: c.id,
-        label: c.endpoint ? `${c.name || c.endpoint} — ${c.endpoint}` : c.name || c.id,
+        label: c.endpoint && c.name ? `${c.name} — ${c.endpoint}` : c.name || c.endpoint || c.id,
       })),
     [connections],
   )
@@ -331,16 +336,16 @@ export default function LicensePage() {
             rows={8}
             fullWidth
           />
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12, flexWrap: 'wrap' }}>
-            <label style={{ ...MUTED, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span>or upload a file:</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 12, flexWrap: 'wrap' }}>
+            <label style={{ ...MUTED, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, minWidth: 0 }}>
+              <span>Upload a license file</span>
               <input
                 type="file"
+                style={{ maxWidth: '100%', minWidth: 0 }}
                 accept=".lic,.xml,text/xml,application/xml"
                 onChange={(e) => void handleFile(e.target.files?.[0] ?? null)}
               />
             </label>
-            <div style={{ flex: 1 }} />
             <Button
               variant="primary"
               size="sm"
@@ -363,7 +368,7 @@ export default function LicensePage() {
       <Card variant="bordered">
         <CardHeader
           actions={
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, width: 'min(100%, 30rem)', minWidth: 0 }}>
               {connections.length > 1 ? (
                 <Select
                   aria-label="Splunk connection"
@@ -371,7 +376,7 @@ export default function LicensePage() {
                   value={selectedConnId ?? undefined}
                   onChange={(value: string) => setSelectedConnId(value)}
                   size="sm"
-                  fullWidth={false}
+                  fullWidth
                   disabled={liveLoading}
                 />
               ) : null}
@@ -408,16 +413,24 @@ export default function LicensePage() {
           {error ? (
             <p role="alert">Failed to load licenses: {error}</p>
           ) : (
-            <DataTable
-              columns={columns}
-              data={licenses}
-              rowKey={(row) => row.id}
-              isLoading={isLoading}
-              emptyState={{
-                title: 'No licenses recorded',
-                description: 'Paste or upload a Splunk license above to start tracking its quota and expiration.',
-              }}
-            />
+            <>
+              {!!licenses.length && (
+                <>
+                  <SearchBox aria-label="Find licenses" placeholder="Search by label, GUID or status" value={query} onChange={setQuery} />
+                  <p role="status">{matches.length} of {licenses.length} licenses</p>
+                </>
+              )}
+              <DataTable
+                columns={columns}
+                data={matches}
+                rowKey={(row) => row.id}
+                isLoading={isLoading}
+                emptyState={licenses.length ? { title: 'No matching licenses', description: 'Clear the search to view all licenses.' } : {
+                  title: 'No licenses recorded',
+                  description: 'Paste or upload a Splunk license above to start tracking its quota and expiration.',
+                }}
+              />
+            </>
           )}
         </CardBody>
       </Card>

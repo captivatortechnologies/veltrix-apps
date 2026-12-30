@@ -91,6 +91,7 @@ export async function listTitlesForTeam(
   base: string,
   headers: Record<string, string>,
   teamId: number,
+  strict = false,
 ): Promise<FleetSoftwareTitle[]> {
   try {
     return await getAllPages<FleetSoftwareTitle>(
@@ -98,7 +99,8 @@ export async function listTitlesForTeam(
       headers,
       (page) => (page as { software_titles?: FleetSoftwareTitle[] }).software_titles,
     )
-  } catch {
+  } catch (error) {
+    if (strict) throw error
     return []
   }
 }
@@ -110,8 +112,9 @@ export async function findTitleByIdentifier(
   teamId: number,
   sourceType: 'fleet_maintained' | 'app_store',
   identifier: string,
+  strict = false,
 ): Promise<FleetSoftwareTitle | null> {
-  const titles = await listTitlesForTeam(base, headers, teamId)
+  const titles = await listTitlesForTeam(base, headers, teamId, strict)
   if (sourceType === 'fleet_maintained') {
     const id = Number(identifier)
     return titles.find((t) => t.software_package?.fleet_maintained_app_id === id) ?? null

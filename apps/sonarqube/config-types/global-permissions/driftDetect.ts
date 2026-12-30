@@ -18,7 +18,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildSonarqubeUrl(component, connectivity, connectivityProvider)
   const headers = buildAuthHeader(credential)
@@ -27,7 +27,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     live = await fetchAllGroupPerms((page, pageSize) => getJson<GroupsActionPage>(`${base}/api/permissions/groups?p=${page}&ps=${pageSize}`, headers))
   } catch {
-    return { hasDrift: false, diffs } // can't read live grants — skip rather than assert drift
+    return { hasDrift: false, diffs, checked: false } // can't read live grants — skip rather than assert drift
   }
 
   for (const item of items) {

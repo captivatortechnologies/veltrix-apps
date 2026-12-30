@@ -165,3 +165,9 @@ and [docs.cribl.io/cribl-as-code](https://docs.cribl.io/cribl-as-code/api-refere
 > configurable via the `verify_tls` setting.
 
 Apache-2.0.
+
+## Disposable vendor checks
+
+Run `node scripts/check-cribl-sandbox.mjs` from the apps repository with Docker, OpenSSL and installed dependencies. Run once with `CRIBL_MODE=standalone` and once with `CRIBL_MODE=leader`. Set `CRIBL_RESULTS` to a distinct output JSON path for each run. Set `VELTRIX_MAIN_DIR` and `VELTRIX_COMMUNITY_DIR` to the absolute platform repository roots to exercise both sandbox readers. Use `OPENSSL` to specify the executable path when needed.
+
+The script starts a pinned Cribl container with a loopback endpoint, uses synthetic data and removes its test resources on exit. Review each record for a successful lifecycle or a license restriction. The standalone run creates an inert Git pack inside the disposable container. It verifies the installed source and branch, removes the pack, then verifies the removal through both platform readers. Cribl 4.21.2 omitted the disabled and custom function flags on read. Explicitly managed flags therefore require separate verification.

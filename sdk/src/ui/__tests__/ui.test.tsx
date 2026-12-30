@@ -125,6 +125,17 @@ interface Row {
 }
 
 describe('Button', () => {
+  it('uses the surrounding foreground on transparent dark preview controls', () => {
+    render(<div style={{ color: '#ecedff', background: '#181b44' }}>
+      <Button>Review</Button>
+      <Tabs tabs={[{ label: 'Details', content: 'Fields' }, { label: 'Changes', content: 'History' }]} />
+    </div>)
+    for (const control of [screen.getByRole('button'), ...screen.getAllByRole('tab')]) {
+      expect(control.style.color).toBe('inherit')
+    }
+    expect(screen.getByRole('tab', { selected: true }).style.borderBottom).toMatch(/2px solid currentcolor/i)
+  })
+
   it('renders the host Button when present', () => {
     installFakeHost()
     render(<Button>Save</Button>)

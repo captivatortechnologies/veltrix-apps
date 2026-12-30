@@ -22,7 +22,7 @@
 // writing; verify against a live Imperva account that they have not since been
 // sunset.
 
-import { type ImpervaEnvelope } from '../../lib/impervaApi'
+import { type ImpervaEnvelope, requireInventory, requireUnique } from '../../lib/impervaApi'
 
 /** One origin server as returned inside a data center's `servers[]` (list). */
 export interface DataCenterServerStatus {
@@ -47,9 +47,15 @@ export interface DataCenterStatus {
 
 /** Extract the data center list from a `sites/dataCenters/list` envelope. */
 export function dataCentersFromResponse(payload: ImpervaEnvelope | null): DataCenterStatus[] {
-  if (!payload || typeof payload !== 'object') return []
-  const dcs = (payload as Record<string, unknown>).DCs
-  return Array.isArray(dcs) ? (dcs as DataCenterStatus[]) : []
+  requireInventory(payload)
+  const dcs = payload?.DCs
+  if (!Array.isArray(dcs)) throw new Error('Missing data center list')
+  requireUnique(dcs.map(dc => ({id:dc?.id, name:dc?.name})))
+  for (const dc of dcs as DataCenterStatus[]) {
+    if (!Array.isArray(dc.servers)) throw new Error('Missing server list')
+    requireUnique(dc.servers.map(server => ({id:server?.id, name:server?.address})))
+  }
+  return dcs
 }
 
 /** Find a data center by (case-insensitive) name — the identity within a site. */

@@ -20,7 +20,9 @@ export async function getRole(client: TeleportClient, name: string): Promise<Rol
   if (!res.ok) {
     throw new Error(`Failed to read role "${name}": ${teleportErrorMessage(res)}`)
   }
-  return parseJson<RoleResourceItem>(res.body)
+  const resource = parseJson<RoleResourceItem>(res.body)
+  if (!resource?.content?.trim()) throw new Error('Incomplete Teleport snapshot')
+  return resource
 }
 
 /**

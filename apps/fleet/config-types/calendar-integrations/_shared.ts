@@ -28,6 +28,7 @@ export async function getTeamCalendar(
   base: string,
   headers: Record<string, string>,
   teamId: number,
+  strict = false,
 ): Promise<TeamCalendarConfig> {
   try {
     const res = await getJson<{ team?: { integrations?: { google_calendar?: unknown } } }>(
@@ -35,7 +36,8 @@ export async function getTeamCalendar(
       headers,
     )
     return coerceCalendarConfig(res.team?.integrations?.google_calendar)
-  } catch {
+  } catch (error) {
+    if (strict) throw error
     return {}
   }
 }

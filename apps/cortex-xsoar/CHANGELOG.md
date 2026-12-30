@@ -3,6 +3,10 @@
 All notable changes to the Cortex XSOAR app are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/).
 
+## 1.4.1 — 2026-12-29
+
+- Use XSOAR 8 public routes for lists, jobs, incident field reads and integration management. Preserve explicit gateway overrides. Limit job pages to 50, reject invalid inventories, and prevent accidental duplicate job creation on update.
+
 ## 1.4.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

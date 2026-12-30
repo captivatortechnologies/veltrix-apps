@@ -20,9 +20,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, settings, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
   const built = buildGithubClient(component.hostname, credential, settings ?? {})
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   for (const item of items) {
@@ -33,7 +34,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     const fullName = `${owner}/${repo}`
 
     const repoRes = await client.getRepo(owner, repo)
-    if (!repoRes.ok) continue // best-effort: can't read the repo, assert no drift
+    if (!repoRes.ok) { checkedAll = false; continue }
     const sa = securityAndAnalysisState(parseJson<RepoResponse>(repoRes.body)?.security_and_analysis)
 
     const fixesRes = await client.getAutomatedSecurityFixes(owner, repo)
@@ -66,5 +67,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

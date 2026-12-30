@@ -19,8 +19,7 @@
 # SENSITIVE — WRITE-ONLY secrets live inside credentialsJson
 # (credentials.oauthClient.client_secret, credentials.signing.*, any nested
 # x5c). Okta stores them write-only and NEVER returns them, so they are written
-# on deploy but are NEVER drift-checked. The OIDC client_id / client_secret are
-# captured from the create response into deploy artifacts (returned only once).
+# on deploy but are NEVER drift-checked. Only public client IDs are retained.
 #
 # PROTECTED Okta system apps (saasure / okta_admin_console / okta_enduser /
 # okta_browser_plugin, and any name starting with okta_) are never created,
@@ -152,12 +151,8 @@ item:
           helpText: >
             JSON object sent as `credentials` on the API body, e.g.
             {"oauthClient":{"token_endpoint_auth_method":"client_secret_basic"},"userNameTemplate":{"type":"BUILT_IN","template":"idpuser.email"}}.
-            WRITE-ONLY: credentials.oauthClient.client_secret, everything under
-            credentials.signing, and any nested x5c cert/key material are stored
-            write-only by Okta and NEVER returned on a GET — they are written on
-            deploy but are NOT drift-checked. For a newly created OIDC app the
-            client_id / client_secret are captured into deploy artifacts (Okta
-            returns the secret only once, on create).
+            Do not enter client secrets or private keys. Use secure connection storage.
+            Only the public client ID is retained for new OIDC applications.
 
     - name: "Advanced"
       icon: "settings"

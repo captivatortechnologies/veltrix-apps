@@ -8,10 +8,7 @@ import type { CustomRuleRollbackEntry } from './deploy'
  * rules we UPDATED are RESTORED to their prior full body
  * (PATCH beta/cloudPosture/customRules/{id}, with the server-assigned `id`
  * stripped before resending); rules we CREATED are DELETED
- * (DELETE beta/cloudPosture/customRules/{id}). A create whose id could not be
- * resolved (the create response omitted it and the follow-up name lookup found
- * nothing) cannot be targeted for delete and is reported as skipped rather than
- * failing the whole rollback.
+ * (DELETE beta/cloudPosture/customRules/{id}).
  */
 export default async function rollback(ctx: RollbackContext): Promise<RollbackResult> {
   const { component, credential, settings } = ctx
@@ -34,7 +31,7 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
   let skipped = 0
 
   try {
-    for (const entry of previous) {
+    for (const entry of [...previous].reverse()) {
       if (entry.prior?.id) {
         const res = await client.patchBeta(customRuleItemPath(entry.prior.id), stripRuleId(entry.prior))
         const error = visionOneWriteError(res)
@@ -50,12 +47,17 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
       }
     }
     const skippedNote =
-      skipped > 0 ? `, ${skipped} skipped (rule id could not be resolved after create — remove manually in the console)` : ''
+      skipped > 0
+        ? `, ${skipped} skipped (rule id could not be resolved after create — remove manually in the console)`
+        : ''
     return {
-      success: true,
+      success: skipped === 0,
       message: `Rolled back custom rules: ${restored} restored, ${removed} removed${skippedNote}.`,
     }
   } catch (error) {
-    return { success: false, message: `Rollback failed: ${error instanceof Error ? error.message : 'Unknown error'}` }
+    return {
+      success: false,
+      message: `Rollback failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+    }
   }
 }

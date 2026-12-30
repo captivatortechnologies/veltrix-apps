@@ -6,7 +6,7 @@ import {
   resolveIscCredential,
 } from '../../lib/isc'
 
-const BASE = '/beta/non-employee-sources'
+const BASE = '/v2026/non-employee-sources'
 
 export default async function healthCheck(ctx: HealthCheckContext): Promise<HealthCheckResult> {
   const checks: HealthCheckResult['checks'] = []

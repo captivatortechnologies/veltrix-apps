@@ -1,3 +1,4 @@
+import { normalizeEmptySettings } from '../driftDetect'
 import validate, {
   extractTransformSpecs,
   parseJsonObject,
@@ -161,5 +162,16 @@ describe('stripMutableKeys / pickMutableKeys', () => {
   })
   it('pickMutableKeys keeps only the mutable settings', () => {
     expect(pickMutableKeys(definition)).toEqual({ frequency: '5m', sync: { time: { field: '@timestamp' } } })
+  })
+})
+
+describe('Transform drift', () => {
+  it('normalizes empty settings and retains real changes', () => {
+    const live = { settings: {}, frequency: '1m' }
+    normalizeEmptySettings(live)
+    expect(live).toEqual({ frequency: '1m' })
+    const changed = { settings: { docs_per_second: 5 } }
+    normalizeEmptySettings(changed)
+    expect(changed).toEqual({ settings: { docs_per_second: 5 } })
   })
 })

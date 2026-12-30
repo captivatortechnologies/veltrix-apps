@@ -14,6 +14,7 @@ item:
       fields:
         - key: name
           label: Configuration name
+          helpText: "Use a distinct, stable name to identify this item when reviewing or updating the configuration."
           fieldType: text
           required: true
         - key: parentId

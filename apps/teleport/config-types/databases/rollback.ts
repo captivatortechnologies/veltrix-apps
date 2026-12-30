@@ -1,3 +1,4 @@
+import { verifyRegistration } from './deploy'
 import type { RollbackContext, RollbackResult } from '@veltrixsecops/app-sdk'
 import { buildTeleportClient, teleportErrorMessage } from '../../lib/teleport'
 import type { DatabaseRollbackEntry } from './deploy'
@@ -55,6 +56,7 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
       if (!res.ok) {
         throw new Error(`Failed to restore database "${entry.name}": ${teleportErrorMessage(res)}`)
       }
+      await verifyRegistration(client, entry.name, entry.priorProtocol, entry.priorUri)
       restored.push(entry.name)
     }
 
@@ -68,7 +70,7 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
     }
     if (parts.length === 0) parts.push('Nothing to roll back.')
 
-    return { success: true, message: parts.join(' ') }
+    return { success: requiresManualRemoval.length === 0, message: parts.join(' ') }
   } catch (error) {
     return {
       success: false,

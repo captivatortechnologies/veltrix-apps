@@ -17,7 +17,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const item = items[0]
   const diffs: DriftDiff[] = []
 
-  if (!item || !resolveGrant(credential)) return { hasDrift: false, diffs }
+  if (!item || !resolveGrant(credential)) return { hasDrift: false, diffs, checked: false }
 
   const admin = buildAdminClient({ component, connectivity, connectivityProvider, credential, settings })
 
@@ -25,9 +25,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     live = await fetchRealmRep(admin)
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
-  if (!live) return { hasDrift: false, diffs }
+  if (!live) return { hasDrift: false, diffs, checked: false }
 
   const expected = projectFromFields(item.fields)
   const actual = projectFromRealmRep(live)

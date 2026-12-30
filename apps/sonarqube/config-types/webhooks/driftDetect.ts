@@ -17,8 +17,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildSonarqubeUrl(component, connectivity, connectivityProvider)
   const headers = buildAuthHeader(credential)
@@ -32,6 +33,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       listCache.set(project, webhooks)
       return webhooks
     } catch {
+      incomplete = true
       listCache.set(project, null)
       return null
     }
@@ -63,5 +65,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

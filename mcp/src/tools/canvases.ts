@@ -2,8 +2,16 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { VeltrixClient } from '../veltrix-client';
 import { DESTRUCTIVE, READ, WRITE, canvasIdShape, pageShape, runTool, toolRegistrar, uuid } from './helpers';
+import { appSlug, canvasTarget, configId, createDraft } from './app-target';
 
-const CANVAS_STATUSES = [
+const targetSchema: z.ZodRawShape = {
+  appId: appSlug.optional(),
+  configTypeId: configId.optional(),
+  toolType: appSlug.optional().describe('Legacy alias for appId'),
+  entityType: configId.optional().describe('Legacy alias for configTypeId'),
+};
+
+export const CANVAS_STATUSES = [
   'DRAFT',
   'VALIDATION_PENDING',
   'VALIDATION_FAILED',
@@ -28,16 +36,14 @@ const sectionsSchema = z
 // Schemas are annotated as ZodRawShape to keep tsc from materializing the
 // SDK's deep generic inference (TS2589). Handlers receive loosely-typed args.
 const listCanvasesSchema: z.ZodRawShape = {
-  toolType: z.string().optional().describe('Filter by app slug, e.g. "splunk-enterprise" (see veltrix_list_apps)'),
-  entityType: z.string().optional().describe('Filter by configuration type id'),
+  ...targetSchema,
   status: z.enum(CANVAS_STATUSES).optional().describe('Filter by lifecycle status'),
   ...pageShape,
 };
 
 const createCanvasSchema: z.ZodRawShape = {
   name: z.string().min(1).max(255),
-  toolType: z.string().min(1).describe('Target app slug, e.g. "splunk-enterprise" (see veltrix_list_apps)'),
-  entityType: z.string().min(1).describe('Configuration type id for that app (see veltrix_get_app)'),
+  ...targetSchema,
   description: z.string().optional(),
   sections: sectionsSchema.optional(),
 };
@@ -62,11 +68,11 @@ export function registerCanvasTools(server: McpServer, client: VeltrixClient): v
     {
       title: 'List configuration canvases',
       description:
-        'Lists the tenant’s security-tool configuration canvases (the unit of change in Veltrix). Use this to discover existing configurations before creating new ones. Filter by toolType (e.g. "splunk-enterprise"), entityType, or lifecycle status. Paginated.',
+        'Lists the tenant’s security-tool configuration canvases (the unit of change in Veltrix). Use this to discover existing configurations before creating new ones. Filter by appId, configTypeId or lifecycle status. Paginated.',
       inputSchema: listCanvasesSchema,
       annotations: READ,
     },
-    async (args) => runTool(() => client.get('/api/configuration-canvas', args)),
+    async (args) => runTool(() => client.get('/api/configuration-canvas', canvasTarget(args))),
   );
 
   register(
@@ -86,11 +92,11 @@ export function registerCanvasTools(server: McpServer, client: VeltrixClient): v
     {
       title: 'Create configuration canvas (draft)',
       description:
-        'Creates a new DRAFT configuration canvas — this is a proposal only; nothing is deployed until the canvas is validated, approved by a human in the Veltrix portal, and deployed through the pipeline. Before calling this, use veltrix_get_app to pick the configuration type (entityType) and veltrix_get_config_type_schema to learn its sections, fields and defaults. Requires the configuration-canvas write permission and counts against the tenant’s canvas quota.',
+        'Creates a new DRAFT configuration canvas — this is a proposal only; nothing is deployed until the canvas is validated, approved by a human in the Veltrix portal, and deployed through the pipeline. Requires an exact appId and configTypeId. Use veltrix_resolve_app then veltrix_get_config_type_schema for fields and defaults. Requires the configuration-canvas write permission and counts against the tenant’s canvas quota.',
       inputSchema: createCanvasSchema,
       annotations: WRITE,
     },
-    async (args) => runTool(() => client.post('/api/configuration-canvas', args)),
+    async (args) => runTool(() => createDraft(client, args)),
   );
 
   register(

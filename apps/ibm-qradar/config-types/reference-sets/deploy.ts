@@ -11,6 +11,7 @@ import {
 import { extractReferenceSetSpecs, type LiveReferenceSet, type ReferenceSetSpec } from './validate'
 
 export interface RollbackEntry {
+  setId?: number
   itemId?: string
   name: string
   /** Whether the set existed before THIS deploy — update (true) vs create (false). */
@@ -75,7 +76,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       }
       const current = live ? liveValues(live) : []
       await reconcileValues(client, spec.name, spec.values, current, failures)
-      entries.push({ itemId: spec.itemId, name: spec.name, existed: true, elementType: spec.elementType, priorValues: current })
+      entries.push({ ...(client.usesCollections ? {setId:client.setId(spec.name)} : {}), itemId: spec.itemId, name: spec.name, existed: true, elementType: spec.elementType, priorValues: current })
     } else if (getRes.status === 404) {
       const createRes = await client.createSet(spec.name, spec.elementType)
       if (!createRes.ok) {
@@ -83,7 +84,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         continue
       }
       await reconcileValues(client, spec.name, spec.values, [], failures)
-      entries.push({ itemId: spec.itemId, name: spec.name, existed: false, elementType: spec.elementType, priorValues: [] })
+      entries.push({ ...(client.usesCollections ? {setId:client.setId(spec.name)} : {}), itemId: spec.itemId, name: spec.name, existed: false, elementType: spec.elementType, priorValues: [] })
     } else {
       failures.push(`${spec.name}: ${qradarErrorMessage(getRes)}`)
     }
@@ -93,7 +94,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   const declaredNames = new Set(specs.map((s) => s.name.toLowerCase()))
   for (const p of prior) {
     if (!p.existed && !declaredNames.has(p.name.toLowerCase())) {
-      const resp = await client.deleteSet(p.name)
+      const resp = await client.deleteSet(p.name, p.setId)
       // 202 = async delete accepted; 404 = already gone.
       if (!resp.ok && resp.status !== 202 && resp.status !== 404) failures.push(`delete ${p.name}: ${qradarErrorMessage(resp)}`)
     }

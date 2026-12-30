@@ -90,7 +90,7 @@ describe('profile-mappings healthCheck', () => {
 
   it('passes a check per declared mapping and scores 100 when all resolve', async () => {
     const result = await withFetch(
-      [ok({}), ok([resolved('prm1')]), ok([resolved('prm2')])],
+      [ok({ id: 'org1' }), ok([resolved('prm1')]), ok([resolved('prm2')])],
       async () =>
         healthCheck(
           healthContext({ sections: [mapping('otyDEFAULT'), mapping('otyCONTRACTOR')] }),
@@ -105,7 +105,7 @@ describe('profile-mappings healthCheck', () => {
   })
 
   it('fails the check for a mapping that no longer resolves', async () => {
-    const result = await withFetch([ok({}), ok([resolved('prm1')]), EMPTY_LIST], async () =>
+    const result = await withFetch([ok({ id: 'org1' }), ok([resolved('prm1')]), EMPTY_LIST], async () =>
       healthCheck(healthContext({ sections: [mapping('otyDEFAULT'), mapping('otyGONE')] })),
     )
 
@@ -119,7 +119,7 @@ describe('profile-mappings healthCheck', () => {
 
   it('fails the check when the resolve is ambiguous rather than picking one', async () => {
     const result = await withFetch(
-      [ok({}), ok([resolved('prm1'), resolved('prm2')])],
+      [ok({ id: 'org1' }), ok([resolved('prm1'), resolved('prm2')])],
       async () => healthCheck(healthContext({ sections: [mapping('otyDEFAULT')] })),
     )
 
@@ -129,7 +129,7 @@ describe('profile-mappings healthCheck', () => {
   })
 
   it('turns a per-mapping lookup error into a failed check instead of throwing', async () => {
-    const result = await withFetch([ok({}), apiError('Insufficient permissions', 403)], async () =>
+    const result = await withFetch([ok({ id: 'org1' }), apiError('Insufficient permissions', 403)], async () =>
       healthCheck(healthContext({ sections: [mapping('otyDEFAULT')] })),
     )
 
@@ -140,7 +140,7 @@ describe('profile-mappings healthCheck', () => {
   })
 
   it('does not check a section the validator would have rejected', async () => {
-    const result = await withFetch([ok({})], async (calls) => {
+    const result = await withFetch([ok({ id: 'org1' })], async (calls) => {
       const res = await healthCheck(
         healthContext({ sections: [{ name: 'Bad', fields: { sourceId: '0oaHRAPP' } }] }),
       )
@@ -153,7 +153,7 @@ describe('profile-mappings healthCheck', () => {
   })
 
   it('is healthy with just the org probe when the canvas declares no mappings', async () => {
-    const result = await withFetch([ok({})], async () => healthCheck(healthContext({ sections: [] })))
+    const result = await withFetch([ok({ id: 'org1' })], async () => healthCheck(healthContext({ sections: [] })))
 
     expect(result.healthy).toBe(true)
     expect(result.score).toBe(100)

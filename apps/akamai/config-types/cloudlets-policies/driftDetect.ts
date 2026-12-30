@@ -29,16 +29,16 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   let checkedAll = true
 
   const built = buildAkamaiClient(ctx.component.hostname, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   let live: CloudletPolicy[]
   try {
     const res = await client.request('GET', policiesPath, { query: { size: 1000 } })
-    if (!res.ok) return { hasDrift: false, diffs }
+    if (!res.ok) return { hasDrift: false, diffs, checked: false }
     live = contentFromResponse<CloudletPolicy>(parseJson<unknown>(res.body))
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   for (const item of items) {

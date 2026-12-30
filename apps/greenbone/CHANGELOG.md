@@ -2,6 +2,10 @@
 
 All notable changes to the Greenbone app are documented here.
 
+## 0.5.1 — 2026-12-29
+
+- Reject failed, malformed or mismatched GMP reads before comparing drift or planning a write.
+
 ## 0.5.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

@@ -1,7 +1,18 @@
 import type { DeployContext, DeployResult } from '@veltrixsecops/app-sdk'
 import { buildXrayClient } from '../../lib/xrayApi'
-import { createPolicy, getPolicyByName, listPolicies, putPolicy, type PolicyRollbackEntry } from '../../lib/xrayPolicies'
-import { buildPolicyBody, extractOperationalRiskPolicySpecs, findPolicy, type XrayOperationalRiskCriteria } from './_shared'
+import {
+  createPolicy,
+  getPolicyByName,
+  listPolicies,
+  putPolicy,
+  type PolicyRollbackEntry,
+} from '../../lib/xrayPolicies'
+import {
+  buildPolicyBody,
+  extractOperationalRiskPolicySpecs,
+  findPolicy,
+  type XrayOperationalRiskCriteria,
+} from './_shared'
 
 export type { PolicyRollbackEntry }
 
@@ -38,11 +49,13 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 
       if (existing) {
         const prior = await getPolicyByName<XrayOperationalRiskCriteria>(client, spec.name)
-        rollbackState.push({ name: spec.name, existed: true, prior })
+        if (prior.type !== desired.type)
+          throw Error('Policy type changed. Refusing to overwrite a different policy.')
         await putPolicy(client, spec.name, desired)
+        rollbackState.push({ name: spec.name, existed: true, prior })
       } else {
-        rollbackState.push({ name: spec.name, existed: false })
         await createPolicy(client, desired)
+        rollbackState.push({ name: spec.name, existed: false })
       }
       deployed.push(spec.name)
     }

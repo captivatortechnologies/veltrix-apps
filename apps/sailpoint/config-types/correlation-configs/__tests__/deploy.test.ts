@@ -1,35 +1,59 @@
-// deploy for ISC account correlation configurations.
-//
-// Correlation decides which account is attached to which identity. The update is a
-// whole-body PUT of the attribute list, so the prior list recorded for rollback is
-// the only way back to the mapping the tenant was actually running.
-
+import test from 'node:test'
 import assert from 'node:assert/strict'
-import { registerCollectionDeployContract } from '../../../lib/__tests__/collectionContracts'
+import {
+  TOKEN,
+  recordFetch,
+  vendorCalls,
+  pathOf,
+  bodyOf,
+  resource,
+  iscError,
+  ok,
+  writeCalls,
+  deployContext,
+  rollbackContext,
+  driftContext,
+  healthContext,
+  canvas,
+} from '../../../lib/__tests__/fakeIsc'
+import { configItem, inSyncCorrelationConfig, liveCorrelationConfig, PRIOR } from './fixtures'
+const path = '/v2026/sources/source-1/correlation-config'
 import deploy from '../deploy'
-import { LIVE_ID, NAME, PRIOR, configItem, liveCorrelationConfig } from './fixtures'
-
-registerCollectionDeployContract({
-  label: 'correlation-configs',
-  handler: deploy,
-  listPath: '/v3/correlation-config',
-  createPath: '/v3/correlation-config',
-  updatePath: '/v3/correlation-config/cc-55d0',
-  updateMethod: 'PUT',
-  item: configItem(),
-  live: liveCorrelationConfig(),
-  createBodyIncludes: ['HR Account Correlation', 'workEmail'],
-  updateBodyIncludes: ['workEmail'],
-  assertCreatedEntry: (entry) => {
-    assert.equal(entry.id, 'created-1')
-  },
-  assertPrior: (entry) => {
-    assert.equal(entry.id, LIVE_ID)
-    assert.equal(entry.name, NAME)
-    assert.deepEqual(entry.prior, PRIOR)
-  },
-  reconcile: {
-    priorEntry: { name: 'Retired Correlation', existed: false, id: 'cc-retired' },
-    deletePath: '/v3/correlation-config/cc-retired',
-  },
+test('reads and replaces the existing source and snapshots the original mapping', async () => {
+  const { calls, restore } = recordFetch([TOKEN, resource(liveCorrelationConfig()), ok()])
+  try {
+    const result = await deploy(deployContext([configItem()]))
+    assert.equal(result.success, true)
+    const ops = vendorCalls(calls)
+    assert.deepEqual(
+      ops.map((x) => [x.method, pathOf(x)]),
+      [
+        ['GET', path],
+        ['PUT', path],
+      ],
+    )
+    assert.deepEqual(bodyOf(ops[1]), inSyncCorrelationConfig())
+    assert.deepEqual(result.rollbackData, { entries: [{ sourceId: 'source-1', prior: PRIOR }] })
+  } finally {
+    restore()
+  }
+})
+for (const resp of [iscError(403, 'denied'), iscError(404, 'missing'), resource({}), resource([])])
+  test('never creates a missing or unreadable source ' + JSON.stringify(resp).slice(0, 45), async () => {
+    const { calls, restore } = recordFetch([TOKEN, resp])
+    try {
+      assert.equal((await deploy(deployContext([configItem()]))).success, false)
+      assert.equal(writeCalls(calls).length, 0)
+    } finally {
+      restore()
+    }
+  })
+test('no mutation for legacy configs with no source', async () => {
+  const { calls, restore } = recordFetch([])
+  try {
+    assert.equal((await deploy(deployContext([configItem({ sourceId: '' })]))).success, false)
+    assert.equal(writeCalls(calls).length, 0)
+  } finally {
+    restore()
+  }
 })

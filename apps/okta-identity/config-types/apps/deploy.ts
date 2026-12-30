@@ -2,6 +2,7 @@ import type { DeployContext, DeployResult } from '@veltrixsecops/app-sdk'
 import { buildOktaClient, oktaErrorMessage, parseJson, type OktaClient } from '../../lib/okta'
 import {
   extractAppSpecs,
+  stripCredentialSecrets,
   isProtectedAppName,
   parseJsonObject,
   type AppBlobs,
@@ -73,8 +74,7 @@ export function classifyAppMatches(items: LiveApp[], label: string, signOnMode: 
  *   - GET  /apps?q={label}      — list (paginated, label-narrowed) and match
  *                                 EXACTLY on label + signOnMode
  *   - PUT  /apps/{id}           — FULL-replace an existing app (capture prior body)
- *   - POST /apps?activate=…     — create a missing app (capture the new id + the
- *                                 write-only client_id/client_secret it returns)
+ *   - POST /apps?activate=…     — create a missing app (retain only public identifiers)
  * then reconcile lifecycle status and, when set, associate an ACCESS_POLICY.
  *
  * Guards: an ambiguous multi-match FAILS (label is not unique); a label match
@@ -92,9 +92,8 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   const rollbackState: AppRollbackEntry[] = []
   const createdIds: string[] = []
   const deployed: string[] = []
-  // Write-only secrets Okta returns ONLY on the create response — captured here
-  // because they can never be read back (excluded from drift; not in rollback).
-  const capturedCredentials: Array<{ label: string; signOnMode: string; client_id?: string; client_secret?: string }> = []
+  // Deployment artifacts are visible to reviewers. Never copy secret material.
+  const capturedCredentials: Array<{ label: string; signOnMode: string; client_id?: string }> = []
 
   try {
     for (const spec of specs) {
@@ -145,14 +144,12 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         rollbackState.push({ label: spec.label, signOnMode: spec.signOnMode, existed: false, id: created.id })
         createdIds.push(created.id)
 
-        // Capture the OIDC client_id / client_secret — returned ONLY here.
         const oauthClient = (created.credentials?.oauthClient ?? {}) as Record<string, unknown>
-        if (typeof oauthClient.client_id === 'string' || typeof oauthClient.client_secret === 'string') {
+        if (typeof oauthClient.client_id === 'string') {
           capturedCredentials.push({
             label: spec.label,
             signOnMode: spec.signOnMode,
-            client_id: typeof oauthClient.client_id === 'string' ? oauthClient.client_id : undefined,
-            client_secret: typeof oauthClient.client_secret === 'string' ? oauthClient.client_secret : undefined,
+            client_id: oauthClient.client_id,
           })
         }
 
@@ -165,7 +162,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
     }
 
     const secretNote = capturedCredentials.length
-      ? ' Captured OIDC client credentials for newly created apps in artifacts — Okta returns the client secret only once, on create.'
+      ? ' Only public OIDC client IDs were saved. Manage secrets in Okta.'
       : ''
     return {
       success: true,
@@ -329,7 +326,9 @@ export function extractAccessPolicyId(app: LiveApp): string | undefined {
 export function stripReadOnlyAppFields(app: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(app)) {
-    if (!(READONLY_APP_FIELDS as readonly string[]).includes(key)) out[key] = value
+    if (key === 'credentials' && value && typeof value === 'object') {
+      out[key] = stripCredentialSecrets(value as Record<string, unknown>)
+    } else if (!(READONLY_APP_FIELDS as readonly string[]).includes(key)) out[key] = value
   }
   return out
 }

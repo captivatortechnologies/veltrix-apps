@@ -78,11 +78,11 @@ describe('CyberArk Onboarding Rules Deploy Handler', () => {
       const result = await deploy(deployContext([RULE]))
 
       const calls = vendorCalls(fake.calls)
-      expect(calls[0].url).toBe(`${API_URL}/AutomaticOnboardingRules/`)
+      expect(calls[0].url).toBe(`${API_URL}/AutomaticOnboardingRules`)
 
       const create = calls[1]
       expect(create.method).toBe('POST')
-      expect(create.url).toBe(`${API_URL}/AutomaticOnboardingRules/`)
+      expect(create.url).toBe(`${API_URL}/AutomaticOnboardingRules`)
       expect(bodyOf(create)).toEqual({
         RuleName: 'OnboardWindowsAdmins',
         RuleDescription: 'onboard discovered local admins',

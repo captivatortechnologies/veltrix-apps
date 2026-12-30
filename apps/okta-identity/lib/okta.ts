@@ -1,8 +1,7 @@
 // =============================================================================
 // Okta Management API client.
 //
-// Auth is an Okta API token (SSWS) sent on every request as
-//     Authorization: SSWS <token>
+// Supports API tokens (SSWS) and expiring, host-bound OAuth bearer credentials.
 // All routes are under `/api/v1`. Okta rate-limits with 429 + an
 // `X-Rate-Limit-Reset` epoch-second header; this retries once on 429.
 //
@@ -85,6 +84,14 @@ export class OktaClient {
       }
     }
 
+    // Health checks and Test Connection must agree even when a proxy returns a 200 login page.
+    if (method === 'GET' && path === '/org' && res.ok) {
+      const org = parseJson<{ id?: unknown }>(res.body)
+      if (typeof org?.id !== 'string' || !org.id.trim()) {
+        return { status: res.status, ok: false, nextUrl: null,
+          body: JSON.stringify({ errorSummary: 'Okta returned an invalid organization response.' }) }
+      }
+    }
     return { status: res.status, ok: res.ok, body: res.body, nextUrl: res.nextUrl }
   }
 
@@ -96,20 +103,25 @@ export class OktaClient {
     const items: T[] = []
     // `path` may be app-relative; after the first hop `nextUrl` is absolute.
     let next: string | null = path
-    let absolute = false
+    const first = new URL(this.baseUrl + path)
+    const seen = new Set<string>()
     let lastStatus = 0
     let lastBody = ''
     while (next) {
-      const res: OktaResponse = absolute
-        ? await this.sendAbsolute('GET', next)
-        : await this.request('GET', next)
+      const url: URL = seen.size ? new URL(next, first) : first
+      if (url.origin !== first.origin || url.pathname !== first.pathname || url.username || url.password || url.hash)
+        throw new Error('Invalid Okta pagination destination')
+      if (seen.has(url.href) || seen.size >= 10000) throw new Error('Incomplete Okta pagination')
+      seen.add(url.href)
+      const res = await this.request('GET', url.href.slice(this.baseUrl.length))
       lastStatus = res.status
       lastBody = res.body
+      if (!res.ok && seen.size > 1) throw new Error('Incomplete Okta collection (HTTP ' + res.status + ')')
       if (!res.ok) return { ok: false, items, status: res.status, body: res.body }
       const page = parseJson<T[]>(res.body)
-      if (Array.isArray(page)) items.push(...page)
+      if (!Array.isArray(page)) throw new Error('Invalid Okta collection response')
+      items.push(...page)
       next = res.nextUrl
-      absolute = true
     }
     return { ok: true, items, status: lastStatus, body: lastBody }
   }
@@ -126,10 +138,6 @@ export class OktaClient {
     return this.fetchUrl(method, url.toString(), opts.body)
   }
 
-  private async sendAbsolute(method: OktaMethod, absoluteUrl: string): Promise<OktaResponse & { rateLimitResetEpoch?: number }> {
-    return this.fetchUrl(method, absoluteUrl, undefined)
-  }
-
   private async fetchUrl(
     method: OktaMethod,
     url: string,
@@ -141,11 +149,12 @@ export class OktaClient {
       const res = await fetch(url, {
         method,
         headers: {
-          Authorization: `SSWS ${this.token}`,
+          Authorization: this.token.startsWith('Bearer ') ? this.token : `SSWS ${this.token}`,
           'Content-Type': 'application/json',
           Accept: 'application/json',
         },
         body: body === undefined ? undefined : JSON.stringify(body),
+        redirect: 'error',
         signal: controller.signal,
       })
       const text = await res.text()
@@ -170,7 +179,8 @@ function rateLimitWaitMs(resetEpoch: number | undefined): number | null {
   // so fall back to a small fixed backoff when we cannot compute the delta.
   const nowMs = Date.now()
   const waitMs = resetEpoch * 1000 - nowMs
-  return waitMs > 0 ? waitMs : 1000
+  // Allow for second-granularity reset timestamps and small clock differences.
+  return Math.max(1000, waitMs + 1000)
 }
 
 /** Extract the `rel="next"` URL from a Link header, or null. */
@@ -202,10 +212,29 @@ export function buildOktaClient(
   }
 
   const resolved = readOktaSettings(settings)
-  const baseUrl = host.startsWith('http') ? host.replace(/\/+$/, '') : `https://${host.replace(/\/+$/, '')}`
+  let baseUrl: string
+  try {
+    const url = new URL(host.includes('://') ? host : 'https://' + host)
+    if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash ||
+        !['', '/api/v1'].includes(url.pathname.replace(/\/+$/, ''))) throw Error()
+    baseUrl = url.origin
+  } catch {
+    return { error: 'Enter an HTTPS Okta org domain without credentials, query or extra paths.' }
+  }
 
+  let auth = token
+  if (token.startsWith('okta-oauth:')) {
+    const [, domain, expires, access, extra] = token.split(':')
+    if (extra !== undefined || baseUrl !== 'https://' + domain || !access || !/^\d+$/.test(expires)) {
+      return { error: 'The OAuth connection does not match this Okta organization.' }
+    }
+    if (Number(expires) <= Date.now()) return { error: 'Okta access expired. Use Connect Okta (OAuth) with the same name, org and environment to renew read-only access.' }
+    auth = 'Bearer ' + access
+  } else if (/^Bearer /i.test(token)) {
+    return { error: 'Use Connect Okta for OAuth, or supply an SSWS API token.' }
+  }
   return {
-    client: new OktaClient({ baseUrl, token, timeoutMs: resolved.timeoutMs }),
+    client: new OktaClient({ baseUrl, token: auth, timeoutMs: resolved.timeoutMs }),
     baseUrl,
   }
 }
@@ -221,6 +250,9 @@ export function parseJson<T>(body: string): T | null {
 
 /** Extract a human-readable error from an Okta error response body. */
 export function oktaErrorMessage(res: OktaResponse): string {
+  if (res.status === 429) {
+    return 'Okta rate limit reached (HTTP 429). Wait for the limit to reset and check live state before retrying.'
+  }
   const parsed = parseJson<{
     errorSummary?: string
     errorCauses?: Array<{ errorSummary?: string }>

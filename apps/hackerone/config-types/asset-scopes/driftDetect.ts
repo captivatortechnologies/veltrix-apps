@@ -39,21 +39,21 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const built = buildHackeroneClient(credential, settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   let organizations
   let programs
   try {
     const [orgsRes, programsRes] = await Promise.all([client.listOrganizations(), client.listPrograms()])
-    if (!orgsRes.ok || !programsRes.ok) return { hasDrift: false, diffs }
+    if (!orgsRes.ok || !programsRes.ok) return { hasDrift: false, diffs, checked: false }
     organizations = orgsRes.items
     programs = programsRes.items
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   for (const [organizationHandle, groupItems] of groupItemsByOrganization(items)) {

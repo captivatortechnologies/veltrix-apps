@@ -26,9 +26,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
   const headers = buildAuthHeaders(credential)
-  if (Object.keys(headers).length !== 2) return { hasDrift: false, diffs }
+  if (Object.keys(headers).length !== 2) return { hasDrift: false, diffs, checked: false }
 
   const base = buildAxoniusUrl(component, connectivity, connectivityProvider)
 
@@ -38,7 +38,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       await getJson<unknown>(apiUrl(base, settings, SAVED_QUERIES_LIST_RESOURCE), headers, { verifyTls: verifyTls(settings) }),
     )
   } catch {
-    return { hasDrift: false, diffs } // best-effort: can't read queries, no drift asserted
+    return { hasDrift: false, diffs, checked: false } // best-effort: can't read queries, no drift asserted
   }
 
   for (const item of items) {

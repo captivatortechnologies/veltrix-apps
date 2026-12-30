@@ -24,7 +24,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     live = await getJson<LiveLabel[]>(`${base}${orgPath(settings, 'labels')}?max_results=${LIST_MAX_RESULTS}`, headers, opts)
   } catch {
     // Transport/auth failure — surfaced by healthCheck, not as false drift.
-    return { hasDrift: false, diffs: [] }
+    return { hasDrift: false, diffs: [], checked: false }
   }
   const liveByIdentity = new Map<string, LiveLabel>()
   for (const l of live) {

@@ -1,6 +1,6 @@
 import type { RollbackContext, RollbackResult } from '@veltrixsecops/app-sdk'
 import { buildCyberArkClient, cyberArkErrorMessage } from '../../lib/cyberark'
-import { listGroupMembers, reconcileGroupMembers } from './deploy'
+import { validGroupId, checkMembers, listGroupMembers, reconcileGroupMembers } from './deploy'
 import type { VaultGroupRollbackEntry } from './deploy'
 
 /**
@@ -27,23 +27,20 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
 
   try {
     for (const entry of [...previousState].reverse()) {
-      if (!entry.id) {
-        reverted.push(entry.label)
-        continue
-      }
+      if (!entry.id || !validGroupId(entry.id)) throw Error('Missing or invalid Vault group ID. Verify in PVWA.')
       if (!entry.existed) {
         const res = await client.request('DELETE', `/UserGroups/${encodeURIComponent(entry.id)}`)
         if (res.status !== 404 && !res.ok) {
           throw new Error(`Failed to delete group "${entry.label}": ${cyberArkErrorMessage(res)}`)
         }
       } else {
-        if (entry.prior) {
-          const res = await client.request('PUT', `/UserGroups/${encodeURIComponent(entry.id)}`, {
-            body: { groupName: entry.prior.groupName, description: entry.prior.description, location: entry.prior.location },
-          })
-          if (!res.ok) throw new Error(`Failed to restore group "${entry.label}": ${cyberArkErrorMessage(res)}`)
-        }
+        if (!entry.prior) throw Error('Missing prior group settings.')
+        checkMembers(entry.priorMembers)
         const currentMembers = await listGroupMembers(client, entry.id)
+        const res = await client.request('PUT', `/UserGroups/${encodeURIComponent(entry.id)}`, {
+          body: { groupName: entry.prior.groupName, description: entry.prior.description, location: entry.prior.location },
+        })
+        if (!res.ok) throw new Error(`Failed to restore group "${entry.label}": ${cyberArkErrorMessage(res)}`)
         const desired = entry.priorMembers
           .filter((m) => m.username || m.memberId)
           .map((m) => ({ memberId: (m.username ?? m.memberId) as string, memberType: (m.memberType as 'vault' | 'domain') ?? 'vault', domainName: m.domainName }))

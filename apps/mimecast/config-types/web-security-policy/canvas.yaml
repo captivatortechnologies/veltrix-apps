@@ -2,12 +2,8 @@
 # Canvas Template — Mimecast Web Security Block/Allow Policies
 #
 # Declares ONE Web Security (Secure Web Gateway) block/allow policy — the item.
-# Users add as many as they need. A policy's logical identity is its DESCRIPTION;
-# the app lists policies via get-policies, matches on the description, and (since
-# create-policy-with-targets has no partial-update contract) applies changes by
-# delete + recreate. Reconcile deletes policies this app created but no longer
-# declares. This is the Web Security / SWG allow-block list (/api/policy/
-# webwhiteurl/*) — distinct from TTP URL Protect managed URLs.
+# Veltrix uses the secure policy ID for reads and updates. Specify it to adopt
+# an existing policy. New items receive an ID after creation.
 #
 # Field keys must match config-types/web-security-policy/validate.ts.
 # =============================================================================
@@ -35,7 +31,13 @@ item:
           required: true
           helpText: >
             The policy description — its identity. Must be unique within this
-            canvas; the app matches live policies on it.
+            canvas. Veltrix stores the secure ID after creating a policy.
+
+        - key: "policyId"
+          label: "Existing Mimecast policy ID"
+          fieldType: "text"
+          required: false
+          helpText: "Enter the secure ID to manage an existing policy. Leave blank to create a new policy on first deployment."
 
         - key: "enabled"
           label: "Enabled"

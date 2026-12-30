@@ -2,6 +2,12 @@
 
 All notable changes to the Wazuh app are documented here.
 
+## 0.6.1 — 2026-12-28
+
+- Use Wazuh Manager 4.12 raw file endpoints for rules, decoders, agent groups and manager configuration.
+- Verify deployment and restoration by reading back content. Fail closed when a baseline cannot be read.
+- Check authenticated analysis daemon status for all ten configuration types.
+
 ## 0.6.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

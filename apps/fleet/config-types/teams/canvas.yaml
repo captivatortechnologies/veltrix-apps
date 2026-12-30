@@ -3,7 +3,7 @@
 #
 # Declares ONE team (the item). Users add as many as they need. Field keys must
 # match config-types/teams/validate.ts. Applied via the Fleet REST API
-# (/api/v1/fleet/teams). Teams is a Fleet Premium feature. Verify field semantics
+# (/api/v1/fleet/fleets). Teams is a Fleet Premium feature. Verify field semantics
 # against a live Fleet (fleetdm) instance.
 # =============================================================================
 
@@ -11,7 +11,7 @@ id: "fleet-teams"
 name: "Teams"
 toolType: "fleet"
 entityType: "teams"
-description: "Manage Fleet teams — the team name and description used to segment hosts and scope access — via the Fleet REST API (/api/v1/fleet/teams). Fleet Premium feature."
+description: "Manage Fleet teams — the team name and description used to segment hosts and scope access — via the Fleet REST API (/api/v1/fleet/fleets). Fleet Premium feature."
 
 item:
   label: "Team"

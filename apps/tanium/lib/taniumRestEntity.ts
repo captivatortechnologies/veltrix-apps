@@ -62,7 +62,14 @@ export function objectFrom<T extends NamedEntity>(body: unknown): T | null {
 export function findByName<T extends NamedEntity>(items: T[], name: string): T | null {
   const n = name.trim().toLowerCase()
   if (!n) return null
-  return items.find((it) => String(it.name ?? '').trim().toLowerCase() === n) ?? null
+  return (
+    items.find(
+      (it) =>
+        String(it.name ?? '')
+          .trim()
+          .toLowerCase() === n,
+    ) ?? null
+  )
 }
 
 /** List every object of a resource. Best-effort: an unreadable list yields `[]`. */
@@ -93,8 +100,17 @@ export async function getEntityByName<T extends NamedEntity>(
     headers: sessionHeader(session),
   })
   if (res.status === 404) return null
-  if (!res.ok) throw new Error(`GET ${resource}/by-name/${name} → HTTP ${res.status}: ${res.body.slice(0, 200)}`)
-  return objectFrom<T>(JSON.parse(res.body || '{}'))
+  if (!res.ok)
+    throw new Error(`GET ${resource}/by-name/${name} → HTTP ${res.status}: ${res.body.slice(0, 200)}`)
+  const row = objectFrom<T>(JSON.parse(res.body || '{}'))
+  if (
+    !row ||
+    !validEntityId(row.id) ||
+    typeof row.name !== 'string' ||
+    row.name.trim().toLowerCase() !== name.trim().toLowerCase()
+  )
+    throw Error('Invalid or mismatched Tanium lookup')
+  return row
 }
 
 /** Create an object. POST /api/v2/<resource>; returns the created object (unwrapped). */
@@ -135,29 +151,54 @@ export interface UpsertRecord<T extends NamedEntity> {
  *   exists  → DELETE the prior, then POST the new body; record the prior for rollback.
  *   missing → POST the new body; record prior = null.
  */
+
+export function validEntityId(value: unknown): value is number | string {
+  return typeof value === 'number'
+    ? Number.isSafeInteger(value) && value > 0
+    : typeof value === 'string' && /^[1-9]\d*$/.test(value)
+}
+
+function restorable(resource: string, row: NamedEntity) {
+  if (resource === 'packages') return typeof row.command === 'string' && !!row.command.trim()
+  if (resource === 'sensors')
+    return (
+      Array.isArray(row.queries) &&
+      row.queries.length > 0 &&
+      row.queries.every((q) => typeof q?.script === 'string' && q.script.trim())
+    )
+  if (resource === 'saved_questions') {
+    const q = row.question as { id?: unknown; question_text?: string; query_text?: string } | undefined
+    return validEntityId(q?.id) || !!(q?.question_text ?? q?.query_text)?.trim()
+  }
+  return false
+}
+
 export async function upsertEntity<T extends NamedEntity>(
   base: string,
   session: string,
   resource: string,
   name: string,
   body: unknown,
-): Promise<UpsertRecord<T>> {
+  previous: UpsertRecord<T>[],
+): Promise<void> {
+  if (previous.some((r) => r.name.toLowerCase() === name.toLowerCase()))
+    throw Error('Duplicate Tanium entity name')
   const existing = await getEntityByName<T>(base, session, resource, name)
+  const record: UpsertRecord<T> = { name, priorId: existing?.id ?? null, prior: existing, newId: null }
   if (existing?.id != null) {
+    if (!restorable(resource, existing)) throw Error('Incomplete prior state. No replacement attempted.')
     await deleteEntity(base, session, resource, existing.id)
-    const created = await createEntity<T>(base, session, resource, body)
-    return { name, priorId: existing.id, prior: existing, newId: created?.id ?? null }
+    // The prior object must be recoverable even when the subsequent POST fails.
+    previous.push(record)
   }
   const created = await createEntity<T>(base, session, resource, body)
-  return { name, priorId: null, prior: null, newId: created?.id ?? null }
+  if (!existing) previous.push(record)
+  if (!validEntityId(created?.id) || (created.name != null && created.name !== name))
+    throw Error('Cannot verify created Tanium identity')
+  record.newId = created.id
 }
 
-/**
- * Undo one upsert: delete the object this deploy created (by recorded id, or by
- * name when the id was never learned), then recreate the prior object when there
- * was one. `restoreBody` rebuilds the POST body from the captured prior object.
- * Returns what happened for the rollback summary.
- */
+/** A name alone never authorizes deleting an object created since deployment. */
 export async function rollbackEntity<T extends NamedEntity>(
   base: string,
   session: string,
@@ -165,15 +206,23 @@ export async function rollbackEntity<T extends NamedEntity>(
   record: UpsertRecord<T>,
   restoreBody: (prior: T) => unknown,
 ): Promise<'restored' | 'deleted' | 'left'> {
-  let currentId = record.newId
-  if (currentId == null) {
-    const current = await getEntityByName<T>(base, session, resource, record.name)
-    currentId = current?.id ?? null
+  if (
+    record.prior &&
+    (!restorable(resource, record.prior) ||
+      record.prior.id !== record.priorId ||
+      record.prior.name?.trim().toLowerCase() !== record.name.toLowerCase())
+  )
+    throw Error('Invalid prior Tanium state')
+  const current = await getEntityByName<T>(base, session, resource, record.name)
+  if (current?.id != null) {
+    if (!validEntityId(record.newId) || String(current.id) !== String(record.newId))
+      throw Error('Tanium identity changed. Review before restoring.')
+    await deleteEntity(base, session, resource, current.id)
   }
-  if (currentId != null) await deleteEntity(base, session, resource, currentId)
   if (record.prior) {
-    await createEntity(base, session, resource, restoreBody(record.prior))
+    const restored = await createEntity(base, session, resource, restoreBody(record.prior))
+    if (!validEntityId(restored?.id)) throw Error('Unconfirmed Tanium restoration')
     return 'restored'
   }
-  return currentId != null ? 'deleted' : 'left'
+  return 'deleted'
 }

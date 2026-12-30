@@ -1,6 +1,6 @@
 id: cyberark
 name: CyberArk Privileged Access Manager
-version: "1.4.0"
+version: "1.4.2"
 vendor: Veltrix
 description: >
   Manage CyberArk Privileged Access Manager (PVWA) configuration as code through

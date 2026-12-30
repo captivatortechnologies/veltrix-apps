@@ -22,18 +22,18 @@ Hunting queries / saved searches are the one exception — they are Log Analytic
 
 | Config type | Sidebar group | ARM resource | api-version | Reconcile key |
 | --- | --- | --- | --- | --- |
-| **Analytics Rules (Scheduled / NRT)** | Analytics Rules | `alertRules` (kind `Scheduled` \| `NRT`) | `2024-09-01` (GA) / `2024-01-01-preview` (NRT only) | rule name → slugged `ruleId` |
-| **Microsoft Security Rules** | Analytics Rules | `alertRules` (kind `MicrosoftSecurityIncidentCreation`) | `2024-09-01` (GA) | rule name → namespaced, slugged `ruleId` |
-| **Anomaly (ML) Rules** | Analytics Rules | `securityMLAnalyticsSettings` (kind `Anomaly`) | `2024-09-01` (GA) | setting name → slugged resource name |
-| **Fusion Rule** | Analytics Rules | `alertRules` (kind `Fusion`) | `2024-09-01` (GA) | **kind match** — the live ruleId is system-assigned |
-| **Automation Rules** | Automation | `automationRules` | `2024-09-01` (GA) | rule name → slugged `automationRuleId` |
-| **Watchlists** (+ inline CSV items) | Content | `watchlists` | `2024-09-01` (GA, async) | alias |
+| **Analytics Rules (Scheduled / NRT)** | Analytics Rules | `alertRules` (kind `Scheduled` \| `NRT`) | `2025-09-01` (GA) / `2025-10-01-preview` (NRT only) | rule name → slugged `ruleId` |
+| **Microsoft Security Rules** | Analytics Rules | `alertRules` (kind `MicrosoftSecurityIncidentCreation`) | `2025-09-01` (GA) | rule name → namespaced, slugged `ruleId` |
+| **Anomaly (ML) Rules** | Analytics Rules | `securityMLAnalyticsSettings` (kind `Anomaly`) | `2025-09-01` (GA) | setting name → slugged resource name |
+| **Fusion Rule** | Analytics Rules | `alertRules` (kind `Fusion`) | `2025-09-01` (GA) | **kind match** — the live ruleId is system-assigned |
+| **Automation Rules** | Automation | `automationRules` | `2025-09-01` (GA) | rule name → slugged `automationRuleId` |
+| **Watchlists** (+ inline CSV items) | Content | `watchlists` | `2025-09-01` (GA, async) | alias |
 | **Workbooks** | Content | `Microsoft.Insights/workbooks` (category `sentinel`) | `2023-06-01` (GA) | display name |
-| **Source Control Repositories** | Content | `sourcecontrols` | `2024-09-01` (GA) | repository display name |
+| **Source Control Repositories** | Content | `sourcecontrols` | `2025-09-01` (GA) | repository display name |
 | **Hunting Queries & Saved Searches** | Hunting | `Microsoft.OperationalInsights/workspaces/savedSearches` | `2023-09-01` (GA) | name → slugged `savedSearchId` |
-| **Data Connectors** | Data Collection | `dataConnectors` (first-party, tenant-based) | `2024-09-01` (GA) | connector id |
-| **Threat Intelligence Indicators** | Threat Intelligence | `threatIntelligence/main/indicators` | `2024-09-01` (GA) | display name (server assigns the resource name) |
-| **Product Settings** (UEBA / Entity Analytics / Anomalies / EyesOn) | Settings | `settings` | `2025-07-01-preview` | fixed setting name (singleton) |
+| **Data Connectors** | Data Collection | `dataConnectors` (first-party, tenant-based) | `2025-09-01` (GA) | connector id |
+| **Threat Intelligence Indicators** | Threat Intelligence | `threatIntelligence/main/indicators` | `2025-09-01` (GA) | display name (server assigns the resource name) |
+| **Product Settings** (UEBA / Entity Analytics / Anomalies / EyesOn) | Settings | `settings` | `2025-10-01-preview` | fixed setting name (singleton) |
 
 PUT is an **upsert / full-document replace** for every type above, so each
 deploy sends the complete desired state. Objects not declared on the canvas are
@@ -88,7 +88,7 @@ Highlights per type:
   `Microsoft.SecurityInsights/settings`: `Anomalies`/`EyesOn` (boolean
   `isEnabled`), `EntityAnalytics` (`entityProviders`), `Ueba` (`dataSources`).
   This operation group is preview-only at every api-version Microsoft has
-  published it under, so it is pinned to `2025-07-01-preview` rather than the
+  published it under, so it is pinned to `2025-10-01-preview` rather than the
   app-wide GA version.
 - **Workbooks** – Azure Monitor workbooks scoped to the workspace (category
   `sentinel`); the entire workbook definition JSON is stored verbatim as

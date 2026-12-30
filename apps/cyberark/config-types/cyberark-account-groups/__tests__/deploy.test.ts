@@ -63,7 +63,7 @@ describe('CyberArk Account Groups Deploy Handler', () => {
       expect(calls[0].url).toBe(`${API_URL}/AccountGroups?Safe=App-Prod`)
 
       expect(calls[1].method).toBe('POST')
-      expect(calls[1].url).toBe(`${API_URL}/AccountGroups/`)
+      expect(calls[1].url).toBe(`${API_URL}/AccountGroups`)
       expect(bodyOf(calls[1])).toEqual({
         GroupName: 'SQLCluster',
         GroupPlatformID: 'WinDomainGroup',
@@ -103,7 +103,7 @@ describe('CyberArk Account Groups Deploy Handler', () => {
 
       const calls = vendorCalls(fake.calls)
       // No create — the group already existed.
-      expect(calls.some((c) => c.url === `${API_URL}/AccountGroups/`)).toBe(false)
+      expect(calls.some((c) => c.url === `${API_URL}/AccountGroups`)).toBe(false)
       expect(calls[3].method).toBe('POST')
       expect(calls[4].method).toBe('DELETE')
       expect(calls[4].url).toBe(`${API_URL}/AccountGroups/12/Members/99_9/`)

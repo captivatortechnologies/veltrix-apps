@@ -70,8 +70,11 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 // --- Helpers ------------------------------------------------------------------
 
 /** Fetch a Custom Email override by type, or null on 404 / any non-ok. */
-export async function getCustomEmailByType(client: JumpCloudClient, type: string): Promise<JumpCloudCustomEmail | null> {
+export async function getCustomEmailByType(client: JumpCloudClient, type: string, strict = false): Promise<JumpCloudCustomEmail | null> {
   const res = await client.request('GET', `/customemails/${encodeURIComponent(type)}`)
+  if (!res.ok && strict && res.status !== 404) throw new Error('Cannot read email configuration')
   if (!res.ok) return null
-  return parseJson<JumpCloudCustomEmail>(res.body)
+  const config = parseJson<JumpCloudCustomEmail>(res.body)
+  if (strict && !config) throw new Error('Invalid email configuration response')
+  return config
 }

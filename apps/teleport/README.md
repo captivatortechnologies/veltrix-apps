@@ -141,3 +141,9 @@ in the canvas is still present in Teleport.
 - Official Terraform provider (the gRPC/mTLS transport this app deliberately does NOT use, and why):
   <https://github.com/gravitational/teleport/tree/master/integrations/terraform>,
   <https://goteleport.com/docs/reference/infrastructure-as-code/terraform-provider/>
+
+### Private proxy connections
+
+A credential bundle may include a PEM certificate in `proxyCa` for a private HTTPS proxy. A short-lived `webSession` credential is accepted only for its exact HTTPS origin and must contain a bearer token, session cookie value and expiry in epoch milliseconds. The sandbox generates these in memory. Do not put secrets into the canvas.
+
+Run `node scripts/check-teleport-sandbox.mjs` from the apps repository with Docker and OpenSSL. This creates two isolated Teleport clusters and temporary credentials. Set VELTRIX_MAIN_DIR and VELTRIX_COMMUNITY_DIR to run the read-only checks in both editions. Database tests replace an existing registration. The web API cannot remove a new registration, so rollback reports incomplete until manual removal.

@@ -13,7 +13,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const diffs: DriftDiff[] = []
 
   const built = buildJumpCloudClient(ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const specs = extractLdapServerSettingsSpecs(ctx.deployedConfig).filter((s) => s.name)
@@ -22,7 +22,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     liveServers = await listLdapServers(client)
   } catch {
-    return { hasDrift: false, diffs } // best-effort
+    return { hasDrift: false, diffs, checked: false } // best-effort
   }
 
   for (const spec of specs) {

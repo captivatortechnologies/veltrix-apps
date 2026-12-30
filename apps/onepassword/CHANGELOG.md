@@ -3,6 +3,10 @@
 All notable changes to the 1Password app are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2026-12-29
+
+- Send SCIM operations under /scim and keep /health at the bridge root.
+
 ## 0.2.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

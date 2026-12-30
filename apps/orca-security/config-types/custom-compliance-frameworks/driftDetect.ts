@@ -15,9 +15,10 @@ import type { OrcaComplianceFrameworkBody, OrcaComplianceFrameworkReadResponse }
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const items = ctx.canvas.items ?? ctx.canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
   const built = buildOrcaClient(ctx.component.hostname, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const previousData = await readPriorRollback<OrcaComplianceFrameworkBody>(ctx)
@@ -26,17 +27,17 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     const itemId = item.id ?? ''
     const name = String(item.fields.name ?? '').trim()
     const knownId = priorServerId(previousData.previous, itemId, name)
-    if (!knownId) continue
+    if (!knownId) { checkedAll = false; continue }
 
     const live = await readFramework(client, knownId)
-    if (!live) continue
+    if (!live) { checkedAll = false; continue }
 
     const expectedDescription = String(item.fields.description ?? '').trim()
     compare(diffs, name, 'name', name, String(live.display_name ?? '').trim())
     compare(diffs, name, 'description', expectedDescription, String(live.description ?? '').trim())
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }
 
 function compare(diffs: DriftDiff[], label: string, field: string, expected: unknown, actual: unknown): void {

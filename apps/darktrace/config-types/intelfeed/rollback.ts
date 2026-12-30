@@ -16,7 +16,10 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
 
   const auth = darktraceAuthFrom(credential)
   if (!auth) {
-    return { success: false, message: 'Missing Darktrace API token pair (public + private) for intel-feed rollback' }
+    return {
+      success: false,
+      message: 'Missing Darktrace API token pair (public + private) for intel-feed rollback',
+    }
   }
 
   const base = buildDarktraceUrl(component, connectivity, connectivityProvider)
@@ -30,8 +33,14 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
       await dtPostJson(base, '/intelfeed', body, auth)
       removed++
     }
-    return { success: true, message: `Rolled back intel feed: removed ${removed} watched entr${removed === 1 ? 'y' : 'ies'}.` }
+    return {
+      success: true,
+      message: `Rolled back intel feed: removed ${removed} watched entr${removed === 1 ? 'y' : 'ies'}.`,
+    }
   } catch (error) {
-    return { success: false, message: `Rollback failed after removing ${removed} entr${removed === 1 ? 'y' : 'ies'}: ${error instanceof Error ? error.message : 'Unknown error'}` }
+    return {
+      success: false,
+      message: `Rollback failed after removing ${removed} entr${removed === 1 ? 'y' : 'ies'}: ${error instanceof Error ? error.message : 'Unknown error'}`,
+    }
   }
 }

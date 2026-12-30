@@ -3,7 +3,7 @@
 #
 # Declares ONE Orca business unit — the item. Users add as many as they need.
 # Business units are created / updated through the Orca REST API
-# (POST /api/filters, PUT /api/filters/{id}) and reconciled by the filter id
+# (POST /api/business_units, PUT /api/business_units/{id}) and reconciled by the business unit ID
 # this app assigns and persists per item (see deploy.ts) so a unit can be
 # renamed without losing its identity.
 #
@@ -87,31 +87,20 @@ item:
         - key: "filterType"
           label: "Scope Filter"
           fieldType: "select"
-          required: false
-          defaultValue: ""
+          required: true
           options:
-            - { label: "Org-wide (no filter)", value: "" }
             - { label: "Cloud providers", value: "cloud_providers" }
             - { label: "Cloud accounts (vendor IDs)", value: "cloud_vendor_id" }
             - { label: "Custom tags", value: "custom_tags" }
             - { label: "Cloud tags / labels", value: "cloud_tags" }
             - { label: "Cloud account tags", value: "cloud_account_tags" }
-          helpText: "How this unit selects resources. A unit uses exactly one filter type; leave as Org-wide for a global unit."
+          helpText: "How this unit selects resources. A unit uses exactly one filter type with at least one value."
 
         - key: "filterValues"
           label: "Filter Values"
           fieldType: "tags"
-          required: false
+          required: true
           visibleWhen:
             field: "filterType"
             in: ["cloud_providers", "cloud_vendor_id", "custom_tags", "cloud_tags", "cloud_account_tags"]
           helpText: "The values for the chosen filter. Cloud providers: alicloud, aws, azure, gcp, oci, shiftleft. Tag filters: key and value separated by a vertical bar (key|value)."
-
-        - key: "global"
-          label: "Org-wide business unit"
-          fieldType: "checkbox"
-          defaultValue: false
-          visibleWhen:
-            field: "filterType"
-            equals: ""
-          helpText: "Mark this unit as explicitly org-wide (applies to all resources). Only relevant when no scope filter is chosen."

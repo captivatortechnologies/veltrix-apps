@@ -15,7 +15,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = deployedConfig.items ?? deployedConfig.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!resolveRunzeroToken(credential)) return { hasDrift: false, diffs }
+  if (!resolveRunzeroToken(credential)) return { hasDrift: false, diffs, checked: false }
 
   const base = buildRunzeroUrl(component, connectivity, connectivityProvider)
   const headers = buildAuthHeader(credential)
@@ -28,7 +28,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     explorers = coerceList<RunzeroExplorer>(await getJson<unknown>(`${base}/org/explorers`, headers, timeoutMs))
     sites = coerceList<RunzeroSiteLite>(await getJson<unknown>(`${base}/org/sites`, headers, timeoutMs))
   } catch {
-    return { hasDrift: false, diffs } // best-effort: can't read explorers, no drift asserted
+    return { hasDrift: false, diffs, checked: false } // best-effort: can't read explorers, no drift asserted
   }
 
   for (const item of items) {

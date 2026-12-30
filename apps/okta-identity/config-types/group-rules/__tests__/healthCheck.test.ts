@@ -71,7 +71,7 @@ describe('group-rules healthCheck', () => {
   })
 
   it('probes the org with the SSWS token before checking any rule', async () => {
-    await withFetch([ok({ companyName: 'Acme' }), ok([live('0pr1', 'Eng')])], async (calls) => {
+    await withFetch([ok({ id: 'org1', companyName: 'Acme' }), ok([live('0pr1', 'Eng')])], async (calls) => {
       const result = await healthCheck(healthContext({ sections: [rule('Eng')] }))
 
       expect(calls[0].path).toBe('/org')
@@ -119,7 +119,7 @@ describe('group-rules healthCheck', () => {
   it('passes a check per declared rule and scores 100 when all are present', async () => {
     const result = await withFetch(
       [
-        ok({ subdomain: 'dev-12345' }),
+        ok({ id: 'org1', subdomain: 'dev-12345' }),
         ok([live('0pr1', 'Eng')]),
         ok([live('0pr2', 'Sales')]),
       ],
@@ -135,7 +135,7 @@ describe('group-rules healthCheck', () => {
 
   it('surfaces a rule that has been quietly deactivated as still present', async () => {
     const result = await withFetch(
-      [ok({}), ok([live('0pr1', 'Eng', 'INACTIVE')])],
+      [ok({ id: 'org1' }), ok([live('0pr1', 'Eng', 'INACTIVE')])],
       async () => healthCheck(healthContext({ sections: [rule('Eng')] })),
     )
 
@@ -145,7 +145,7 @@ describe('group-rules healthCheck', () => {
 
   it('fails the check for a declared rule that no longer exists in the org', async () => {
     const result = await withFetch(
-      [ok({}), ok([live('0pr1', 'Eng')]), EMPTY_LIST],
+      [ok({ id: 'org1' }), ok([live('0pr1', 'Eng')]), EMPTY_LIST],
       async () => healthCheck(healthContext({ sections: [rule('Eng'), rule('Gone')] })),
     )
 
@@ -159,7 +159,7 @@ describe('group-rules healthCheck', () => {
 
   it('turns a per-rule lookup error into a failed check instead of throwing', async () => {
     const result = await withFetch(
-      [ok({}), apiError('Insufficient permissions', 403)],
+      [ok({ id: 'org1' }), apiError('Insufficient permissions', 403)],
       async () => healthCheck(healthContext({ sections: [rule('Eng')] })),
     )
 
@@ -171,7 +171,7 @@ describe('group-rules healthCheck', () => {
   })
 
   it('is healthy with just the org probe when the canvas declares no rules', async () => {
-    const result = await withFetch([ok({})], async () => healthCheck(healthContext({ sections: [] })))
+    const result = await withFetch([ok({ id: 'org1' })], async () => healthCheck(healthContext({ sections: [] })))
 
     expect(result.healthy).toBe(true)
     expect(result.score).toBe(100)
@@ -179,7 +179,7 @@ describe('group-rules healthCheck', () => {
   })
 
   it('writes nothing — a health check must never change the org', async () => {
-    await withFetch([ok({}), ok([live('0pr1', 'Eng')])], async (calls) => {
+    await withFetch([ok({ id: 'org1' }), ok([live('0pr1', 'Eng')])], async (calls) => {
       await healthCheck(healthContext({ sections: [rule('Eng')] }))
       expect(writeCalls(calls)).toHaveLength(0)
     })

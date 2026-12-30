@@ -13,19 +13,21 @@ import { findStory } from './deploy'
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
   const built = buildTinesClient(ctx.component?.hostname, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const specs = extractStorySettingsSpecs(ctx.deployedConfig).filter((s) => s.storyName)
-  if (specs.length === 0) return { hasDrift: false, diffs }
+  if (specs.length === 0) return { hasDrift: false, diffs, checked: false }
 
   for (const spec of specs) {
     let story
     try {
       story = await findStory(client, spec.storyName, spec.teamId || undefined)
     } catch {
+      incomplete = true
       continue
     }
     if (!story) {
@@ -79,5 +81,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

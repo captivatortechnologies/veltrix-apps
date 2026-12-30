@@ -48,7 +48,7 @@ const STEPS: SetupGuideStep[] = [
         </ul>
         <p>
           Use <strong>Test</strong> to verify the tenant is reachable and the key authenticates (POST{' '}
-          <code>/public_api/v1/endpoints/get_endpoint_groups/</code>). Saving the connection also registers
+          <code>/public_api/v1/asset-groups</code>). Saving the connection also registers
           the Cortex XDR tenant as a deploy target.
         </p>
       </>

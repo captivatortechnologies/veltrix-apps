@@ -94,6 +94,8 @@ async function main() {
     await call('veltrix_audit_logs');
 
     console.log('[4] schema discovery');
+    const target = (await call('veltrix_resolve_app', { query: TOOL_TYPE })).json();
+    check('app ID resolves to an enabled app', target.appId === TOOL_TYPE && target.status === 'resolved');
     const app = (await call('veltrix_get_app', { appId: TOOL_TYPE })).json();
     const ENTITY_TYPE = process.env.VELTRIX_SMOKE_ENTITY_TYPE || app.configurationTypes[0].id;
     const schema = (await call('veltrix_get_config_type_schema', { appId: TOOL_TYPE, configTypeId: ENTITY_TYPE })).json();
@@ -103,8 +105,8 @@ async function main() {
     const created = (
       await call('veltrix_create_canvas', {
         name: `mcp-smoke-canvas-${Date.now()}`,
-        toolType: TOOL_TYPE,
-        entityType: ENTITY_TYPE,
+        appId: TOOL_TYPE,
+        configTypeId: ENTITY_TYPE,
         description: 'MCP e2e smoke — safe to delete',
       })
     ).json();

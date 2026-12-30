@@ -96,6 +96,10 @@ describe('Teleport Machine ID Bots Validate Handler', () => {
 })
 
 describe('traitsFromKeyValue', () => {
+  it('preserves rows entered in the canvas', () => {
+    expect(traitsFromKeyValue([{ key: 'logins', value: 'dev, ops' }, { key: '', value: 'ignored' }])).toEqual([{ name: 'logins', values: ['dev', 'ops'] }])
+  })
+
   it('splits comma-separated values into an array per trait', () => {
     const traits = traitsFromKeyValue({ logins: 'ubuntu, root', aws_role_arns: 'arn:aws:iam::1:role/x' })
     expect(traits).toEqual([

@@ -151,6 +151,6 @@ describe('Sentinel Microsoft Security Rules Validate Handler', () => {
   })
 
   it('uses the GA api-version for the alertRules collection', () => {
-    expect(SENTINEL_API_VERSION).toBe('2024-09-01')
+    expect(SENTINEL_API_VERSION).toBe('2025-09-01')
   })
 })

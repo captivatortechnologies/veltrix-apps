@@ -205,9 +205,10 @@ export async function driftTable(ctx: DriftContext, spec: TableConfigSpec): Prom
   const { component, credential, canvas, settings } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
   const built = buildServiceNowClient(component?.hostname, credential, settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const boolCols = new Set(spec.boolColumns ?? [])
@@ -228,9 +229,10 @@ export async function driftTable(ctx: DriftContext, spec: TableConfigSpec): Prom
         fields: ['sys_id', ...spec.managedColumns],
         limit: 1,
       })
-      if (!res.ok) continue
+      if (!res.ok) { incomplete = true; continue }
       live = findByIdentity(resultList(res), pairs)
     } catch {
+      incomplete = true
       continue // best-effort
     }
     if (!live) continue
@@ -277,7 +279,7 @@ export async function driftTable(ctx: DriftContext, spec: TableConfigSpec): Prom
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }
 
 /** Health: a read of `spec.table` with the configured credential (reachability + read access). */

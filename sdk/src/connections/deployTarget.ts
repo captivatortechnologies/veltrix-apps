@@ -45,6 +45,8 @@ export async function ensureConnectionComponent(params: {
   credentialId: string
   endpoint: string
   environmentId: string
+  /** A consent callback must not silently reassign another connection's target. */
+  preserveExisting?: boolean
 }): Promise<void> {
   const hostname = hostFromEndpoint(params.endpoint)
   if (!hostname) {
@@ -56,6 +58,9 @@ export async function ensureConnectionComponent(params: {
       (c.type ?? []).includes(params.componentType) &&
       (params.environmentId ? (c.tags ?? []).some((t) => t.id === params.environmentId) : true),
   )
+  if (params.preserveExisting && existing && existing.credentialId !== params.credentialId) {
+    throw new Error('This environment already has a deployment target. Its credential was left unchanged.')
+  }
   const input = {
     hostname,
     port: portFromEndpoint(params.endpoint),

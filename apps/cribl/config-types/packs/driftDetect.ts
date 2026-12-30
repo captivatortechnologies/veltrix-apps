@@ -15,15 +15,22 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, canvas, settings } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = !items.length
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   let base: string
   let headers: Record<string, string>
   try {
-    ;({ base, headers } = await connectFor({ component, credential, connectivity, connectivityProvider, settings }))
+    ;({ base, headers } = await connectFor({
+      component,
+      credential,
+      connectivity,
+      connectivityProvider,
+      settings,
+    }))
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   const liveByGroup = new Map<string, PackInstallInfo[] | null>()
@@ -41,11 +48,17 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
 
   for (const item of items) {
     const spec = buildPackSpec(item.fields)
-    if (!spec.id || spec.error || !spec.body) continue
+    if (!spec.id || spec.error || !spec.body) {
+      incomplete = true
+      continue
+    }
 
     const group = groupOf(item.fields, settings ?? {})
     const live = await loadGroup(group)
-    if (live === null) continue
+    if (live === null) {
+      incomplete = true
+      continue
+    }
 
     const label = group ? `${group}/${spec.id}` : spec.id
     const match = findPack(live, spec.id)
@@ -54,7 +67,16 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       continue
     }
 
-    const keys = Object.keys(spec.body).filter((k) => k !== 'id')
+    // 4.21.2 omits both install flags even when explicitly set. Missing evidence
+    // cannot establish either a change or a clean comparison.
+    const keys = Object.keys(spec.body).filter((k) => {
+      if (k === 'id') return false
+      if ((k === 'disabled' || k === 'allowCustomFunctions') && typeof match[k] !== 'boolean') {
+        incomplete = true
+        return false
+      }
+      return true
+    })
     const expected = pickKeys(spec.body, keys)
     const actual = pickKeys(match, keys)
     if (canonicalJson(expected) !== canonicalJson(actual)) {
@@ -62,5 +84,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

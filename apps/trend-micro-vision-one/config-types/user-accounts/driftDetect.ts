@@ -17,19 +17,19 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const built = buildVisionOneClient(component?.hostname, credential, settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   let live
   try {
     const res = await client.get(ACCOUNT_ENDPOINTS.list)
-    if (!res.ok) return { hasDrift: false, diffs } // best-effort: can't read, no drift asserted
+    if (!res.ok) return { hasDrift: false, diffs, checked: false } // best-effort: can't read, no drift asserted
     live = accountsFromResponse(res.json)
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   for (const item of items) {

@@ -1,6 +1,6 @@
 id: orca-security
 name: Orca Security
-version: "0.4.0"
+version: "0.5.0"
 vendor: Veltrix
 description: >
   Manage Orca Security (agentless CNAPP / CSPM) configuration as code through the
@@ -92,10 +92,10 @@ pipeline:
       group: "Organization"
       name: Business Units
       description: >
-        Orca business units (filters) via /api/filters — a named scope that
+        Orca business units (filters) via /api/business_units — a named scope that
         selects resources by one filter type (cloud providers, accounts, cloud
         tags, account tags or custom tags) plus ownership metadata. Reconciled by
-        the filter id this app assigns and persists per item, so a unit can be
+        the business unit ID this app assigns and persists per item, so a unit can be
         renamed without losing its identity.
       canvasTemplate: config-types/business-units/canvas.yaml
       defaultConfig: config-types/business-units/defaults.yaml

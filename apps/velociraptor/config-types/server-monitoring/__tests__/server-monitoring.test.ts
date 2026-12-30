@@ -74,28 +74,30 @@ test('buildServerMonitoring sets the artifact list when enabled', () => {
 })
 
 test('buildServerMonitoring clears the artifact list when disabled', () => {
-  const cfg = buildServerMonitoring({ artifacts: { artifacts: ['A'] } }, ['A', 'B'], false)
+  const cfg = buildServerMonitoring({ artifacts: ['A'] }, ['A', 'B'], false)
   assert.deepEqual(liveServerArtifacts(cfg), [])
 })
 
 test('buildServerMonitoring preserves unrelated keys and does not mutate input', () => {
-  const current: ServerMonitoringConfig = { artifacts: { artifacts: ['Old'] }, extra: 1 }
+  const current: ServerMonitoringConfig = { artifacts: ['Old'], extra: 1 }
   const cfg = buildServerMonitoring(current, ['New'], true)
   assert.equal(cfg.extra, 1)
   assert.deepEqual(liveServerArtifacts(cfg), ['New'])
-  assert.deepEqual(current.artifacts?.artifacts, ['Old'])
+  assert.deepEqual(current.artifacts, ['Old'])
 })
 
 // --- reading + VQL ------------------------------------------------------------
 
 test('readServerMonitoring pulls the config column', () => {
-  const cfg = readServerMonitoring([{ config: { artifacts: { artifacts: ['A'] } } }])
-  assert.deepEqual(cfg?.artifacts?.artifacts, ['A'])
+  const cfg = readServerMonitoring([{ config: { artifacts: ['A'] } }])
+  assert.deepEqual(cfg?.artifacts, ['A'])
   assert.equal(readServerMonitoring([]), null)
+  assert.equal(readServerMonitoring([{config:null}]),null)
+  assert.equal(readServerMonitoring([{config:{artifacts:{artifacts:['A']}}}]),null)
 })
 
 test('setServerMonitoringVQL wraps the JSON in parse_json + set_server_monitoring', () => {
-  const vql = setServerMonitoringVQL('{"artifacts":{"artifacts":["A"]}}')
+  const vql = setServerMonitoringVQL('{"artifacts":["A"]}')
   assert.match(vql, /set_server_monitoring\(value=parse_json\(data='/)
   assert.match(vql, /FROM scope\(\)/)
 })

@@ -28,7 +28,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   }
   const { client } = built
 
-  const specs = extractResourceSetSpecs(ctx.deployedConfig).filter((s) => s.label && s.resources.length > 0)
+  const specs = extractResourceSetSpecs(ctx.deployedConfig,built.baseUrl).filter((s) => s.label && s.resources.length > 0)
 
   let liveSets
   try {

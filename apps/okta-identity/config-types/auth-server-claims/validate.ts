@@ -115,6 +115,7 @@ export function toBoolean(value: unknown): boolean {
 export function extractClaimSpecs(canvas: CanvasSnapshot): ClaimSpec[] {
   return (canvas.sections ?? []).map((section) => {
     const fields = section.fields ?? {}
+    const claimType = typeof fields.claimType === 'string' ? fields.claimType.trim().toUpperCase() : ''
 
     return {
       sectionName: section.name,
@@ -122,10 +123,11 @@ export function extractClaimSpecs(canvas: CanvasSnapshot): ClaimSpec[] {
       name: typeof fields.name === 'string' ? fields.name.trim() : '',
       // claimType / valueType / status / groupFilterType are upper-case enums;
       // normalise so a lower-case entry still matches instead of failing.
-      claimType: typeof fields.claimType === 'string' ? fields.claimType.trim().toUpperCase() : '',
+      claimType,
       valueType: typeof fields.valueType === 'string' ? fields.valueType.trim().toUpperCase() : '',
       value: typeof fields.value === 'string' ? fields.value.trim() : '',
-      alwaysIncludeInToken: toBoolean(fields.alwaysIncludeInToken),
+      // Okta forces this on for access tokens. Compare the effective value during drift checks.
+      alwaysIncludeInToken: claimType === 'RESOURCE' || toBoolean(fields.alwaysIncludeInToken),
       status:
         typeof fields.status === 'string' && fields.status.trim()
           ? fields.status.trim().toUpperCase()

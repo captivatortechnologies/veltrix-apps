@@ -4,9 +4,9 @@ import { findQueryByName, toFleetPlatform, normalizeObserverCanRun, type FleetQu
 
 /**
  * Deploy Fleet saved queries via the REST API, upserting by name:
- *   read (rollback): GET   /api/v1/fleet/queries        → find by name (best-effort — miss = new query)
- *   create:          POST  /api/v1/fleet/queries        with the query body
- *   update:          PATCH /api/v1/fleet/queries/{id}   when the name already exists
+ *   read (rollback): GET   /api/v1/fleet/reports        → find by name (best-effort — miss = new query)
+ *   create:          POST  /api/v1/fleet/reports        with the query body
+ *   update:          PATCH /api/v1/fleet/reports/{id}   when the name already exists
  *
  * Canvas → Fleet mapping (per query):
  *   name           → name
@@ -42,7 +42,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   const base = buildFleetUrl(component, connectivity, connectivityProvider)
   const headers = buildAuthHeader(credential)
 
-  const previous: Array<{ name: string; query: FleetQuery | null }> = []
+  const previous: Array<{ name: string; query: FleetQuery | null; createdId?: number }> = []
   const applied: string[] = []
 
   try {
@@ -51,13 +51,18 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       if (!name) continue
 
       const existing = await findQueryByName(base, headers, name)
-      previous.push({ name, query: existing })
+
 
       const body = buildQueryBody(item.fields)
       if (existing) {
-        await sendJson('PATCH', `${base}${FLEET_API_BASE}/queries/${existing.id}`, headers, body)
+        previous.push({ name, query: existing })
+        await sendJson('PATCH', `${base}${FLEET_API_BASE}/reports/${existing.id}`, headers, body)
       } else {
-        await sendJson('POST', `${base}${FLEET_API_BASE}/queries`, headers, body)
+        const created = await sendJson<{ report?: FleetQuery }>('POST', `${base}${FLEET_API_BASE}/reports`, headers, body)
+        const id = created?.report?.id
+        if (!id || !Number.isSafeInteger(id) || id < 1 || created.report?.name !== name)
+          throw new Error('No matching creation receipt. Check the target before retrying.')
+        previous.push({ name, query: null, createdId: id })
       }
       applied.push(name)
     }

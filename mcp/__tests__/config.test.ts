@@ -4,6 +4,7 @@ describe('loadConfig', () => {
   it('defaults to stdio against the local API', () => {
     expect(loadConfig([], {})).toEqual({
       command: 'serve',
+      edition: 'main',
       http: false,
       apiUrl: DEFAULT_API_URL,
       apiKey: undefined,
@@ -75,5 +76,26 @@ describe('isVeltrixApiKey', () => {
     expect(isVeltrixApiKey('sk-abc')).toBe(false);
     expect(isVeltrixApiKey('')).toBe(false);
     expect(isVeltrixApiKey(undefined)).toBe(false);
+  });
+});
+
+describe('Community API key opt-in', () => {
+  const canonical = Buffer.alloc(32, 251).toString('base64url');
+  it('applies the exact edition selected in the environment', () => {
+    expect(loadConfig([], { VELTRIX_EDITION: 'community' }).edition).toBe('community');
+    expect(loadConfig(['--http'], { VELTRIX_EDITION: 'community' }).edition).toBe('community');
+    expect(() => loadConfig([], { VELTRIX_EDITION: 'typo' })).toThrow(/VELTRIX_EDITION/);
+    expect(isVeltrixApiKey(canonical)).toBe(false);
+    expect(isVeltrixApiKey(canonical, 'main')).toBe(false);
+    expect(isVeltrixApiKey(canonical, 'community')).toBe(true);
+    expect(isVeltrixApiKey('vltx_example', 'community')).toBe(false);
+  });
+
+  it.each([
+    undefined, '', 'A'.repeat(42), 'A'.repeat(44), canonical + '=',
+    'A'.repeat(42) + 'B', // Noncanonical padding bits
+    '+'.repeat(43), '/'.repeat(43), canonical + '\n',
+  ])('rejects malformed Community key %#', (value) => {
+    expect(isVeltrixApiKey(value, 'community')).toBe(false);
   });
 });

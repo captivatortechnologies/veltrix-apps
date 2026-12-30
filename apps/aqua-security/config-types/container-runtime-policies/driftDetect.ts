@@ -11,9 +11,10 @@ import { diffRuntimePolicy, extractRuntimePolicySpecs } from '../lib/runtimePoli
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const specs = extractRuntimePolicySpecs(ctx.canvas)
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
   const built = buildAquaClient(ctx.component?.hostname ?? null, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   for (const spec of specs) {
@@ -23,6 +24,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     try {
       live = await client.getRuntimePolicy(spec.name)
     } catch {
+      incomplete = true
       continue
     }
 
@@ -39,5 +41,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     diffs.push(...diffRuntimePolicy(spec, live))
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

@@ -42,7 +42,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   const base = buildFleetUrl(component, connectivity, connectivityProvider)
   const headers = buildAuthHeader(credential)
 
-  const previous: Array<{ name: string; policy: FleetPolicy | null }> = []
+  const previous: Array<{ name: string; policy: FleetPolicy | null; createdId?: number }> = []
   const applied: string[] = []
 
   try {
@@ -51,13 +51,18 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       if (!name) continue
 
       const existing = await findPolicyByName(base, headers, name)
-      previous.push({ name, policy: existing })
+
 
       const body = buildPolicyBody(item.fields)
       if (existing) {
+        previous.push({ name, policy: existing })
         await sendJson('PATCH', `${base}${FLEET_API_BASE}/global/policies/${existing.id}`, headers, body)
       } else {
-        await sendJson('POST', `${base}${FLEET_API_BASE}/global/policies`, headers, body)
+        const created = await sendJson<{ policy?: FleetPolicy }>('POST', `${base}${FLEET_API_BASE}/global/policies`, headers, body)
+        const id = created?.policy?.id
+        if (!id || !Number.isSafeInteger(id) || id < 1 || created.policy?.name !== name)
+          throw new Error('No matching creation receipt. Check the target before retrying.')
+        previous.push({ name, policy: null, createdId: id })
       }
       applied.push(name)
     }

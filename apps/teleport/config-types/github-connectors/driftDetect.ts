@@ -1,17 +1,10 @@
 import type { DriftContext, DriftDiff, DriftResult } from '@veltrixsecops/app-sdk'
 import { buildTeleportClient } from '../../lib/teleport'
-import { normalizeResourceYaml } from '../../lib/resourceYaml'
+import { resourceMatches } from '../../lib/managed'
 import { getGithubConnector } from './deploy'
 import { extractGithubConnectorSpecs, buildGithubConnectorYaml } from './validate'
 
-/**
- * Detect drift between the deployed GitHub connector configuration and live
- * Teleport state. Re-reads each declared connector by name and compares the
- * full resource YAML, normalized (comments stripped, whitespace collapsed) so
- * a cosmetic re-serialization does not read as drift. The comparison
- * transiently includes client_secret in memory (see lib/teleport.ts) — never
- * logged or persisted beyond the diff.
- */
+// Never include connector secrets or trust tokens in drift reports.
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const diffs: DriftDiff[] = []
 
@@ -23,6 +16,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
 
   const specs = extractGithubConnectorSpecs(ctx.deployedConfig).filter((s) => s.name && s.spec)
 
+  let checked = specs.length > 0 && specs.length === ctx.deployedConfig.sections?.length
   for (const spec of specs) {
     try {
       const live = await getGithubConnector(client, spec.name)
@@ -32,20 +26,13 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
         continue
       }
 
-      const expected = normalizeResourceYaml(buildGithubConnectorYaml(spec))
-      const actual = normalizeResourceYaml(live.content ?? '')
-      if (expected !== actual) {
-        diffs.push({ field: `${spec.name}.spec`, expected, actual, severity: 'critical' })
+      if (!resourceMatches(buildGithubConnectorYaml(spec), live.content ?? '')) {
+        diffs.push({ field: `${spec.name}.spec`, expected: 'Deployed settings', actual: 'Settings differ', severity: 'critical' })
       }
-    } catch (error) {
-      diffs.push({
-        field: spec.name,
-        expected: 'reachable',
-        actual: `unreachable: ${error instanceof Error ? error.message : 'unknown'}`,
-        severity: 'critical',
-      })
+    } catch {
+      checked = false
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, checked }
 }

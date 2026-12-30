@@ -1,11 +1,10 @@
 import type { DriftContext, DriftResult, DriftDiff } from '@veltrixsecops/app-sdk'
 import { buildAkamaiClient, NETWORK_LISTS_PATH, parseJson } from '../../lib/akamaiApi'
-import { findList, listsFromResponse, readListFields, sameElements } from './_shared'
+import { type NetworkList, findList, listsFromResponse, readListFields, sameElements } from './_shared'
 
 /**
  * Drift for network lists: compare the elements + description we declare against
- * the live list in Akamai (matched by name). Best-effort — a list that can't be
- * matched (missing / transient error) is skipped rather than raising false drift.
+ * the live list in Akamai (matched by name). Unreadable lists leave verification incomplete.
  * Read-only: GET /network-list/v2/network-lists?includeElements=true.
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
@@ -13,22 +12,28 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const diffs: DriftDiff[] = []
 
   const built = buildAkamaiClient(ctx.component.hostname, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   let live
   try {
     const res = await client.request('GET', NETWORK_LISTS_PATH, { query: { includeElements: true } })
-    if (!res.ok) return { hasDrift: false, diffs }
-    live = listsFromResponse(parseJson<unknown>(res.body))
+    if (!res.ok) return { hasDrift: false, diffs, checked: false }
+    const payload = parseJson<{ networkLists?: NetworkList[] }>(res.body)
+    if (!Array.isArray(payload) && !Array.isArray(payload?.networkLists)) return { hasDrift: false, diffs, checked: false }
+    live = listsFromResponse(payload)
   } catch {
-    return { hasDrift: false, diffs } // best-effort: can't read lists, no drift asserted
+    return { hasDrift: false, diffs, checked: false } // best-effort: can't read lists, no drift asserted
   }
 
+  let incomplete = !items.length
   for (const item of items) {
     const fields = readListFields(item.fields)
     const match = findList(live, fields.name)
-    if (!match) continue
+    if (!match || !Array.isArray(match.list)) {
+      incomplete = true
+      continue
+    }
 
     const label = fields.name
 
@@ -48,5 +53,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

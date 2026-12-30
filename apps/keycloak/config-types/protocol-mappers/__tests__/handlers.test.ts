@@ -452,3 +452,18 @@ test('protocol-mappers driftDetect skips an unresolvable target rather than asse
 
 describeHealthCheckContract('protocol-mappers', healthCheck)
 describeGetStatusContract('protocol-mappers', getStatus, 'keycloak-protocol-mappers')
+
+test('protocol-mappers accepts the inherited UserInfo claim but flags a changed value', async () => {
+  const config = { ...CLIENT_MAPPER.config, 'id.token.claim': 'true' }
+  for (const value of ['true', 'false']) {
+    const { restore } = recordKeycloak([TOKEN, CLIENT_LOOKUP, ok([liveMapper({
+      config: { ...config, 'userinfo.token.claim': value },
+    })])])
+    try {
+      const result = await driftDetect(driftContext([item('dept', { ...CLIENT_MAPPER, config })]))
+      assert.equal(result.hasDrift, value === 'false')
+    } finally {
+      restore()
+    }
+  }
+})

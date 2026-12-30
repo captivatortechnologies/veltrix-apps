@@ -12,12 +12,13 @@ import { findTag, normalizeName, tagsFromList } from './_shared'
  * (not colour / description). Verify against a live Darktrace.
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
-  const { component, credential, connectivity, connectivityProvider, canvas } = ctx
+  const { component, credential, connectivity, connectivityProvider } = ctx
+  const canvas = ctx.deployedConfig ?? ctx.canvas
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
   const auth = darktraceAuthFrom(credential)
-  if (!auth) return { hasDrift: false, diffs }
+  if (!auth) return { hasDrift: false, diffs, checked: false }
 
   const base = buildDarktraceUrl(component, connectivity, connectivityProvider)
 
@@ -25,7 +26,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     live = tagsFromList(await dtGetJson<unknown>(base, '/tags', {}, auth))
   } catch {
-    return { hasDrift: false, diffs } // best-effort: can't read tags, no drift asserted
+    return { hasDrift: false, diffs, checked: false } // best-effort: can't read tags, no drift asserted
   }
 
   for (const item of items) {

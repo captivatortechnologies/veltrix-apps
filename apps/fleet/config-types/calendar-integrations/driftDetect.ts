@@ -11,8 +11,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildFleetUrl(component, connectivity, connectivityProvider)
   const headers = buildAuthHeader(credential)
@@ -24,7 +25,13 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     const expectedEnabled = String(item.fields.enableCalendarEvents ?? 'no').trim().toLowerCase() === 'yes'
     const expectedWebhookUrl = String(item.fields.webhookUrl ?? '').trim()
 
-    const live = await getTeamCalendar(base, headers, teamId)
+    let live
+    try {
+      live = await getTeamCalendar(base, headers, teamId, true)
+    } catch {
+      checkedAll = false
+      continue
+    }
     if (live.enable_calendar_events !== undefined && live.enable_calendar_events !== expectedEnabled) {
       diffs.push({ field: `team ${teamId}.enableCalendarEvents`, expected: expectedEnabled, actual: live.enable_calendar_events, severity: 'warning' })
     }
@@ -33,5 +40,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

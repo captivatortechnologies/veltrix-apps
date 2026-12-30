@@ -27,7 +27,7 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
   let deleted = 0
   let skipped = 0
   try {
-    for (const { id, group, priorRealmRoles } of previous) {
+    for (const { id, group, priorRealmRoles } of [...previous].reverse()) {
       if (id == null) {
         // A created group whose id we never learned — nothing safe to undo.
         skipped++

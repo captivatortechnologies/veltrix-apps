@@ -2,9 +2,7 @@
 // features — rollback, driven against the fake Okta org.
 //
 // Nothing was created, so nothing is deleted: rollback simply replays each
-// feature's prior lifecycle state. It always sends ?mode=force, because the
-// deploy it is undoing may have pulled dependent features along with it and a
-// plain restore would be refused.
+// feature's prior lifecycle state with the original dependency preference.
 // =============================================================================
 
 import rollback from '../rollback'
@@ -72,7 +70,7 @@ describe('features rollback', () => {
     }
   })
 
-  it('replays the prior lifecycle state, forcing past any dependency restriction', async () => {
+  it('restores the prior lifecycle without forcing dependency changes', async () => {
     await withFetch([ok({})], async (calls) => {
       const result = await rollback(rollbackContext({ previousState: [entry()] }))
 
@@ -81,7 +79,22 @@ describe('features rollback', () => {
       expect(writes).toHaveLength(1)
       expect(writes[0].method).toBe('POST')
       expect(writes[0].path).toBe('/features/ftLIVE/DISABLE')
-      expect(writes[0].query.mode).toBe('force')
+      expect(writes[0].query.mode).toBe(undefined)
+    })
+  })
+
+  it('does not write for an unchanged feature', async () => {
+    await withFetch([], async calls => {
+      const result = await rollback(rollbackContext({ previousState: [entry({ unchanged: true })] }))
+      expect(result.success).toBe(true)
+      expect(calls).toHaveLength(0)
+    })
+  })
+
+  it('only forces dependencies when explicitly requested', async () => {
+    await withFetch([ok({})], async calls => {
+      await rollback(rollbackContext({ previousState: [entry({ forceDependencies: true })] }))
+      expect(writeCalls(calls)[0].query.mode).toBe('force')
     })
   })
 
@@ -142,10 +155,10 @@ describe('features rollback', () => {
     })
   })
 
-  it('treats a 404 as the feature no longer being in this org', async () => {
+  it('reports an unavailable feature as a failed restoration', async () => {
     await withFetch([notFound()], async () => {
       const result = await rollback(rollbackContext({ previousState: [entry()] }))
-      expect(result.success).toBe(true)
+      expect(result.success).toBe(false)
     })
   })
 

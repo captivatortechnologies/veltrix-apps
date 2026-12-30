@@ -224,6 +224,7 @@ describe('users deploy', () => {
 
     expect(result.success).toBe(false)
     expect(result.message).toMatch(/Api validation failed/)
+    expect(result.rollbackData).toBeUndefined()
     expect(result.message).toMatch(/already in use/)
     expect(leaksToken(result)).toBe(false)
   })

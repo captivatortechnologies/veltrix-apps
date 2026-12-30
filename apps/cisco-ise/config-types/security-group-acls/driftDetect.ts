@@ -11,8 +11,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
-  if (!hasUsableCredential(credential)) return { hasDrift: false, diffs }
+  if (!hasUsableCredential(credential)) return { hasDrift: false, diffs, checked: false }
 
   const settings = readIseSettings(ctx.settings)
   const base = ersBase(component, connectivity, connectivityProvider)
@@ -26,6 +27,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     try {
       existing = await client.findByName(spec.name)
     } catch {
+      incomplete = true
       continue
     }
 
@@ -38,6 +40,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     try {
       live = await client.getById(existing.id)
     } catch {
+      incomplete = true
       continue
     }
     if (!live) continue
@@ -59,5 +62,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

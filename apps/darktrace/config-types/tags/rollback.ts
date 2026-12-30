@@ -17,7 +17,10 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
 
   const auth = darktraceAuthFrom(credential)
   if (!auth) {
-    return { success: false, message: 'Missing Darktrace API token pair (public + private) for tags rollback' }
+    return {
+      success: false,
+      message: 'Missing Darktrace API token pair (public + private) for tags rollback',
+    }
   }
 
   const base = buildDarktraceUrl(component, connectivity, connectivityProvider)
@@ -26,7 +29,7 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
   const unresolved: string[] = []
   try {
     for (const { name, tid } of created) {
-      if (tid === null || tid === undefined) {
+      if (tid == null || !Number.isSafeInteger(tid) || tid <= 0) {
         unresolved.push(name) // never learned the tid — do not guess a delete target
         continue
       }
@@ -35,12 +38,15 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
     }
     const summary = `Rolled back tags: deleted ${removed} tag${removed === 1 ? '' : 's'}.`
     return {
-      success: true,
+      success: unresolved.length === 0,
       message: unresolved.length
         ? `${summary} ${unresolved.length} could not be resolved to a tag id and were left in place: ${unresolved.join(', ')}.`
         : summary,
     }
   } catch (error) {
-    return { success: false, message: `Rollback failed after deleting ${removed} tag${removed === 1 ? '' : 's'}: ${error instanceof Error ? error.message : 'Unknown error'}` }
+    return {
+      success: false,
+      message: `Rollback failed after deleting ${removed} tag${removed === 1 ? '' : 's'}: ${error instanceof Error ? error.message : 'Unknown error'}`,
+    }
   }
 }

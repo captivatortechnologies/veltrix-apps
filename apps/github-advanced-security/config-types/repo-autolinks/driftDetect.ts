@@ -12,9 +12,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, settings, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
   const built = buildGithubClient(component.hostname, credential, settings ?? {})
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const listCache = new Map<string, LiveAutolink[] | null>()
@@ -32,7 +33,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       listCache.set(repoKey, res.ok ? parseJson<LiveAutolink[]>(res.body) ?? [] : null)
     }
     const autolinks = listCache.get(repoKey)
-    if (autolinks == null) continue
+    if (autolinks == null) { checkedAll = false; continue }
 
     const live = autolinks.find((a) => (a.key_prefix ?? '') === desired.keyPrefix)
     if (!live) {
@@ -49,5 +50,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

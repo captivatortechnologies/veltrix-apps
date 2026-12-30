@@ -7,10 +7,7 @@ import type { CanvasSnapshot, PipelineContext, ValidationResult } from '@veltrix
 //   POST   /api/v1/templates/sms          — create
 //   PUT    /api/v1/templates/sms/{id}     — full replace (used for update)
 //   DELETE /api/v1/templates/sms/{id}     — delete
-// Only custom templates of type SMS_VERIFY_CODE exist — there are NO protected
-// system SMS templates in this API. So, unlike network zones, an SMS template has
-// no lifecycle/status and no protected-name list: this type is network-zones
-// MINUS the lifecycle.
+// Okta may also return its built-in template with id "default". Never overwrite it.
 
 /** The only SMS template type Okta supports. */
 export const SMS_TEMPLATE_TYPE = 'SMS_VERIFY_CODE'

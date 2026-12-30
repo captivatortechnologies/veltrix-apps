@@ -97,7 +97,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         let created: KeycloakComponentRep | undefined
         try {
           existingList = await listComponents(admin, realmId)
-          created = findComponentByName(existingList, name)
+          created = findComponentByName(existingList, name) ?? undefined
         } catch {
           created = undefined
         }

@@ -15,8 +15,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
-  if (!hasBasicAuth(credential)) return { hasDrift: false, diffs }
+  if (!hasBasicAuth(credential)) return { hasDrift: false, diffs, checked: false }
 
   const base = buildBaseUrl(component, connectivity)
   const headers = buildAuthHeader(credential!)
@@ -30,6 +31,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       const found = usersFromList(await getJson<unknown>(`${base}/users?email=${encodeURIComponent(email)}&limit=1`, headers))
       match = found[0] ?? null
     } catch {
+      incomplete = true
       continue // best-effort: can't read this user, no drift asserted for them
     }
     if (!match) continue
@@ -59,5 +61,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

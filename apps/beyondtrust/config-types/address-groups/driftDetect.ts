@@ -16,7 +16,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildPasswordSafeUrl(component, connectivity, connectivityProvider)
 
@@ -26,7 +26,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       listFrom<AddressGroup>(await getJson<unknown>(base, '/AddressGroups', cookie)),
     )
   } catch {
-    return { hasDrift: false, diffs } // best-effort: can't read groups, no drift asserted
+    return { hasDrift: false, diffs, checked: false } // best-effort: can't read groups, no drift asserted
   }
 
   for (const item of items) {

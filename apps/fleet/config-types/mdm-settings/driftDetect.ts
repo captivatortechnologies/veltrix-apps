@@ -16,8 +16,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildFleetUrl(component, connectivity, connectivityProvider)
   const headers = buildAuthHeader(credential)
@@ -26,6 +27,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     const scope = parseScope(item.fields.teamId)
     const scopeLabel = scope.teamId === undefined ? 'global' : `team ${scope.teamId}`
     const live = await getMdm(base, headers, scope)
+    if (!Object.keys(live).length) { incomplete = true; continue }
     const fields = item.fields
 
     const check = (field: string, expected: unknown, actual: unknown) => {
@@ -45,5 +47,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

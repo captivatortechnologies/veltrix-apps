@@ -8,6 +8,13 @@ import {
   type LiveSmsTemplate,
 } from './validate'
 
+function smsError(res: Parameters<typeof oktaErrorMessage>[0]): string {
+  if (res.status === 403 && parseJson<{ errorCode?: string }>(res.body)?.errorCode === 'E0000228') {
+    return 'This Okta org does not allow SMS template customization (E0000228).'
+  }
+  return oktaErrorMessage(res)
+}
+
 export interface SmsTemplateRollbackEntry {
   name: string
   existed: boolean
@@ -49,6 +56,9 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 
       const existing = await findSmsTemplate(client, spec.name)
 
+      if (existing?.id === 'default') {
+        throw new Error('The built-in Okta SMS template is protected. Choose a different name.')
+      }
       if (existing && existing.id) {
         // FULL REPLACE via PUT — capture the prior body (stripped of readOnly
         // fields) for rollback, keyed on the returned id, never the name.
@@ -63,14 +73,14 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
           body: buildSmsTemplateBody(spec, translations),
         })
         if (!res.ok) {
-          throw new Error(`Failed to update SMS template "${spec.name}": ${oktaErrorMessage(res)}`)
+          throw new Error(`Failed to update SMS template "${spec.name}": ${smsError(res)}`)
         }
       } else {
         const res = await client.request('POST', '/templates/sms', {
           body: buildSmsTemplateBody(spec, translations),
         })
         if (!res.ok) {
-          throw new Error(`Failed to create SMS template "${spec.name}": ${oktaErrorMessage(res)}`)
+          throw new Error(`Failed to create SMS template "${spec.name}": ${smsError(res)}`)
         }
         const created = parseJson<LiveSmsTemplate>(res.body)
         if (!created?.id) {
@@ -87,7 +97,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       success: true,
       message: `Deployed ${deployed.length} SMS template(s) to Okta org at ${baseUrl}: ${deployed.join(', ')}`,
       artifacts: { baseUrl, deployedTemplates: deployed },
-      rollbackData: { previousState: rollbackState, createdIds },
+      rollbackData: rollbackState.length ? { previousState: rollbackState, createdIds } : undefined,
     }
   } catch (error) {
     return {
@@ -97,7 +107,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       }`,
       artifacts: { baseUrl, deployedTemplates: deployed },
       // Partial rollback data lets the platform revert what was already applied.
-      rollbackData: { previousState: rollbackState, createdIds },
+      rollbackData: rollbackState.length ? { previousState: rollbackState, createdIds } : undefined,
     }
   }
 }
@@ -125,7 +135,7 @@ export async function getSmsTemplateById(client: OktaClient, id: string): Promis
   const res = await client.request('GET', `/templates/sms/${id}`)
   if (res.status === 404) return null
   if (!res.ok) {
-    throw new Error(`Failed to fetch SMS template ${id}: ${oktaErrorMessage(res)}`)
+    throw new Error(`Failed to fetch SMS template ${id}: ${smsError(res)}`)
   }
   return parseJson<LiveSmsTemplate>(res.body)
 }

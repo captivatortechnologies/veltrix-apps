@@ -15,7 +15,7 @@ import {
 
 /** OKTA_GROUP is the only type this config type manages. */
 export const OKTA_GROUP_TYPE = 'OKTA_GROUP'
-/** Members are read one page deep — Okta's list page cap for group users. */
+/** Page size for group users and name searches. */
 export const MEMBER_READ_LIMIT = 200
 
 export interface GroupRollbackEntry {
@@ -247,29 +247,33 @@ export async function findConflictingGroup(client: OktaClient, name: string): Pr
   if (!res.ok) {
     throw new Error(`Failed to check for a name conflict on group "${name}": ${oktaErrorMessage(res)}`)
   }
-  const groups = parseJson<LiveGroup[]>(res.body) ?? []
+  const groups = parseJson<LiveGroup[]>(res.body)
+  if (!Array.isArray(groups) || res.nextUrl) throw new Error('Incomplete group name search')
   return groups.find((g) => g.profile?.name === name && g.type && g.type !== OKTA_GROUP_TYPE) ?? null
 }
 
 /**
- * Read a group's current static member IDs (one page, limit 200).
+ * Read a group's current static member IDs (all pages, 200 at a time).
  * NOTE: rule-assigned members also appear here — see driftDetect / the canvas
  * warning; they cannot be removed via this API.
  */
 export async function getCurrentMemberIds(client: OktaClient, groupId: string): Promise<string[] | null> {
-  const res = await client.request('GET', `/groups/${encodeURIComponent(groupId)}/users`, {
-    query: { limit: MEMBER_READ_LIMIT },
-  })
+  const res = await client.getAll<LiveGroupUser>(`/groups/${encodeURIComponent(groupId)}/users?limit=${MEMBER_READ_LIMIT}`)
   // A 404 means the group id no longer resolves to a live group (deleted, or a
   // stale/duplicate id still settling in Okta). Signal that with null so callers
   // can skip membership for just this group instead of failing the whole deploy;
   // other errors are still real failures.
   if (res.status === 404) return null
   if (!res.ok) {
-    throw new Error(`Failed to list members of group ${groupId}: ${oktaErrorMessage(res)}`)
+    throw new Error(`Failed to list members of group ${groupId}: ${oktaErrorMessage({ ...res, nextUrl: null })}`)
   }
-  const users = parseJson<LiveGroupUser[]>(res.body) ?? []
-  return users.map((u) => u.id).filter((id): id is string => typeof id === 'string' && id.length > 0)
+  const ids = new Set<string>()
+  for (const user of res.items) {
+    if (typeof user?.id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(user.id) || ids.has(user.id))
+      throw new Error('Missing or duplicate Okta member ID. Retry the membership read.')
+    ids.add(user.id)
+  }
+  return [...ids]
 }
 
 /** Converge a group's static membership to exactly spec.memberUserIds. */

@@ -41,6 +41,10 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
     const existing = await searchAllJobs(client)
     const byName = new Map(existing.filter((j) => j.name).map((j) => [j.name as string, j]))
 
+    if (client.publicJobs && specs.some(spec => byName.has(spec.name)))
+      throw new Error('XSOAR 8 documents job creation only. Refusing to duplicate an existing job.')
+    if (client.publicJobs && specs.some(spec => spec.disabled || spec.tags.length))
+      throw new Error('XSOAR 8 job creation cannot safely map disabled jobs or text tags.')
     for (const spec of specs) {
       const live = byName.get(spec.name)
 
@@ -51,7 +55,8 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         const saved = await saveJob(client, spec, null)
         const id = saved?.id ?? (await resolveJobId(client, spec.name))
         rollbackState.push({ name: spec.name, existed: false, id })
-        if (id) createdIds.push(id)
+        if (!id) throw new Error('Could not confirm the created XSOAR job ID. Inspect the server before retrying.')
+        createdIds.push(id)
       }
 
       deployed.push(spec.name)
@@ -79,19 +84,29 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 
 /** Search every job, following the `total` count across pages. Throws on non-OK. */
 export async function searchAllJobs(client: XsoarClient): Promise<LiveJob[]> {
-  const size = 100
-  const maxPages = 100
+  const size = 50
+  const maxPages = 200
+  const names = new Set<string>()
+  let expected: number | undefined
   const items: LiveJob[] = []
   for (let page = 0; page < maxPages; page++) {
     const res = await client.request('POST', '/jobs/search', { body: { page, size } })
     if (!res.ok) throw new Error(`Failed to search jobs: ${xsoarErrorMessage(res)}`)
     const env = parseJsonValue<XsoarSearchEnvelope<LiveJob>>(res.body).value
-    const data = Array.isArray(env?.data) ? (env?.data as LiveJob[]) : []
-    items.push(...data)
-    const total = typeof env?.total === 'number' ? env.total : items.length
-    if (data.length === 0 || items.length >= total) break
+    if (!Array.isArray(env?.data) || typeof env.total !== 'number' || !Number.isSafeInteger(env.total) || env.total < 0)
+      throw new Error('Invalid XSOAR job inventory')
+    expected ??= env.total
+    if (expected !== env.total || items.length + env.data.length > expected)
+      throw new Error('XSOAR job inventory changed during pagination')
+    for (const job of env.data) {
+      if (!job?.id || !job.name || names.has(job.name)) throw new Error('Invalid or ambiguous XSOAR job')
+      names.add(job.name)
+      items.push(job)
+    }
+    if (items.length === expected) return items
+    if (!env.data.length) break
   }
-  return items
+  throw new Error('Incomplete XSOAR job inventory')
 }
 
 /** Find a single job by exact name; returns null when absent. */
@@ -101,8 +116,9 @@ export async function searchJobByName(client: XsoarClient, name: string): Promis
   })
   if (!res.ok) throw new Error(`Failed to search job "${name}": ${xsoarErrorMessage(res)}`)
   const env = parseJsonValue<XsoarSearchEnvelope<LiveJob>>(res.body).value
-  const data = Array.isArray(env?.data) ? (env?.data as LiveJob[]) : []
-  return data[0] ?? null
+  if (!Array.isArray(env?.data) || env.total !== 1 || env.data.length !== 1 || env.data[0]?.name !== name)
+    return null
+  return env.data[0]
 }
 
 /** Resolve a job's server id by name (used right after a create). */
@@ -127,6 +143,12 @@ export async function saveJob(client: XsoarClient, spec: JobSpec, live: LiveJob 
     cron: spec.cron ?? '',
     tags: spec.tags,
     disabled: spec.disabled,
+  }
+  if (client.publicJobs) {
+    body.scheduled = 'true'
+    body.recurrent = String(spec.recurrent)
+    delete body.disabled
+    delete body.tags
   }
   const res = await client.request('POST', '/jobs', { body })
   if (!res.ok) throw new Error(`Failed to save job "${spec.name}": ${xsoarErrorMessage(res)}`)

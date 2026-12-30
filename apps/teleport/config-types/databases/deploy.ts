@@ -30,7 +30,9 @@ export async function getDatabase(client: TeleportClient, name: string): Promise
   const res = await client.request('GET', `/v1/webapi/sites/${encodeURIComponent(site)}/databases/${encodeURIComponent(name)}`)
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`Failed to read database "${name}": ${teleportErrorMessage(res)}`)
-  return parseJson<LiveDatabase>(res.body)
+  const db = parseJson<LiveDatabase>(res.body)
+  if (!db?.uri || !db.protocol || (db.labels && !Array.isArray(db.labels))) throw new Error('Invalid database response')
+  return { ...db, labels: db.labels?.filter(label => label.name !== 'teleport.dev/origin') ?? [] }
 }
 
 function createOrOverwriteBody(spec: DatabaseSpec, overwrite: boolean) {
@@ -100,6 +102,8 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         }
       }
 
+      // A successful POST returns before the database service announces the registration.
+      await verifyRegistration(client, spec.name, spec.protocol, spec.uri)
       deployed.push(spec.name)
     }
 
@@ -122,3 +126,13 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 }
 
 export type { DatabaseSpec }
+
+export async function verifyRegistration(client: TeleportClient, name: string, protocol?: string, uri?: string) {
+  if (!protocol || !uri) throw new Error('Missing database snapshot')
+  for (let attempt = 0; attempt < 16; attempt++) {
+    const live = await getDatabase(client, name)
+    if (live?.protocol === protocol && live.uri === uri) return
+    if (attempt < 15) await new Promise(resolve => setTimeout(resolve, 1000))
+  }
+  throw new Error('Database registration was not confirmed. Check Database Service labels and availability.')
+}

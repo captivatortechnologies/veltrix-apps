@@ -53,6 +53,7 @@ export function buildPayload(spec: AddressAlterationDefinitionSpec): Record<stri
 export async function findDefinition(
   client: MimecastClient,
   spec: AddressAlterationDefinitionSpec,
+  strict = false,
 ): Promise<LiveDefinition | null> {
   const query: Record<string, unknown> = {
     routing: spec.routing,
@@ -61,6 +62,7 @@ export async function findDefinition(
   }
   if (spec.folderId) query.folderId = spec.folderId
   const resp = await client.request(GET, query)
+  if (strict && !resp.ok) throw new Error('Unable to read address alterations')
   if (!resp.ok) return null
   const want = definitionKey(spec)
   return (resp.data as LiveDefinition[]).find((d) => liveDefinitionKey(d) === want) ?? null

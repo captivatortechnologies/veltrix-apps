@@ -9,8 +9,7 @@ import {
   buildPolicyDelta,
   userCreateVQL,
   userGrantPolicyVQL,
-  GUI_USERS_VQL,
-  type LiveUser,
+  GUI_USERS_VQL
 } from './_shared'
 
 /** One user's rollback record: prior state plus what this deploy applied. */
@@ -22,6 +21,7 @@ export interface UserRollbackEntry {
   permissions: string[] | null
   /** Custom permissions THIS deploy declared (empty when none authored). */
   desiredPermissions: string[]
+  appliedRoles?: string[]
 }
 
 /**
@@ -62,12 +62,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   }
 
   try {
-    let live: LiveUser[] = []
-    try {
-      live = readUsers(await client.runVQL(GUI_USERS_VQL, { timeoutMs }))
-    } catch {
-      live = [] // best-effort: without prior state, created users roll back via delete
-    }
+    const live = readUsers(await client.runVQL(GUI_USERS_VQL, { timeoutMs }))
 
     for (const item of items) {
       const name = String(item.fields.name ?? '').trim()
@@ -77,15 +72,15 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       if (!name || roles.length === 0) continue
 
       const existing = findUser(live, name)
+      await client.runVQL(userCreateVQL(name, roles, password || undefined), { timeoutMs })
       previous.push({
+        appliedRoles: roles,
         name,
         existed: Boolean(existing),
         roles: existing ? existing.roles : null,
         permissions: existing ? existing.permissions : null,
         desiredPermissions,
       })
-
-      await client.runVQL(userCreateVQL(name, roles, password || undefined), { timeoutMs })
 
       const policy = buildPolicyDelta(desiredPermissions, existing?.permissions ?? null)
       if (Object.keys(policy).length > 0) {

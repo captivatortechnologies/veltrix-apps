@@ -1,6 +1,6 @@
 id: cortex-xdr
 name: Cortex XDR
-version: "0.4.0"
+version: "0.5.1"
 vendor: Veltrix
 description: >
   Manage Palo Alto Networks Cortex XDR configuration as code. Author threat
@@ -43,7 +43,7 @@ permissions:
       description: Manage Cortex XDR hash exceptions — add file hashes to the allow / block list (add-only public API)
     - resource: endpoint-groups
       actions: [read, write, delete]
-      description: Manage Cortex XDR endpoint groups — list is public; create / delete are best-effort (unverified)
+      description: Manage Cortex XDR endpoint groups — list, create and delete require tenant verification
     - resource: alert-exclusions
       actions: [read, write, delete]
       description: Manage Cortex XDR alert exclusions — no public API documented; deploy is best-effort (speculative)
@@ -123,10 +123,8 @@ pipeline:
       name: Endpoint Groups
       description: >
         Cortex XDR endpoint groups (static membership or a dynamic filter).
-        Listing groups is a REAL public endpoint (endpoints/get_endpoint_groups)
-        so health + drift work; creating / deleting groups is NOT documented in
-        the public API — deploy / rollback attempt it best-effort against FLAGGED
-        (unverified) endpoints and may be unsupported on a live tenant.
+        List, create and delete routes are unverified. Test these capabilities
+        on your tenant before deployment. The connection test checks asset groups only.
       canvasTemplate: config-types/endpoint-groups/canvas.yaml
       defaultConfig: config-types/endpoint-groups/defaults.yaml
       handlers:
@@ -386,7 +384,7 @@ client:
 
 # Connection-level connectivity test: verifies the tenant API FQDN + API Key ID /
 # API Key against the Cortex XDR public API
-# (POST /public_api/v1/endpoints/get_endpoint_groups/).
+# (POST /public_api/v1/asset-groups).
 connectivity:
   testHandler: handlers/testConnection
 

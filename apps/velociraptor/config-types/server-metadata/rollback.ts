@@ -12,11 +12,7 @@ interface PreviousEntry {
  *   - a key this deploy CREATED (existed=false) → removed from the dict
  *   - a key that existed with a known prior value → restored to that value
  * Only the recorded keys are touched — any OTHER key on the server's metadata
- * store (set by Velociraptor itself or another process) is read fresh at
- * rollback time and left untouched, matching deploy()'s upsert-only semantics.
- * Applied over the gRPC API (mutual TLS).
- *
- * VERIFY against a live Velociraptor server: server_metadata() / server_set_metadata().
+ * store is left untouched. Verify restored and deleted keys after the write.
  */
 export default async function rollback(ctx: RollbackContext): Promise<RollbackResult> {
   const { component, credential, connectivity, settings } = ctx
@@ -37,27 +33,16 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
   }
 
   try {
-    let current: Record<string, unknown> = {}
-    try {
-      current = readServerMetadata(await client.runVQL(GET_SERVER_METADATA_VQL, { timeoutMs }))
-    } catch {
-      current = {} // best-effort: proceed with an empty base rather than fail rollback outright
-    }
-
-    const merged: Record<string, string> = { ...(current as Record<string, string>) }
-    let restored = 0
-    let removed = 0
-    for (const { key, existed, priorValue } of previous) {
-      if (existed) {
-        merged[key] = priorValue ?? ''
-        restored++
-      } else {
-        delete merged[key]
-        removed++
+    const patch = Object.fromEntries(previous.map(({key,existed,priorValue}) => [key, existed ? priorValue : null]))
+    await client.runVQL(serverSetMetadataVQL(patch), { timeoutMs })
+    const saved = readServerMetadata(await client.runVQL(GET_SERVER_METADATA_VQL, { timeoutMs }))
+    for (const {key,existed,priorValue} of previous) {
+      if (Object.prototype.hasOwnProperty.call(saved,key) !== existed || (existed && saved[key] !== priorValue)) {
+        throw new Error('Server metadata restoration could not be verified')
       }
     }
-
-    await client.runVQL(serverSetMetadataVQL(merged), { timeoutMs })
+    const restored = previous.filter(entry => entry.existed).length
+    const removed = previous.length-restored
     return { success: true, message: `Rolled back server metadata: ${restored} key(s) restored, ${removed} key(s) removed.` }
   } catch (error) {
     return { success: false, message: `Rollback failed: ${error instanceof Error ? error.message : 'Unknown error'}` }

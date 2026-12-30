@@ -17,7 +17,7 @@ interface Registry {
 
 /** Endpoint + write method per singleton. Keys mirror SETTINGS in validate.ts. */
 export const REGISTRY: Record<string, Registry> = {
-  'access-request-config': { path: '/v3/access-request-config', method: 'PUT' },
+  'access-request-config': { path: '/v2026/access-request-config', method: 'PUT' },
   'password-org-config': { path: '/v3/password-org-config', method: 'PUT' },
   'public-identities-config': { path: '/beta/public-identities-config', method: 'PUT' },
   'org-config': { path: '/beta/org-config', method: 'PATCH' },

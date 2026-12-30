@@ -1,10 +1,5 @@
 import type { DeployContext, DeployResult } from '@veltrixsecops/app-sdk'
-import {
-  buildTenableClient,
-  parseJson,
-  tenableErrorMessage,
-  type TenableClient,
-} from '../../lib/tenable'
+import { buildTenableClient, parseJson, tenableErrorMessage, type TenableClient } from '../../lib/tenable'
 import { extractAgentExclusionSpecs, type AgentExclusionSpec, type LiveAgentExclusion } from './validate'
 
 export interface AgentExclusionRollbackEntry {
@@ -19,19 +14,20 @@ export interface AgentExclusionRollbackEntry {
 }
 
 /** Path base for a cloud scanner's agent exclusions collection. */
-function agentExclusionsPath(scannerId: string): string {
-  return `/scanners/${scannerId}/agent-exclusions`
+export function agentExclusionsPath(scannerId: string): string {
+  if (!/^[1-9][0-9]*$/.test(scannerId)) throw Error('Invalid scanner ID')
+  return `/scanners/${scannerId}/agents/exclusions`
 }
 
 /**
  * Deploy agent scan exclusions to a Tenable VM tenant via the Agent Exclusions
  * API. Agent exclusions live under a cloud scanner, so every call is scoped to
- * the item's scannerId: /scanners/{scannerId}/agent-exclusions.
+ * the item's scannerId: /scanners/{scannerId}/agents/exclusions.
  *
  * For each declared agent exclusion:
- *   - GET  /scanners/{scannerId}/agent-exclusions        — list + find by name
- *   - PUT  /scanners/{scannerId}/agent-exclusions/{id}   — update (keyed on id)
- *   - POST /scanners/{scannerId}/agent-exclusions        — create (capture id)
+ *   - GET  /scanners/{scannerId}/agents/exclusions        — list + find by name
+ *   - PUT  /scanners/{scannerId}/agents/exclusions/{id}   — update (keyed on id)
+ *   - POST /scanners/{scannerId}/agents/exclusions        — create (capture id)
  *
  * Names are not guaranteed unique by the API, so create-vs-update is decided by
  * the first name match in the live list and rollback is keyed on the id the API
@@ -50,6 +46,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 
   try {
     for (const spec of specs) {
+      if (spec.members) throw Error('Cannot apply a member-scoped exclusion to an entire scanner')
       const existing = await findAgentExclusion(client, spec.scannerId, spec.name)
 
       if (existing && existing.id !== undefined) {
@@ -62,7 +59,6 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
             name: existing.name,
             // Capture an explicit empty so rollback can clear a value the
             // deployment set on an exclusion that previously had none.
-            members: existing.members ?? '',
             description: existing.description ?? '',
             schedule: existing.schedule ?? null,
           },
@@ -132,22 +128,21 @@ export async function findAgentExclusion(
   if (!res.ok) {
     throw new Error(`Failed to list agent exclusions while resolving "${name}": ${tenableErrorMessage(res)}`)
   }
-  const exclusions = parseJson<{ exclusions?: LiveAgentExclusion[] }>(res.body)?.exclusions ?? []
-  // Names are not guaranteed unique — match the first exact name. Rollback is
-  // keyed on the returned id, so an ambiguous name still reverts precisely.
-  return exclusions.find((e) => e.name === name) ?? null
+  const exclusions = parseJson<{ exclusions?: LiveAgentExclusion[] }>(res.body)?.exclusions
+  if (!Array.isArray(exclusions) || exclusions.some((e) => !e?.name || e.id == null))
+    throw Error('Invalid Tenable exclusion list')
+  const matches = exclusions.filter((e) => e.name === name)
+  if (matches.length > 1) throw Error('Ambiguous Tenable exclusion name')
+  return matches[0] ?? null
 }
 
 /**
  * Assemble the schedule object per the Agent Exclusions API rules:
- *   - disabled ("Always On") collapses to just { enabled: false }
- *   - enabled sends the window + an rrules OBJECT, attaching byweekday only for
+ * Every schedule sends the window + an rrules OBJECT, attaching byweekday only for
  *     WEEKLY and bymonthday only for MONTHLY (where each is meaningful)
  */
 export function buildSchedule(spec: AgentExclusionSpec): Record<string, unknown> {
-  if (!spec.enabled) {
-    return { enabled: false }
-  }
+  if (!spec.starttime || !spec.endtime) throw Error('A complete schedule is required')
 
   const freq = spec.freq ?? 'ONETIME'
   const rrules: Record<string, unknown> = { freq, interval: spec.interval ?? 1 }
@@ -159,7 +154,7 @@ export function buildSchedule(spec: AgentExclusionSpec): Record<string, unknown>
   }
 
   return {
-    enabled: true,
+    enabled: spec.enabled,
     starttime: spec.starttime,
     endtime: spec.endtime,
     timezone: spec.timezone ?? 'Etc/UTC',
@@ -173,9 +168,7 @@ export function buildAgentExclusionBody(spec: AgentExclusionSpec): Record<string
     name: spec.name,
     schedule: buildSchedule(spec),
   }
-  // members is a COMMA-SEPARATED STRING (not an array). Always send it so
-  // clearing it on the canvas converges the live exclusion.
-  body.members = spec.members
-  if (spec.description) body.description = spec.description
+  if (spec.members) throw Error('Tenable agent exclusions do not accept members')
+  body.description = spec.description ?? ''
   return body
 }

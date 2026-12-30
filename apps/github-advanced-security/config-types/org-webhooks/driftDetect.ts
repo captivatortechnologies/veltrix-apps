@@ -15,9 +15,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, settings, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
   const built = buildGithubClient(component.hostname, credential, settings ?? {})
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const listCache = new Map<string, LiveOrgWebhook[] | null>()
@@ -32,7 +33,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       listCache.set(desired.org, res.ok ? parseJson<LiveOrgWebhook[]>(res.body) ?? [] : null)
     }
     const webhooks = listCache.get(desired.org)
-    if (webhooks == null) continue
+    if (webhooks == null) { checkedAll = false; continue }
 
     const live = findByUrl(webhooks, desired.url)
     if (!live) {
@@ -56,5 +57,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

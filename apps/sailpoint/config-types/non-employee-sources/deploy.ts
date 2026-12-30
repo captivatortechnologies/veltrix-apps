@@ -9,7 +9,7 @@ import {
 } from '../../lib/isc'
 import { extractNonEmployeeSourceSpecs, type LiveNonEmployeeSource, type NonEmployeeSourceSpec } from './validate'
 
-const BASE = '/beta/non-employee-sources'
+const BASE = '/v2026/non-employee-sources'
 
 export interface RollbackEntry {
   itemId?: string

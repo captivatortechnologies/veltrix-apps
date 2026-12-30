@@ -13,7 +13,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const diffs: DriftDiff[] = []
 
   const built = buildSecretServerClient(ctx.component.hostname, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   const items = ctx.deployedConfig.items ?? ctx.deployedConfig.sections ?? []
@@ -25,10 +25,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   let live: LiveDistributedEngineConfig
   try {
     const res = await client.request('GET', '/distributed-engine/configuration')
-    if (!res.ok) return { hasDrift: false, diffs }
+    if (!res.ok) return { hasDrift: false, diffs, checked: false }
     live = parseJson<LiveDistributedEngineConfig>(res.body) ?? {}
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   if (live.enableDistributedEngines !== undefined && normalizeBool(live.enableDistributedEngines) !== spec.enabled) {

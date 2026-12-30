@@ -1,3 +1,4 @@
+import type { CortexXdrClient } from '../../lib/cortexXdrApi'
 // Shared helpers for the Cortex XDR Indicators (IOCs) config type
 // (deploy + rollback + drift).
 //
@@ -9,12 +10,9 @@
 // --- Cortex XDR indicators endpoints (VERIFY against live Cortex XDR) ---------
 // All are POST under /public_api/v1. The client prepends the base + /public_api/v1.
 export const IOC_ENDPOINTS = {
-  /** Upsert IOCs. Body: { request_data: [ <ioc>, … ] } (ARRAY form). VERIFY. */
-  insert: '/indicators/insert_jsons/',
-  /** Read IOCs changed since a timestamp. Body: { request_data: { ts: <epoch ms> } }. VERIFY. */
-  getChanges: '/indicators/get_changes/',
-  /** Delete IOCs. Body: { request_data: { indicators: [ <value>, … ] } }. VERIFY. */
-  delete: '/indicators/delete/',
+  insert: '/indicators/insert_jsons',
+  get: '/indicators/get',
+  delete: '/indicators/delete',
 } as const
 
 /** Accepted indicator types (VERIFY against live Cortex XDR). */
@@ -28,7 +26,7 @@ export const IOC_RELIABILITIES = new Set(['A', 'B', 'C', 'D', 'E', 'F'])
 
 /**
  * One Cortex XDR indicator, as sent to insert_jsons and (approximately) as read
- * back from get_changes. Field names are FLAGGED — VERIFY against live Cortex XDR.
+ * back from indicators/get. Field names are FLAGGED — VERIFY against live Cortex XDR.
  */
 export interface CortexIoc {
   indicator?: string
@@ -44,21 +42,42 @@ export interface CortexIoc {
 
 /** Trim + lowercase an indicator value so two that differ only in case still match. */
 export function normalizeIndicator(value: unknown): string {
-  return String(value ?? '').trim().toLowerCase()
+  return String(value ?? '')
+    .trim()
+    .toLowerCase()
 }
 
-/**
- * Cortex get_changes returns its payload on `reply`; the exact shape is FLAGGED.
- * We accept either a bare array of IOCs on `reply`, or `{ reply: { indicators: [] } }`.
- * VERIFY the real shape against live Cortex XDR.
- */
+export function indicatorFilter(values: string[]) {
+  if (!values.length || values.some((v) => !v.trim())) throw Error('A nonempty indicator filter is required')
+  return { filters: [{ field: 'indicator', operator: 'IN', value: values }] }
+}
+
 export function iocsFromReply(reply: unknown): CortexIoc[] {
-  if (Array.isArray(reply)) return reply as CortexIoc[]
-  if (reply && typeof reply === 'object') {
-    const inner = (reply as Record<string, unknown>).indicators
-    if (Array.isArray(inner)) return inner as CortexIoc[]
+  const body = reply as { objects?: unknown[]; objects_count?: number; indicators?: unknown[] }
+  const rows = Array.isArray(reply) ? reply : (body?.objects ?? body?.indicators)
+  if (
+    !Array.isArray(rows) ||
+    rows.some((r) => typeof r?.indicator !== 'string' || !r.indicator.trim()) ||
+    (body?.objects_count !== undefined && body.objects_count !== rows.length)
+  )
+    throw Error('Incomplete Cortex indicator response')
+  return rows as CortexIoc[]
+}
+
+export async function readIocs(client: CortexXdrClient, values: string[]) {
+  const wanted = [...new Set(values.map((v) => v.trim()).filter(Boolean))]
+  const live: CortexIoc[] = []
+  for (let i = 0; i < wanted.length; i += 50) {
+    const res = await client.call(IOC_ENDPOINTS.get, {
+      ...indicatorFilter(wanted.slice(i, i + 50)),
+      extended_view: true,
+    })
+    if (!res.ok) throw Error('Cortex indicator read failed (HTTP ' + res.status + ')')
+    const rows = iocsFromReply(res.reply ?? res.json)
+    if (rows.length >= 100) throw Error('Cortex indicator page may be truncated')
+    live.push(...rows)
   }
-  return []
+  return live
 }
 
 /** Find a live IOC by its (normalized) indicator value. */

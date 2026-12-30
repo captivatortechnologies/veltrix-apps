@@ -95,9 +95,16 @@ describe('Okta Policies Validate Handler', () => {
     expect(result.errors.some((e) => e.code === 'required' && e.field.includes('type'))).toBe(true)
   })
 
+  it.each(['ACCESS_POLICY', 'PROFILE_ENROLLMENT'])('supports %s without group-level scoping',async type=>{
+    const result=await validate(makeCtx([{name:'New',fields:{type,name:'Example'}}]))
+    expect(result.valid).toBe(true)
+    const scoped=await validate(makeCtx([{name:'New',fields:{type,name:'Example',groupIncludeIds:['00g123']}}]))
+    expect(scoped.valid).toBe(false)
+  })
+
   it('rejects an invalid type', async () => {
     const result = await validate(
-      makeCtx([{ name: 'sec1', fields: { type: 'ACCESS_POLICY', name: 'Corp Session' } }]),
+      makeCtx([{ name: 'sec1', fields: { type: 'IDP_DISCOVERY', name: 'Corp Session' } }]),
     )
     expect(result.valid).toBe(false)
     expect(result.errors.some((e) => e.code === 'invalid_type')).toBe(true)

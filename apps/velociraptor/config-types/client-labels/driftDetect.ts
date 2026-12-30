@@ -15,15 +15,16 @@ import { buildClient, vqlTimeoutMs, liveClientIdsForLabel, diffIds } from './_sh
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const { component, credential, connectivity, canvas, settings } = ctx
   const items = canvas.items ?? canvas.sections ?? []
+  let checkedAll = true
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   let client
   try {
     client = await buildClient(component, credential, connectivity, settings)
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   try {
@@ -33,7 +34,13 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       if (!label) continue
       const enabled = asBool(item.fields.enabled, true)
       const desired = enabled ? splitList(item.fields.clientIds) : []
-      const live = await liveClientIdsForLabel(client, label, timeoutMs)
+      let live: string[]
+      try {
+        live = await liveClientIdsForLabel(client, label, timeoutMs)
+      } catch {
+        checkedAll = false
+        continue
+      }
 
       const missing = diffIds(desired, live)
       const extra = diffIds(live, desired)
@@ -47,7 +54,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       })
     }
 
-    return { hasDrift: diffs.length > 0, diffs }
+    return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
   } finally {
     await client.close().catch(() => {})
   }

@@ -4,7 +4,7 @@ import type { CanvasSnapshot, PipelineContext, ValidationResult } from '@veltrix
 // CyberArk Platform Session Management Policy — validate + shared spec
 // extraction.
 //
-// GET/PUT /Platforms/Targets/{platformId}/PrivilegedSessionManagement/ is a
+// GET/PUT /Platforms/Targets/{platformId}/PrivilegedSessionManagement is a
 // SINGLETON PER PLATFORM (not a create/delete-able collection — every valid
 // platform has exactly one, read/write) that governs which PSM server and
 // connectors are used to broker privileged sessions for accounts on that
@@ -49,7 +49,7 @@ export interface LiveSessionPolicy {
 
 /** Each canvas item describes one platform's session-management policy. */
 export function extractSessionPolicySpecs(canvas: CanvasSnapshot): SessionPolicySpec[] {
-  return (canvas.sections ?? []).map((section) => {
+  return (canvas.items ?? canvas.sections ?? []).map((section) => {
     const fields = section.fields ?? {}
     return {
       sectionName: section.name,
@@ -93,7 +93,7 @@ export default async function validate(ctx: PipelineContext): Promise<Validation
   const errors: ValidationResult['errors'] = []
   const warnings: ValidationResult['warnings'] = []
 
-  const sections = ctx.canvas.sections
+  const sections = ctx.canvas.items ?? ctx.canvas.sections
   if (!sections || sections.length === 0) {
     errors.push({ field: 'sections', message: 'Canvas has no configuration sections', code: 'empty_canvas' })
     return { valid: false, errors, warnings }

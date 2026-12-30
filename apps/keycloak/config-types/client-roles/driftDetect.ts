@@ -15,8 +15,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, canvas, settings } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
-  if (!resolveGrant(credential)) return { hasDrift: false, diffs }
+  if (!resolveGrant(credential)) return { hasDrift: false, diffs, checked: false }
 
   const admin = buildAdminClient({ component, connectivity, connectivityProvider, credential, settings })
 
@@ -28,11 +29,12 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     let match: KeycloakClientRoleRep | null
     try {
       const client = await resolveClientByClientId(admin, clientId)
-      if (!client || !client.id) continue // best-effort: can't resolve the client, don't assert drift
+      if (!client || !client.id) { checkedAll = false; continue }
       const res = await admin.get(`/clients/${encodeURIComponent(client.id)}/roles/${encodeURIComponent(name)}`)
-      if (!res.ok) continue // best-effort: can't read (incl. 404 = absent), don't assert drift
+      if (!res.ok) { checkedAll = false; continue }
       match = parseJson<KeycloakClientRoleRep>(res.body)
     } catch {
+      checkedAll = false
       continue
     }
     if (!match) continue
@@ -50,5 +52,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

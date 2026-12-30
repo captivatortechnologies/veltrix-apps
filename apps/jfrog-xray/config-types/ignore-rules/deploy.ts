@@ -63,15 +63,14 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   const { client, host } = built
 
   const specs = extractIgnoreRuleSpecs(ctx.canvas).filter((s) => s.notes && s.itemId)
-  const priorEntries = await loadPriorEntries(ctx)
-  const priorByItem = new Map(priorEntries.filter((e) => e.itemId).map((e) => [e.itemId, e]))
-
   const entries: IgnoreRuleEntry[] = []
   let created = 0
   let replaced = 0
   let removed = 0
 
   try {
+    const priorEntries = await loadPriorEntries(ctx)
+    const priorByItem = new Map(priorEntries.filter((e) => e.itemId).map((e) => [e.itemId, e]))
     for (const spec of specs) {
       const itemId = spec.itemId as string
       const desired = buildIgnoreRuleBody(spec)
@@ -84,12 +83,22 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       }
 
       if (prior && priorStillLive) {
+        if (!prior.body) throw Error('Missing prior ignore rule')
         const delRes = await client.deleteResource(ignoreRulePath(prior.ruleId))
         if (!delRes.ok && delRes.status !== 404) {
-          throw new Error(`Failed to delete the prior ignore rule for "${spec.notes}" (${prior.ruleId}): HTTP ${delRes.status}`)
+          throw new Error(
+            `Failed to delete the prior ignore rule for "${spec.notes}" (${prior.ruleId}): HTTP ${delRes.status}`,
+          )
         }
+        const entry: IgnoreRuleEntry = {
+          itemId,
+          action: 'removed',
+          ruleId: '',
+          previous: { ruleId: prior.ruleId, body: prior.body },
+        }
+        entries.push(entry)
         const newId = await createRule(client, desired, spec.notes)
-        entries.push({ itemId, action: 'replaced', ruleId: newId, body: desired, previous: { ruleId: prior.ruleId, body: prior.body ?? desired } })
+        Object.assign(entry, { action: 'replaced', ruleId: newId, body: desired })
         replaced++
         continue
       }
@@ -107,7 +116,12 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       if (!delRes.ok && delRes.status !== 404) {
         throw new Error(`Failed to delete the removed ignore rule (${prior.ruleId}): HTTP ${delRes.status}`)
       }
-      entries.push({ itemId: prior.itemId, action: 'removed', ruleId: '', previous: { ruleId: prior.ruleId, body: prior.body } })
+      entries.push({
+        itemId: prior.itemId,
+        action: 'removed',
+        ruleId: '',
+        previous: { ruleId: prior.ruleId, body: prior.body },
+      })
       removed++
     }
 
@@ -133,12 +147,13 @@ async function loadPriorEntries(ctx: DeployContext): Promise<IgnoreRuleEntry[]> 
     const data = prev?.rollbackData as { entries?: IgnoreRuleEntry[] } | undefined
     return Array.isArray(data?.entries) ? data!.entries : []
   } catch {
-    return []
+    throw Error('Cannot read the last successful ignore-rule deployment')
   }
 }
 
 async function ruleExists(client: XrayClient, ruleId: string): Promise<boolean> {
   const res = await client.request('GET', ignoreRulePath(ruleId))
+  if (!res.ok && res.status !== 404) throw Error('Cannot confirm ignore rule (HTTP ' + res.status + ')')
   return res.ok
 }
 
@@ -155,7 +170,9 @@ async function createRule(client: XrayClient, body: IgnoreRuleBody, label: strin
   const match = parsed?.info ? /id:\s*([^\s"]+)/i.exec(parsed.info) : null
   const id = match?.[1]
   if (!id) {
-    throw new Error(`Ignore rule "${label}" was created but Xray's response did not include a recoverable id: ${res.body.slice(0, 300)}`)
+    throw new Error(
+      `Ignore rule "${label}" was created but Xray's response did not include a recoverable id: ${res.body.slice(0, 300)}`,
+    )
   }
   return id
 }

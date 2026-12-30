@@ -29,6 +29,7 @@
   },
   "files": [
     "dist",
+    "data/endpoint-evidence.json",
     "README.md",
     "CHANGELOG.md"
   ],
@@ -37,6 +38,8 @@
     "build": "npm run clean && tsc",
     "start": "node dist/index.js",
     "test": "jest",
+    "snapshot:endpoints": "node scripts/snapshot-endpoints.js",
+    "smoke:catalog": "node scripts/catalog-smoke.js",
     "smoke": "node scripts/e2e-smoke.js",
     "prepublishOnly": "npm run build && npm test",
     "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\""

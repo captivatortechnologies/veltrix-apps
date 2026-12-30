@@ -25,6 +25,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const client = buildGraphClient(cred, settings)
 
   const specs = extractServicePrincipalSpecs(ctx.deployedConfig).filter((s) => s.appId)
+  if (!specs.length) return { hasDrift: false, diffs: [], checked: false }
   const ownerMaps = await buildOwnerPrincipalNameMaps(client)
   const diffs: Diffs = []
   // Set when an object could not be read. The run then reports `checked: false`
@@ -34,7 +35,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
 
   for (const spec of specs) {
     const found = await client.getAll<LiveServicePrincipal>(findByAppIdPath(spec.appId))
-    if (!found.ok) continue // Best-effort: a read failure asserts no drift for this SP.
+    if (!found.ok) { checkedAll = false; continue }
     const live = found.items[0]
     if (!live) {
       diffs.push({ field: spec.appId, expected: 'present', actual: 'absent', severity: 'critical' })

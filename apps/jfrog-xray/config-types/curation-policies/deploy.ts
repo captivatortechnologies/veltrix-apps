@@ -1,9 +1,15 @@
 import type { DeployContext, DeployResult } from '@veltrixsecops/app-sdk'
 import { buildXrayClient, parseJson, xrayErrorMessage, type XrayClient } from '../../lib/xrayApi'
-import { buildEditablePolicy, extractCurationPolicySpecs, findPolicy, type XrayCurationPolicy } from './_shared'
+import {
+  buildEditablePolicy,
+  extractCurationPolicySpecs,
+  findPolicy,
+  type XrayCurationPolicy,
+} from './_shared'
 
 export const CURATION_POLICIES_PATH = '/api/v1/curation/policies'
-export const curationPolicyPath = (policyId: string): string => `${CURATION_POLICIES_PATH}/${encodeURIComponent(policyId)}`
+export const curationPolicyPath = (policyId: string): string =>
+  `${CURATION_POLICIES_PATH}/${encodeURIComponent(policyId)}`
 // The list endpoint paginates; 500 covers realistic curation-policy counts in one
 // page. A tenant with more would need a follow-up page — flagged in README Coverage.
 const LIST_QUERY = `${CURATION_POLICIES_PATH}?num_of_rows=500`
@@ -18,6 +24,9 @@ export interface CurationRollbackEntry {
 
 interface CurationListResponse {
   data?: XrayCurationPolicy[]
+  total_count?: number
+  total?: number
+  next?: unknown
 }
 
 /**
@@ -63,19 +72,31 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 
       if (existing) {
         const detailRes = await client.request('GET', curationPolicyPath(existing.id))
-        if (!detailRes.ok) throw new Error(`Failed to read curation policy "${spec.name}": HTTP ${detailRes.status}: ${xrayErrorMessage(detailRes)}`)
-        const prior = parseJson<XrayCurationPolicy>(detailRes.body) ?? existing
-        rollbackState.push({ name: spec.name, policyId: existing.id, existed: true, prior })
+        if (!detailRes.ok)
+          throw new Error(
+            `Failed to read curation policy "${spec.name}": HTTP ${detailRes.status}: ${xrayErrorMessage(detailRes)}`,
+          )
+        const prior = parseJson<XrayCurationPolicy>(detailRes.body)
+        if (prior?.id !== existing.id || prior.name !== existing.name)
+          throw Error('Incomplete or mismatched curation policy')
 
         const putRes = await client.request('PUT', curationPolicyPath(existing.id), desired)
-        if (!putRes.ok) throw new Error(`Failed to update curation policy "${spec.name}": HTTP ${putRes.status}: ${xrayErrorMessage(putRes)}`)
+        if (!putRes.ok)
+          throw new Error(
+            `Failed to update curation policy "${spec.name}": HTTP ${putRes.status}: ${xrayErrorMessage(putRes)}`,
+          )
+        rollbackState.push({ name: spec.name, policyId: existing.id, existed: true, prior })
       } else {
         const postRes = await client.request('POST', CURATION_POLICIES_PATH, desired)
-        if (!postRes.ok) throw new Error(`Failed to create curation policy "${spec.name}": HTTP ${postRes.status}: ${xrayErrorMessage(postRes)}`)
+        if (!postRes.ok)
+          throw new Error(
+            `Failed to create curation policy "${spec.name}": HTTP ${postRes.status}: ${xrayErrorMessage(postRes)}`,
+          )
 
         const created = parseJson<{ id?: string }>(postRes.body)
         const newId = created?.id ?? (await recoverPolicyId(client, spec.name))
-        if (!newId) throw new Error(`Curation policy "${spec.name}" was created but its id could not be recovered`)
+        if (!newId)
+          throw new Error(`Curation policy "${spec.name}" was created but its id could not be recovered`)
         rollbackState.push({ name: spec.name, policyId: newId, existed: false })
       }
       deployed.push(spec.name)
@@ -100,8 +121,21 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 /** List every curation policy (one page — see LIST_QUERY note). Throws on a transport/HTTP error. */
 export async function listCurationPolicies(client: XrayClient): Promise<XrayCurationPolicy[]> {
   const res = await client.request('GET', LIST_QUERY)
-  if (!res.ok) throw new Error(`Failed to list curation policies: HTTP ${res.status}: ${xrayErrorMessage(res)}`)
-  return parseJson<CurationListResponse>(res.body)?.data ?? []
+  if (!res.ok)
+    throw new Error(`Failed to list curation policies: HTTP ${res.status}: ${xrayErrorMessage(res)}`)
+  const page = parseJson<CurationListResponse>(res.body)
+  const rows = page?.data
+  if (
+    !page ||
+    !Array.isArray(rows) ||
+    page.next ||
+    [page.total, page.total_count].some((n) => n != null && Number(n) !== rows.length) ||
+    (rows.length >= 500 && page.total == null && page.total_count == null) ||
+    rows.some((row) => !row?.id || !row.name?.trim()) ||
+    new Set(rows.map((r) => r.name.toLowerCase())).size !== rows.length
+  )
+    throw Error('Incomplete or ambiguous curation policies')
+  return rows
 }
 
 /** Defensive fallback when a create response doesn't echo the new policy's id directly. */

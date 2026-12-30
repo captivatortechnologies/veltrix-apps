@@ -1,11 +1,8 @@
 import type { DeployContext, DeployResult } from '@veltrixsecops/app-sdk'
 import { buildOrcaClient, type OrcaClient } from '../../lib/orcaApi'
+import { dataFromEnvelope, priorServerId } from '../../lib/reconcile'
 import {
-  dataFromEnvelope,
-  priorServerId,
-  readPriorRollback,
-} from '../../lib/reconcile'
-import {
+  filterKeyOf,
   buildBusinessUnitBody,
   type BusinessUnitRollbackData,
   type BusinessUnitRollbackEntry,
@@ -15,15 +12,11 @@ import {
 /**
  * Deploy Orca business units (filters) over the REST API:
  *   read prior ids: ctx.platform.getLatestDeployment().rollbackData
- *   read (update/restore): GET  /api/filters/{id}
- *   create:                POST /api/filters        -> { data: { filter_id } }
- *   update:                PUT  /api/filters/{id}
+ *   read (update/restore): GET  /api/business_units/{id}
+ *   create:                POST /api/business_units        -> { data: { id } }
+ *   update:                PUT  /api/business_units/{id}
  *
- * Orca has no documented "list filters" endpoint, so identity is the filter id
- * this app ASSIGNS on create and PERSISTS in rollbackData — recovered on the
- * next deploy by the stable canvas item id first (so a rename updates the same
- * unit) then by name. rollbackData records the assigned id, whether the unit
- * already existed and its prior body — enough for rollback to restore or delete.
+ * Preserve the server ID for the next deployment.
  */
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {
   const built = buildOrcaClient(ctx.component.hostname, ctx.credential, ctx.settings)
@@ -33,12 +26,17 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   const { client, baseUrl } = built
 
   const items = ctx.canvas.items ?? ctx.canvas.sections ?? []
-  const previousData = await readPriorRollback<OrcaBusinessUnit>(ctx)
 
   const previous: BusinessUnitRollbackEntry[] = []
   const applied: string[] = []
 
   try {
+    const current = (ctx as { currentRollbackData?: unknown }).currentRollbackData
+    const last = current !== undefined ? { rollbackData: current }
+      : await ctx.platform.getLatestDeployment(ctx.canvas.canvasId, { status: 'SUCCEEDED' })
+    const previousData = (last?.rollbackData ?? {}) as BusinessUnitRollbackData
+    if (last && (!Array.isArray(previousData.previous) || previousData.previous.some((e) => !e.serverId)))
+      throw Error('Cannot resolve previous Orca business unit IDs')
     for (const item of items) {
       const itemId = item.id ?? ''
       const name = String(item.fields.name ?? '').trim()
@@ -50,15 +48,30 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       // Confirm the prior unit still exists (and capture its body for restore).
       const prior = knownId ? await readBusinessUnit(client, knownId) : null
 
+      if (
+        knownId &&
+        (!prior ||
+          prior.id !== knownId ||
+          !prior.name ||
+          prior.bu_type !== 'combined_filter' ||
+          !filterKeyOf(prior))
+      )
+        throw Error('Cannot safely read or represent the prior business unit scope')
       if (knownId && prior) {
-        const res = await client.request<unknown>('PUT', `/api/filters/${encodeURIComponent(knownId)}`, body)
+        const res = await client.request<unknown>(
+          'PUT',
+          `/api/business_units/${encodeURIComponent(knownId)}`,
+          body,
+        )
         if (res.error) throw new Error(`update business unit "${name}" failed: ${res.error}`)
         previous.push({ itemId, name, serverId: knownId, existed: true, prior })
       } else {
-        const res = await client.request<unknown>('POST', '/api/filters', body)
+        const res = await client.request<unknown>('POST', '/api/business_units', body)
         if (res.error) throw new Error(`create business unit "${name}" failed: ${res.error}`)
         const created = dataFromEnvelope<OrcaBusinessUnit>(res.data)
-        const newId = created?.filter_id ?? null
+        const newId = created?.id ?? null
+        if (typeof newId !== 'string' || !newId.trim())
+          throw Error('Orca did not confirm the new business unit ID. Verify the operation before retrying.')
         previous.push({ itemId, name, serverId: newId, existed: false, prior: null })
       }
       applied.push(name)
@@ -84,7 +97,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 
 /** GET one business unit by id, returning its body or null when gone / unreadable. */
 async function readBusinessUnit(client: OrcaClient, id: string): Promise<OrcaBusinessUnit | null> {
-  const res = await client.request<unknown>('GET', `/api/filters/${encodeURIComponent(id)}`)
+  const res = await client.request<unknown>('GET', `/api/business_units/${encodeURIComponent(id)}`)
   if (res.error) return null
   return dataFromEnvelope<OrcaBusinessUnit>(res.data)
 }

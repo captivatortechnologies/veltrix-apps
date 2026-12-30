@@ -3,6 +3,18 @@
 All notable changes to the CyberArk Privileged Access Manager app are documented
 here. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## 1.4.2 — 2026-12-29
+
+Resolve the canvas PlatformID to the numeric PVWA ID before reading or changing
+a session policy. Pin the target for rollback. Read and validate Vault group
+membership before changing an existing group, and capture recovery data before
+membership updates. Unavailable inventory leaves the drift check unverified.
+
+## 1.4.1 — 2026-12-29
+
+Aligned PVWA authentication and collection paths with CyberArk's published scripts.
+Session requests reject redirects. Incomplete account or safe pages fail the read.
+
 ## 1.4.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

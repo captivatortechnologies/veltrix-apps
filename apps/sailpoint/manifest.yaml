@@ -1,6 +1,6 @@
 id: sailpoint
 name: SailPoint
-version: "0.7.0"
+version: "0.8.0"
 vendor: Veltrix
 description: >
   Manage SailPoint Identity Security Cloud (ISC, formerly IdentityNow)
@@ -609,7 +609,7 @@ pipeline:
 
     - id: correlation-configs
       name: Correlation Configs
-      description: ISC account correlation configs (name-keyed; id stored for rename-safety; full-replace PUT; correlation attribute assignments)
+      description: Replace an existing source’s correlation assignments using the SailPoint v2026 API.
       canvasTemplate: config-types/correlation-configs/canvas.yaml
       defaultConfig: config-types/correlation-configs/defaults.yaml
       handlers:

@@ -77,13 +77,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
         excludeActorLogins,
       })
     }
-  } catch (error) {
-    diffs.push({
-      field: 'cortex-xsoar',
-      expected: 'reachable',
-      actual: `unreachable: ${error instanceof Error ? error.message : 'unknown'}`,
-      severity: 'critical',
-    })
+  } catch {
+    // An unavailable inventory cannot establish configuration drift.
+    return { checked: false, hasDrift: false, diffs: [] }
   }
 
   return { hasDrift: diffs.length > 0, diffs }

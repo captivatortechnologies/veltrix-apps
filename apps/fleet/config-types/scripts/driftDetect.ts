@@ -12,9 +12,10 @@ import { toTeamId, toFilename, findScriptByFilename, downloadScriptContent } fro
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const { component, credential, connectivity, connectivityProvider, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
+  let incomplete = false
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildFleetUrl(component, connectivity, connectivityProvider)
   const headers = buildAuthHeader(credential)
@@ -27,19 +28,25 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     const filename = toFilename(name, item.fields.scriptType)
     const expectedContent = String(item.fields.scriptContent ?? '')
 
-    const live = await findScriptByFilename(base, headers, teamId, filename)
+    let live
+    try {
+      live = await findScriptByFilename(base, headers, teamId, filename, true)
+    } catch {
+      incomplete = true
+      continue
+    }
     if (!live) {
       diffs.push({ field: `${filename}`, expected: 'present', actual: 'missing', severity: 'warning' })
       continue
     }
 
     const liveContent = await downloadScriptContent(base, headers, live.id)
-    if (liveContent === null) continue // best-effort: skip a script we can't download
+    if (liveContent === null) { incomplete = true; continue }
 
     if (liveContent !== expectedContent) {
       diffs.push({ field: `${filename}.content`, expected: expectedContent, actual: liveContent, severity: 'warning' })
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

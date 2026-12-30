@@ -23,7 +23,7 @@ export default async function healthCheck(ctx: HealthCheckContext): Promise<Heal
   const client = buildQRadarClient(cred, settings)
   const start = Date.now()
   // Listing the reference-data sets confirms the token + Version header + role.
-  const resp = await client.request('GET', '/reference_data/sets', { range: 'items=0-0' })
+  const resp = await client.request('GET', client.setEndpoint, { range: 'items=0-0' })
   const latencyMs = Date.now() - start
   const passed = resp.ok
 

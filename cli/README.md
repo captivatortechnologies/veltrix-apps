@@ -55,6 +55,8 @@ Sandboxes let you run your work-in-progress app inside your own tenant on the ho
 veltrix sandbox create crowdstrike-dev --app crowdstrike-edr   # one sandbox per app-under-development
 veltrix sandbox list                                           # name, app, status, files, size, last sync, expiry
 veltrix sandbox delete crowdstrike-dev                         # confirms first; --yes to skip
+veltrix sandbox targets crowdstrike-dev                      # list compatible test components
+veltrix sandbox run crowdstrike-dev detections healthCheck --target <component-id>
 veltrix sandbox run crowdstrike-dev detections validate       # one-shot handler run in the sandbox
 ```
 
@@ -89,6 +91,7 @@ Watching for changes… (Ctrl+C to stop)
 Flags:
 
 - `--create` — create the sandbox first if it doesn't exist
+- `--target <component-id>` selects a sandbox component for health or drift checks. Required when multiple targets match.
 - `--run <configTypeId>:<handler>` — invoke a pipeline handler after each successful sync and pretty-print the result + captured logs (on platforms without the sandbox runner yet, the CLI says so and keeps syncing)
 - `--logs` — stream live sandbox events over WebSocket when the platform supports it (falls back to sync-response output otherwise)
 - `--no-pull` — disable reverse sync; run the classic one-way (local → sandbox) watcher

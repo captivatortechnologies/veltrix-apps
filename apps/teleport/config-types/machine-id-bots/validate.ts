@@ -1,3 +1,4 @@
+import { keyValueEntries } from '../../lib/keyValue'
 import type { CanvasSnapshot, PipelineContext, ValidationResult } from '@veltrixsecops/app-sdk'
 
 export const BOT_NAME_PATTERN = /^[A-Za-z0-9._-]+$/
@@ -42,9 +43,8 @@ export interface BotSpec {
 
 /** Split a `keyvalue` field's `{name: "v1,v2"}` shape into `[{name, values: [...]}]`. */
 export function traitsFromKeyValue(raw: unknown): BotTrait[] {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return []
   const traits: BotTrait[] = []
-  for (const [name, rawValue] of Object.entries(raw as Record<string, unknown>)) {
+  for (const [name, rawValue] of keyValueEntries(raw)) {
     if (!name.trim()) continue
     const values =
       typeof rawValue === 'string'

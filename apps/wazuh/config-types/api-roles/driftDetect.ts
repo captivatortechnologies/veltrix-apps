@@ -34,7 +34,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   let baseUrl: string
   let auth: Record<string, string>
@@ -43,7 +43,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     baseUrl = resolved.baseUrl
     auth = bearerHeader(resolved.token)
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   let roles: WazuhRole[]
@@ -54,7 +54,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     policiesById = new Map((await listAffectedItems<WazuhNamedResource>(baseUrl, auth, '/security/policies')).map((p) => [p.id, p.name]))
     rulesById = new Map((await listAffectedItems<WazuhNamedResource>(baseUrl, auth, '/security/rules')).map((r) => [r.id, r.name]))
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
   const rolesByName = new Map(roles.map((r) => [r.name, r]))
 

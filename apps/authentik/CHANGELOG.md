@@ -3,6 +3,10 @@
 All notable changes to the authentik app are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.5.1 — 2026-12-29
+
+- Send an explicit UTF-8 content length for JSON writes through the authentik gateway.
+
 ## 0.5.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

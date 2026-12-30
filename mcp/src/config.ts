@@ -18,7 +18,8 @@ Options:
 
 Environment:
   VELTRIX_API_URL             Veltrix API base URL (default ${DEFAULT_API_URL})
-  VELTRIX_API_KEY             Role-bound API key (${API_KEY_PREFIX}...). Required for stdio;
+  VELTRIX_EDITION             main (default) or community for unprefixed API keys
+  VELTRIX_API_KEY             Role-bound API key. Required for stdio;
                               optional server-side fallback for --http
   VELTRIX_MCP_PORT            Same as --port
   VELTRIX_MCP_HOST            Same as --host
@@ -29,7 +30,10 @@ Environment:
 
 export type CliCommand = 'serve' | 'help' | 'version';
 
+export type VeltrixEdition = 'main' | 'community';
+
 export interface VeltrixMcpConfig {
+  edition: VeltrixEdition;
   command: CliCommand;
   http: boolean;
   /** Base URL of the Veltrix API (no trailing slash). */
@@ -64,7 +68,14 @@ function parseList(raw: string | undefined): string[] | undefined {
   return items.length > 0 ? items : undefined;
 }
 
-export function isVeltrixApiKey(value: string | undefined): value is string {
+export function isVeltrixApiKey(value: string | undefined, edition: VeltrixEdition = 'main'): value is string {
+  if (edition === 'community') {
+    // Node decodes noncanonical base64url as well. Require an exact round trip,
+    // including the zero padding bits of the final unpadded character.
+    if (!value || !/^[A-Za-z0-9_-]{43}$/.test(value)) return false;
+    const decoded = Buffer.from(value, 'base64url');
+    return decoded.length === 32 && decoded.toString('base64url') === value;
+  }
   return typeof value === 'string' && value.startsWith(API_KEY_PREFIX) && value.length > API_KEY_PREFIX.length;
 }
 
@@ -85,7 +96,10 @@ export function loadConfig(
     DEFAULT_HTTP_PORT;
   if (httpPort > 65535) throw new Error(`Invalid MCP HTTP port: ${httpPort}`);
 
+  const edition = env.VELTRIX_EDITION ?? 'main';
+  if (edition !== 'main' && edition !== 'community') throw new Error('VELTRIX_EDITION must be main or community.');
   return {
+    edition,
     command,
     http: argv.includes('--http'),
     apiUrl: (env.VELTRIX_API_URL ?? DEFAULT_API_URL).replace(/\/+$/, ''),

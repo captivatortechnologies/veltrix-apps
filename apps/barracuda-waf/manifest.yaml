@@ -1,6 +1,6 @@
 id: barracuda-waf
 name: Barracuda WAF-as-a-Service
-version: "0.2.0"
+version: "0.2.1"
 vendor: Veltrix
 description: >
   Manage Barracuda WAF-as-a-Service (Web Application Firewall) security
@@ -264,7 +264,7 @@ hooks:
   onInstall: hooks/onInstall
   onUninstall: hooks/onUninstall
 
-# Connection-level connectivity test: logs in (POST /api_login/) to verify the
+# Connection-level connectivity test: logs in (POST /api_login) to verify the
 # admin credentials, then — when a component hostname is set — verifies that
 # Application exists (GET /applications/{appName}/basic_security/).
 connectivity:

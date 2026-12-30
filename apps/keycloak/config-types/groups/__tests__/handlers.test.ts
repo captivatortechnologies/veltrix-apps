@@ -89,9 +89,9 @@ test('groups deploy creates a group, re-reads its id, then maps the declared rea
     assert.deepEqual(
       vendor.map((c) => `${c.method} ${adminPath(c)}`),
       [
-        'GET /groups?search=platform-team',
+        'GET /groups?search=platform-team&briefRepresentation=false',
         'POST /groups',
-        'GET /groups?search=platform-team',
+        'GET /groups?search=platform-team&briefRepresentation=false',
         'GET /groups/group-uuid/role-mappings/realm',
         'GET /roles/app-admin',
         'POST /groups/group-uuid/role-mappings/realm',
@@ -110,8 +110,8 @@ test('groups deploy reconciles role mappings authoritatively, removing what is n
   const { calls, restore } = recordKeycloak([
     TOKEN,
     ok([liveGroup()]),
-    noContent(), // group body updated
     ok([{ id: 'role-uuid-old', name: 'legacy-role' }]), // current mappings
+    noContent(), // group body updated
     ADMIN_ROLE, // resolve the newly declared role
     noContent(), // add
     noContent(), // remove
@@ -130,11 +130,14 @@ test('groups deploy reconciles role mappings authoritatively, removing what is n
 })
 
 test('groups deploy fails loudly when a declared realm role does not exist', async () => {
-  const { restore } = recordKeycloak([TOKEN, ok([liveGroup()]), noContent(), NO_ROLE_MAPPINGS, notFound()])
+  const { restore } = recordKeycloak([TOKEN, ok([liveGroup()]), NO_ROLE_MAPPINGS, noContent(), notFound()])
   try {
     const result = await deploy(deployContext([item('team', PLATFORM_TEAM)]))
 
     assert.equal(result.success, false)
+    assert.deepEqual(result.rollbackData, {
+      previous: [{ name: 'platform-team', id: 'group-uuid', group: liveGroup(), priorRealmRoles: [] }],
+    })
     assert.match(String(result.message), /realm role "app-admin" not found/)
   } finally {
     restore()
@@ -145,8 +148,8 @@ test('groups deploy records the LIVE prior group and its prior role mappings for
   const { restore } = recordKeycloak([
     TOKEN,
     ok([liveGroup({ attributes: { costCentre: ['CC-0001'] } })]),
-    noContent(),
     ok([{ id: 'role-uuid-old', name: 'legacy-role' }]),
+    noContent(),
     ADMIN_ROLE,
     noContent(),
     noContent(),
@@ -205,7 +208,7 @@ test('groups deploy skips an item with a blank name without calling Keycloak', a
 })
 
 test('groups deploy never puts the admin token in its result', async () => {
-  const { restore } = recordKeycloak([TOKEN, ok([liveGroup()]), noContent(), NO_ROLE_MAPPINGS, ADMIN_ROLE, noContent()])
+  const { restore } = recordKeycloak([TOKEN, ok([liveGroup()]), NO_ROLE_MAPPINGS, noContent(), ADMIN_ROLE, noContent()])
   try {
     const result = await deploy(deployContext([item('team', PLATFORM_TEAM)]))
     assert.equal(leaksToken(result), false)
@@ -425,3 +428,27 @@ test('groups driftDetect skips a group it cannot match rather than asserting fal
 
 describeHealthCheckContract('groups', healthCheck)
 describeGetStatusContract('groups', getStatus, 'keycloak-groups')
+
+test('groups deploy stops before writing if group or role state is unavailable', async () => {
+  for (const responses of [[kcError(503, 'down')], [ok([liveGroup()]), kcError(403, 'denied')]]) {
+    const { calls, restore } = recordKeycloak([TOKEN, ...responses])
+    try {
+      const result = await deploy(deployContext([item('team', PLATFORM_TEAM)]))
+      assert.equal(result.success, false)
+      assert.equal(writeCalls(calls).length, 0)
+    } finally {
+      restore()
+    }
+  }
+})
+
+test('groups marks role comparison unverified on read failure', async () => {
+  const { restore } = recordKeycloak([TOKEN, ok([liveGroup()]), kcError(503, 'unavailable')])
+  try {
+    const result = await driftDetect(driftContext([item('team', PLATFORM_TEAM)]))
+    assert.equal(result.checked, false)
+    assert.equal(result.hasDrift, false)
+  } finally {
+    restore()
+  }
+})

@@ -40,7 +40,7 @@ item:
           required: true
           validation:
             maxLength: 2000
-          helpText: "Git URL or Pack registry reference to install from, e.g. https://github.com/org/packs/apache."
+          helpText: "Use a Pack registry reference or a Git source such as git+https://github.com/org/repository."
 
         - key: "spec"
           label: "Version Spec"
@@ -63,7 +63,7 @@ item:
           fieldType: "checkbox"
           required: false
           defaultValue: false
-          helpText: "Install the Pack disabled."
+          helpText: "Request a disabled install. Verify the result in Cribl if the API omits this flag."
 
     - name: "Metadata"
       icon: "info"
@@ -97,4 +97,4 @@ item:
           fieldType: "checkbox"
           required: false
           defaultValue: false
-          helpText: "Allow this Pack to define custom Functions. Cannot be changed after install."
+          helpText: "Allow this Pack to define custom Functions at install time. Verify the setting in Cribl after installation."

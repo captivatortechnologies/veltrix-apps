@@ -26,7 +26,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
 
   const token = resolveAcsToken(ctx.credential)
   if (!token) {
-    return { hasDrift: false, diffs: [] }
+    return { hasDrift: false, diffs: [], checked: false }
   }
 
   const settings = readAcsSettings(ctx.settings)

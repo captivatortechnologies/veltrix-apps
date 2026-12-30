@@ -197,7 +197,10 @@ export class PanoramaClient {
       headers: { 'X-PAN-KEY': this.apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
     })
-    return restOutcome(res)
+    const outcome = restOutcome(res)
+    if (method === 'GET' || !outcome.ok || res.status === 204) return outcome
+    const status = parseJson<Record<string, unknown>>(res.body).value?.['@status'] ?? extractXmlTag(res.body, 'response', true)
+    return { ...outcome, ok: typeof status === 'string' && status.toLowerCase() === 'success' }
   }
 
   /** GET every object of a resource type at the configured location. */
@@ -256,11 +259,13 @@ export class PanoramaClient {
     if (status && /error/i.test(status)) {
       throw new Error(`Commit rejected: ${panoramaXmlErrorMessage(res)}`)
     }
+    if (status?.toLowerCase() !== 'success') throw new Error('Unconfirmed Panorama commit response')
     if (/no changes to commit|no edits/i.test(res.body)) {
       return { jobId: null, noChanges: true }
     }
     const jobId = extractXmlTag(res.body, 'job')
-    return { jobId, noChanges: jobId === null }
+    if (!jobId || !/^\d+$/.test(jobId)) throw new Error('Commit response did not include a valid job ID')
+    return { jobId, noChanges: false }
   }
 
   /**
@@ -276,12 +281,15 @@ export class PanoramaClient {
       if (res.ok) {
         // The job block nests its own <result>OK</result> inside the response's
         // <result> wrapper — scope extraction to the <job> block to read them.
-        const jobBlock = extractXmlTag(res.body, 'job') ?? res.body
+        const jobBlock = extractXmlTag(res.body, 'job')
+        if (extractXmlTag(res.body, 'response', true)?.toLowerCase() !== 'success' || !jobBlock || extractXmlTag(jobBlock, 'id') !== jobId) {
+          return {finished: false, ok: false, detail: 'could not be verified'}
+        }
         const jobStatus = extractXmlTag(jobBlock, 'status')
         const jobResult = extractXmlTag(jobBlock, 'result')
         last = jobResult || jobStatus || last
         if (jobStatus && jobStatus.toUpperCase() === 'FIN') {
-          const ok = !jobResult || jobResult.toUpperCase() === 'OK'
+          const ok = jobResult?.toUpperCase() === 'OK'
           return { finished: true, ok, detail: jobResult || 'FIN' }
         }
       }
@@ -434,6 +442,9 @@ export async function upsertObjects(
   rollback: DeployedObject[],
   deployed: string[],
 ): Promise<void> {
+  if (!specs.length) return
+  const names = new Set(specs.map(spec => spec.name.trim().toLowerCase()))
+  if (names.has('') || names.size !== specs.length) throw new Error('Missing or duplicate Panorama object name')
   const listed = await client.list(resourcePath)
   if (!listed.ok) {
     throw new Error(`Failed to list existing objects at ${resourcePath}: ${panoramaErrorMessage({ status: listed.status, ok: false, body: listed.body })}`)
@@ -527,11 +538,23 @@ export interface EntriesParseResult {
  * entries. `entry` may be a single object (count 1) or an array; both normalize.
  */
 export function parseEntries(body: string): EntriesParseResult {
-  const parsed = parseJson<{ result?: { entry?: PanoramaEntry | PanoramaEntry[] } }>(body)
+  type Collection = { entry?: PanoramaEntry | PanoramaEntry[]; '@count'?: unknown; '@total-count'?: unknown }
+  const parsed = parseJson<{ result?: Collection }>(body)
   if (parsed.error) return { value: null, error: parsed.error }
-  const entry = parsed.value?.result?.entry
-  if (entry === undefined || entry === null) return { value: [], error: null }
-  return { value: Array.isArray(entry) ? entry : [entry], error: null }
+  const result = parsed.value?.result
+  const invalid = { value: null, error: 'Incomplete or ambiguous Panorama collection' }
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return invalid
+  const counts = [result['@count'], result['@total-count']].filter(n => n !== undefined)
+  if (result.entry == null && !counts.length) return invalid
+  const entries = result.entry == null ? [] : Array.isArray(result.entry) ? result.entry : [result.entry]
+  if (counts.some(n => n !== entries.length && n !== String(entries.length))) return invalid
+  const names = new Set<string>()
+  for (const row of entries) {
+    const name = row?.['@name']
+    if (typeof name !== 'string' || !name.trim() || names.has(name.trim().toLowerCase())) return invalid
+    names.add(name.trim().toLowerCase())
+  }
+  return { value: entries, error: null }
 }
 
 /** Parse result for a JSON body. Both fields always present. */

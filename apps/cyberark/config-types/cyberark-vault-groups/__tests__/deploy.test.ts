@@ -62,10 +62,10 @@ describe('CyberArk Vault Groups Deploy Handler', () => {
       const result = await deploy(deployContext([GROUP]))
 
       const calls = vendorCalls(fake.calls)
-      expect(calls[0].url).toBe(`${API_URL}/UserGroups/`)
+      expect(calls[0].url).toBe(`${API_URL}/UserGroups`)
 
       expect(calls[1].method).toBe('POST')
-      expect(calls[1].url).toBe(`${API_URL}/UserGroups/`)
+      expect(calls[1].url).toBe(`${API_URL}/UserGroups`)
       expect(bodyOf(calls[1])).toEqual({
         groupName: 'Vault Admins',
         description: 'privileged vault administrators',
@@ -97,8 +97,8 @@ describe('CyberArk Vault Groups Deploy Handler', () => {
     const fake = recordFetch([
       LOGON,
       collection([LIVE_GROUP]),
-      ok(),
       ok({ id: 7, members: [{ username: 'bob', memberType: 'vault' }] }),
+      ok(),
       created(),
       ok(),
     ])
@@ -106,14 +106,15 @@ describe('CyberArk Vault Groups Deploy Handler', () => {
       const result = await deploy(deployContext([GROUP]))
 
       const calls = vendorCalls(fake.calls)
-      expect(calls[1].method).toBe('PUT')
-      expect(calls[1].url).toBe(`${API_URL}/UserGroups/7`)
+      expect(calls[1].method).toBe('GET')
+      expect(calls[2].method).toBe('PUT')
+      expect(calls[2].url).toBe(`${API_URL}/UserGroups/7`)
 
       expect(calls[3].method).toBe('POST')
       expect(bodyOf(calls[3])).toEqual({ memberId: 'alice', memberType: 'vault' })
 
       expect(calls[4].method).toBe('DELETE')
-      expect(calls[4].url).toBe(`${API_URL}/UserGroups/7/members/bob`)
+      expect(calls[4].url).toBe(`${API_URL}/UserGroups/7/Members/bob`)
 
       expect(result.success).toBe(true)
       const rollbackData = result.rollbackData as {
@@ -205,4 +206,25 @@ describe('CyberArk Vault Groups Deploy Handler', () => {
       fake.restore()
     }
   })
+})
+
+it('does not change group properties or membership after a rejected or ambiguous read',async()=>{
+  for (const response of [pvwaError(403,'Denied'),ok({id:7}),ok({id:8,members:[]}),ok({id:7,members:[{}]}),ok({id:7,members:[],nextLink:'/more'})]){
+    const fake=recordFetch([LOGON,collection([LIVE_GROUP]),response])
+    try{
+      expect((await deploy(deployContext([GROUP]))).success).toBe(false)
+      expect(vendorCalls(fake.calls).every(c=>c.method==='GET')).toBe(true)
+    }finally{fake.restore()}
+  }
+})
+
+it('retains a created group for rollback if its membership cannot be read',async()=>{
+  const fake=recordFetch([LOGON,collection([]),created({id:7}),pvwaError(403,'Denied')])
+  try{
+    const result=await deploy(deployContext([GROUP]))
+    expect(result.success).toBe(false)
+    const data=result.rollbackData as {previousState:{id:string,existed:boolean}[]}
+    expect(data.previousState[0].id).toBe('7')
+    expect(data.previousState[0].existed).toBe(false)
+  }finally{fake.restore()}
 })

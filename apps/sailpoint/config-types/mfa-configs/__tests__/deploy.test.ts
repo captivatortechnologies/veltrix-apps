@@ -172,7 +172,7 @@ test('mfa-configs deploy: disables a method it enabled that the canvas no longer
     assert.equal(result.success, true, result.message)
     const deletes = callsWithMethod(calls, 'DELETE')
     assert.equal(deletes.length, 1)
-    assert.equal(pathOf(deletes[0]), '/v3/mfa/duo-web/config/delete')
+    assert.equal(pathOf(deletes[0]), '/v3/mfa/duo-web/delete')
   } finally {
     restore()
   }

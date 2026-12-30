@@ -1,7 +1,7 @@
 import type { DeployContext, DeployResult } from '@veltrixsecops/app-sdk'
 import { buildAdminClient, parseJson, MISSING_CREDENTIAL_MESSAGE, resolveGrant } from '../../lib/keycloakApi'
 import { readString, readStringArray } from '../../lib/fields'
-import { buildGroupRep, findGroupByName, reconcileRealmRoles, type KeycloakGroupRep } from './_shared'
+import { buildGroupRep, fetchGroupRealmRoles, findGroupByName, reconcileRealmRoles, type KeycloakGroupRep } from './_shared'
 
 /**
  * Deploy Keycloak top-level groups over the Admin REST API:
@@ -24,14 +24,17 @@ interface PreviousEntry {
   priorRealmRoles: string[]
 }
 
-/** Fetch the live top-level group for a name (or null), best-effort. */
+/** Fetch the live top-level group for a name (or null if absent). */
 async function fetchByName(
   admin: ReturnType<typeof buildAdminClient>,
   name: string,
 ): Promise<KeycloakGroupRep | null> {
-  const res = await admin.get(`/groups?search=${encodeURIComponent(name)}`)
-  if (!res.ok) return null
-  const list = parseJson<KeycloakGroupRep[]>(res.body) ?? []
+  const res = await admin.get(`/groups?search=${encodeURIComponent(name)}&briefRepresentation=false`)
+  if (!res.ok) throw new Error(`Read groups failed (HTTP ${res.status})`)
+  const list = parseJson<KeycloakGroupRep[]>(res.body)
+  if (!Array.isArray(list) || list.some(group => !group?.id || !group.name)) {
+    throw new Error('Incomplete group lookup response')
+  }
   return findGroupByName(list, name)
 }
 
@@ -56,6 +59,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 
       const existing = await fetchByName(admin, name)
 
+      const roles = existing?.id ? await fetchGroupRealmRoles(admin, existing.id) : undefined
       let groupId: string | null
       if (existing && existing.id) {
         const rep = buildGroupRep(item.fields, existing)
@@ -72,13 +76,10 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         groupId = created?.id ?? null
       }
 
-      let priorRealmRoles: string[] = []
-      if (groupId) {
-        const reconciled = await reconcileRealmRoles(admin, groupId, desiredRoles)
-        priorRealmRoles = reconciled.priorNames
-      }
-
-      previous.push({ name, id: groupId, group: existing ?? null, priorRealmRoles })
+      if (!groupId) throw new Error(`Created ${name} but could not verify its ID. Check the group in Keycloak.`)
+      // Capture undo data immediately after the body write. Role changes can fail partway through.
+      previous.push({ name, id: groupId, group: existing, priorRealmRoles: roles?.map(r => String(r.name)) ?? [] })
+      await reconcileRealmRoles(admin, groupId, desiredRoles, roles)
       applied.push(name)
     }
 

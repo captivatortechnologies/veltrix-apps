@@ -15,6 +15,7 @@ import { extractAccountGroupSpecs, groupKey, parseMembers, type LiveAccountGroup
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const diffs: DriftDiff[] = []
+  let checkedAll = true
 
   const built = buildCyberArkClient(ctx.component.hostname, ctx.credential, ctx.settings)
   if ('error' in built) {
@@ -31,7 +32,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     for (const spec of specs) {
       const label = `${spec.groupName} @ ${spec.safeName}`
       const safeLower = spec.safeName.toLowerCase()
-      if (!bySafe.has(safeLower)) bySafe.set(safeLower, await mapGroupsBySafe(client, spec.safeName))
+      if (!bySafe.has(safeLower)) bySafe.set(safeLower, await mapGroupsBySafe(client, spec.safeName, true))
       const found = bySafe.get(safeLower)?.get(spec.groupName.toLowerCase())
 
       if (!found) {
@@ -48,9 +49,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
         })
       }
 
-      if (found.GroupID === undefined) continue
+      if (found.GroupID === undefined) { checkedAll = false; continue }
       const groupId = String(found.GroupID)
-      const liveIds = new Set(await listGroupMemberIds(client, groupId))
+      const liveIds = new Set(await listGroupMemberIds(client, groupId, true))
       const members = parseMembers(spec.membersJson).value ?? []
       for (const member of members) {
         const account = await findAccount(client, { name: member.accountName, safeName: member.safeName })
@@ -61,6 +62,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       }
     }
   } catch (error) {
+    checkedAll = false
     diffs.push({
       field: 'cyberark',
       expected: 'reachable',
@@ -70,5 +72,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   }
 
   await client.logoff()
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(checkedAll ? {} : { checked: false }) }
 }

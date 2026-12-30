@@ -145,3 +145,39 @@ describe('closeGracefully', () => {
     await expect(fetch(`${baseUrl}/healthz`)).rejects.toThrow();
   });
 });
+
+describe('Community HTTP key format', () => {
+  const key = Buffer.alloc(32, 251).toString('base64url');
+
+  it('advertises Community pipeline behavior to HTTP clients', async () => {
+    const { server, baseUrl } = await listen({ apiUrl: 'http://localhost:8731', edition: 'community' });
+    try {
+      const response = await fetch(baseUrl + '/mcp', {
+        method: 'POST', headers: { ...MCP_HEADERS, authorization: 'Bearer ' + key },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }),
+      });
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain('Community has no promotion flow');
+    } finally {
+      await close(server);
+    }
+  });
+
+  it.each([
+    { edition: 'community' as const, supplied: key, expected: 200 },
+    { edition: 'community' as const, supplied: 'A'.repeat(42) + 'B', expected: 401 },
+    { edition: 'community' as const, supplied: 'vltx_test', expected: 401 },
+    { edition: undefined, supplied: key, expected: 401 },
+  ])('checks the edition before initialization %#', async ({ edition, supplied, expected }) => {
+    const { server, baseUrl } = await listen({ apiUrl: 'http://localhost:8731', edition });
+    try {
+      const response = await fetch(baseUrl + '/mcp', {
+        method: 'POST', headers: { ...MCP_HEADERS, authorization: 'Bearer ' + supplied }, body: INITIALIZE,
+      });
+      expect(response.status).toBe(expected);
+      expect(await response.text()).not.toContain(supplied);
+    } finally {
+      await close(server);
+    }
+  });
+});

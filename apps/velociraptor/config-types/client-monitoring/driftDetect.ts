@@ -23,20 +23,20 @@ function sameSet(a: string[], b: string[]): boolean {
  * effort — an unreadable config asserts no drift rather than false positives.
  * Read-only: SELECT get_client_monitoring().
  *
- * VERIFY against a live Velociraptor server: get_client_monitoring() value shape.
+ * Tested against Velociraptor 0.77.6.
  */
 export default async function driftDetect(ctx: DriftContext): Promise<DriftResult> {
   const { component, credential, connectivity, canvas, settings } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   let client
   try {
     client = await buildClient(component, credential, connectivity, settings)
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   try {
@@ -44,9 +44,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     try {
       live = readClientMonitoring(await client.runVQL(GET_CLIENT_MONITORING_VQL, { timeoutMs: vqlTimeoutMs(settings) }))
     } catch {
-      return { hasDrift: false, diffs }
+      return { hasDrift: false, diffs, checked: false }
     }
 
+    if (!live) return { hasDrift: false, diffs, checked: false }
     for (const item of items) {
       const label = String(item.fields.label ?? '').trim() || ALL_CLIENTS_LABEL
       const enabled = asBool(item.fields.enabled, true)

@@ -144,9 +144,7 @@ export function parseJsonObject(raw: unknown, label = 'conf'): ParsedJson<Record
 
 /**
  * Health = Cribl authenticates the connection credential and answers on its REST
- * API. Obtains a Bearer (on-prem login or Cloud token), then GET /api/v1/system/info.
- * A response below 500 counts as reachable. Verify /api/v1/system/info against a
- * live Cribl.
+ * API. Require a successful response with instance data.
  */
 export async function criblHealthCheck(ctx: HealthCheckContext): Promise<HealthCheckResult> {
   const { component, credential, connectivity, connectivityProvider, settings } = ctx
@@ -161,8 +159,9 @@ export async function criblHealthCheck(ctx: HealthCheckContext): Promise<HealthC
   const started = Date.now()
   try {
     const headers = await criblConnect(base, credential, 8000)
-    const res = await criblRequest(`${apiRoot(base)}/system/info`, { headers, timeoutMs: 8000 })
-    const passed = res.status > 0 && res.status < 500
+    const res = await criblRequest(`${apiRoot(base)}/system/instance`, { headers, timeoutMs: 8000 })
+    // The public /health route also works without a valid credential.
+      const passed = res.ok && itemsFromList(JSON.parse(res.body)).length > 0
     checks.push({
       name: 'cribl_reachable',
       passed,

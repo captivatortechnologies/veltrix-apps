@@ -20,13 +20,15 @@ const POLICY = item('Policy 1', {
   psm_connectors: { 'PSM-RDP': 'true', 'PSM-SSH': 'false' },
 })
 
-const POLICY_URL = `${API_URL}/Platforms/Targets/WinServerLocal/PrivilegedSessionManagement/`
+const POLICY_URL = `${API_URL}/Platforms/Targets/81/PrivilegedSessionManagement`
 
 const LIVE_POLICY = ok({
   PSMServerId: 'PSMServer_OLD',
   PSMServerName: 'Legacy PSM',
   PSMConnectors: [{ PSMConnectorID: 'PSM-RDP', Enabled: false }],
 })
+
+const PLATFORMS = ok({ Platforms: [{ID: 81, PlatformID:'WinServerLocal'}, {ID: 105, PlatformID:'UnixSSH'}], Total:2 })
 
 describe('CyberArk Platform Session Policy Deploy Handler', () => {
   it('refuses without a credential instead of calling PVWA', async () => {
@@ -43,7 +45,7 @@ describe('CyberArk Platform Session Policy Deploy Handler', () => {
   })
 
   it('logs on before the first resource call and sends the raw session token', async () => {
-    const fake = recordFetch([LOGON, LIVE_POLICY, ok()])
+    const fake = recordFetch([LOGON, PLATFORMS, LIVE_POLICY, ok()])
     try {
       await deploy(deployContext([POLICY]))
 
@@ -56,11 +58,12 @@ describe('CyberArk Platform Session Policy Deploy Handler', () => {
   })
 
   it('reads the current policy before replacing it, and captures it for rollback', async () => {
-    const fake = recordFetch([LOGON, LIVE_POLICY, ok()])
+    const fake = recordFetch([LOGON, PLATFORMS, LIVE_POLICY, ok()])
     try {
       const result = await deploy(deployContext([POLICY]))
 
-      const calls = vendorCalls(fake.calls)
+      const [lookup,...calls] = vendorCalls(fake.calls)
+      expect(lookup.url).toBe(API_URL + '/Platforms/Targets')
       expect(calls[0].method).toBe('GET')
       expect(calls[0].url).toBe(POLICY_URL)
 
@@ -77,8 +80,9 @@ describe('CyberArk Platform Session Policy Deploy Handler', () => {
 
       expect(result.success).toBe(true)
       const rollbackData = result.rollbackData as {
-        previousState: Array<{ platformId: string; prior: { PSMServerId?: string } }>
+        previousState: Array<{ platformId: string; targetId: string; prior: { PSMServerId?: string } }>
       }
+      expect(rollbackData.previousState[0].targetId).toBe('81')
       expect(rollbackData.previousState[0].platformId).toBe('WinServerLocal')
       expect(rollbackData.previousState[0].prior.PSMServerId).toBe('PSMServer_OLD')
     } finally {
@@ -87,13 +91,13 @@ describe('CyberArk Platform Session Policy Deploy Handler', () => {
   })
 
   it('omits PSMConnectors entirely when none are declared, rather than wiping them', async () => {
-    const fake = recordFetch([LOGON, LIVE_POLICY, ok()])
+    const fake = recordFetch([LOGON, PLATFORMS, LIVE_POLICY, ok()])
     try {
       await deploy(
         deployContext([item('Policy 1', { platform_id: 'WinServerLocal', psm_server_id: 'PSMServer_01' })]),
       )
 
-      const body = bodyOf(vendorCalls(fake.calls)[1]) as Record<string, unknown>
+      const body = bodyOf(vendorCalls(fake.calls)[2]) as Record<string, unknown>
       expect(body).toEqual({ PSMServerId: 'PSMServer_01' })
       expect(body.PSMConnectors).toBeUndefined()
     } finally {
@@ -102,7 +106,7 @@ describe('CyberArk Platform Session Policy Deploy Handler', () => {
   })
 
   it('reports failure rather than throwing when the platform has no policy to read', async () => {
-    const fake = recordFetch([LOGON, pvwaError(404, 'Platform WinServerLocal was not found')])
+    const fake = recordFetch([LOGON, PLATFORMS, pvwaError(404, 'Platform WinServerLocal was not found')])
     try {
       const result = await deploy(deployContext([POLICY]))
 
@@ -116,7 +120,7 @@ describe('CyberArk Platform Session Policy Deploy Handler', () => {
   })
 
   it('reports failure rather than throwing when PVWA rejects the write', async () => {
-    const fake = recordFetch([LOGON, LIVE_POLICY, pvwaError(403, 'Not authorized to manage session policy')])
+    const fake = recordFetch([LOGON, PLATFORMS, LIVE_POLICY, pvwaError(403, 'Not authorized to manage session policy')])
     try {
       const result = await deploy(deployContext([POLICY]))
 
@@ -133,7 +137,7 @@ describe('CyberArk Platform Session Policy Deploy Handler', () => {
 
   it('keeps going per platform and reports how far it got', async () => {
     const second = item('Policy 2', { platform_id: 'UnixSSH', psm_server_id: 'PSMServer_01' })
-    const fake = recordFetch([LOGON, LIVE_POLICY, ok(), LIVE_POLICY, pvwaError(500, 'PVWA is down')])
+    const fake = recordFetch([LOGON, PLATFORMS, LIVE_POLICY, ok(), LIVE_POLICY, pvwaError(500, 'PVWA is down')])
     try {
       const result = await deploy(deployContext([POLICY, second]))
 
@@ -147,15 +151,32 @@ describe('CyberArk Platform Session Policy Deploy Handler', () => {
     }
   })
 
-  it('skips an item that names no PSM server rather than sending an empty policy', async () => {
+  it('rejects an item that names no PSM server rather than sending an empty policy', async () => {
     const fake = recordFetch([LOGON])
     try {
       const result = await deploy(deployContext([item('Policy 1', { platform_id: 'WinServerLocal' })]))
 
-      expect(result.success).toBe(true)
+      expect(result.success).toBe(false)
       expect(vendorCalls(fake.calls)).toHaveLength(0)
     } finally {
       fake.restore()
     }
   })
+})
+
+it('refuses to PUT when the numeric target or prior policy is not reliable', async () => {
+  for (const responses of [
+    [ok({Platforms:[{PlatformID:'WinServerLocal'}]})],
+    [ok({Platforms:[{ID:9007199254740992,PlatformID:'WinServerLocal'}]})],
+    [ok({Platforms:[{ID:5,PlatformID:'WinServerLocal'},{ID:9,PlatformID:'winserverlocal'}]})],
+    [ok({Platforms:[{ID:5,PlatformID:'WinServerLocal'}],Total:2})],
+    [PLATFORMS,ok({})],
+    [PLATFORMS,ok({PSMServerId:'a',PSMConnectors:[{PSMConnectorID:'rdp',Enabled:'false'}]})]
+  ]) {
+    const fake=recordFetch([LOGON,...responses])
+    try {
+      expect((await deploy(deployContext([POLICY]))).success).toBe(false)
+      expect(vendorCalls(fake.calls).some(c=>c.method==='PUT')).toBe(false)
+    } finally {fake.restore()}
+  }
 })

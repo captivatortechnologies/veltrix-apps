@@ -31,20 +31,20 @@ called out as worth verifying, and confirmed real.
 
 | Configuration type | SCIM Bridge API | Identity | Notes |
 | --- | --- | --- | --- |
-| **Users** | `POST/PATCH /Users` | `userName` (email) | Provisions users and manages `active` (suspend/reactivate). Never a password, Secret Key, or vault item - 1Password itself never exposes those over this API. |
-| **Groups** | `POST/PATCH /Groups` | `displayName` | Creates custom Groups and full-replaces their `members` set on every deploy - the mechanism 1Password uses to grant/revoke a set of users' access to whichever vaults the group has been given permissions on. |
+| **Users** | `POST/PATCH /scim/Users` | `userName` (email) | Provisions users and manages `active` (suspend/reactivate). Never a password, Secret Key, or vault item - 1Password itself never exposes those over this API. |
+| **Groups** | `POST/PATCH /scim/Groups` | `displayName` | Creates custom Groups and full-replaces their `members` set on every deploy - the mechanism 1Password uses to grant/revoke a set of users' access to whichever vaults the group has been given permissions on. |
 
 Both config types use the **standard SCIM 2.0 protocol** (IETF RFC 7643 core schema, RFC 7644 protocol)
 that every one of 1Password's supported identity providers speaks to the bridge - not a
 1Password-proprietary API:
 
 ```
-GET    /Users            - ListResponse (urn:ietf:params:scim:api:messages:2.0:ListResponse)
-POST   /Users            - create (urn:ietf:params:scim:schemas:core:2.0:User)
-PATCH  /Users/{id}       - PatchOp (urn:ietf:params:scim:api:messages:2.0:PatchOp)
-GET    /Groups           - ListResponse
-POST   /Groups           - create (urn:ietf:params:scim:schemas:core:2.0:Group)
-PATCH  /Groups/{id}      - PatchOp (used to full-replace `members`)
+GET    /scim/Users            - ListResponse (urn:ietf:params:scim:api:messages:2.0:ListResponse)
+POST   /scim/Users            - create (urn:ietf:params:scim:schemas:core:2.0:User)
+PATCH  /scim/Users/{id}       - PatchOp (urn:ietf:params:scim:api:messages:2.0:PatchOp)
+GET    /scim/Groups           - ListResponse
+POST   /scim/Groups           - create (urn:ietf:params:scim:schemas:core:2.0:Group)
+PATCH  /scim/Groups/{id}      - PatchOp (used to full-replace `members`)
 GET    /health           - bridge + dependency status (not part of the SCIM schema itself)
 ```
 

@@ -39,6 +39,7 @@ export async function listScriptsForTeam(
   base: string,
   headers: Record<string, string>,
   teamId: number | undefined,
+  strict = false,
 ): Promise<FleetScript[]> {
   const query = teamId === undefined ? '' : `?fleet_id=${teamId}`
   try {
@@ -47,7 +48,8 @@ export async function listScriptsForTeam(
       headers,
       (page) => (page as FleetScriptListResponse).scripts,
     )
-  } catch {
+  } catch (error) {
+    if (strict) throw error
     return []
   }
 }
@@ -58,8 +60,9 @@ export async function findScriptByFilename(
   headers: Record<string, string>,
   teamId: number | undefined,
   filename: string,
+  strict = false,
 ): Promise<FleetScript | null> {
-  const scripts = await listScriptsForTeam(base, headers, teamId)
+  const scripts = await listScriptsForTeam(base, headers, teamId, strict)
   return scripts.find((s) => s.name === filename) ?? null
 }
 

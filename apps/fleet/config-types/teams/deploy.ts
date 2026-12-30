@@ -4,9 +4,9 @@ import { findTeamByName, type FleetTeam } from './_shared'
 
 /**
  * Deploy Fleet teams via the REST API, upserting by name:
- *   read (rollback): GET   /api/v1/fleet/teams        → find by name (best-effort — miss = new team)
- *   create:          POST  /api/v1/fleet/teams        with the team body
- *   update:          PATCH /api/v1/fleet/teams/{id}   when the name already exists
+ *   read (rollback): GET   /api/v1/fleet/fleets        → find by name (exact match)
+ *   create:          POST  /api/v1/fleet/fleets        with the team body
+ *   update:          PATCH /api/v1/fleet/fleets/{id}   when the name already exists
  *
  * Canvas → Fleet mapping (per team):
  *   name        → name
@@ -36,7 +36,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   const base = buildFleetUrl(component, connectivity, connectivityProvider)
   const headers = buildAuthHeader(credential)
 
-  const previous: Array<{ name: string; team: FleetTeam | null }> = []
+  const previous: Array<{ name: string; team: FleetTeam | null; createdId?: number }> = []
   const applied: string[] = []
 
   try {
@@ -45,13 +45,18 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       if (!name) continue
 
       const existing = await findTeamByName(base, headers, name)
-      previous.push({ name, team: existing })
+
 
       const body = buildTeamBody(item.fields)
       if (existing) {
-        await sendJson('PATCH', `${base}${FLEET_API_BASE}/teams/${existing.id}`, headers, body)
+        previous.push({ name, team: existing })
+        await sendJson('PATCH', `${base}${FLEET_API_BASE}/fleets/${existing.id}`, headers, body)
       } else {
-        await sendJson('POST', `${base}${FLEET_API_BASE}/teams`, headers, body)
+        const created = await sendJson<{ fleet?: FleetTeam }>('POST', `${base}${FLEET_API_BASE}/fleets`, headers, body)
+        const id = created?.fleet?.id
+        if (!id || !Number.isSafeInteger(id) || id < 1 || created.fleet?.name !== name)
+          throw new Error('Creation did not return the expected fleet identity. Inspect the target before retrying.')
+        previous.push({ name, team: null, createdId: id })
       }
       applied.push(name)
     }

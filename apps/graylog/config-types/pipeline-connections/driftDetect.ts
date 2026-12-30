@@ -14,8 +14,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildGraylogUrl(component, connectivity, connectivityProvider)
   const headers = buildAuthHeader(credential)
@@ -25,7 +26,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     if (!streamTitle) continue
 
     const streamId = await resolveStreamId(base, headers, streamTitle)
-    if (!streamId) continue
+    if (!streamId) { incomplete = true; continue }
 
     const { titles, error } = parsePipelineTitles(item.fields.pipeline_titles)
     if (error) continue
@@ -35,6 +36,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     try {
       live = await getJson<GraylogPipelineConnections>(`${base}/api/system/pipelines/connections/${encodeURIComponent(streamId)}`, headers)
     } catch {
+      incomplete = true
       live = null
     }
     const actualIds = live?.pipeline_ids ?? []
@@ -51,5 +53,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

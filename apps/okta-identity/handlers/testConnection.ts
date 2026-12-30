@@ -25,8 +25,7 @@ interface TestConnectionResult {
 // =============================================================================
 // Okta — connection test.
 //
-// Verifies a Connection by calling the Okta Management API with the SSWS API
-// token: `GET /api/v1/org`. A 2xx confirms the org domain resolves AND the token
+// Verifies a Connection by calling the Okta Management API with an SSWS or OAuth token: `GET /api/v1/org`. A 2xx confirms the org domain resolves AND the token
 // authenticates with admin read; 401/403 = bad/expired token, 404 = wrong org
 // domain. Runs in-process on the platform with the decrypted credential.
 // =============================================================================
@@ -48,12 +47,14 @@ export default async function testConnection(ctx: TestConnectionContext): Promis
     }
   }
 
-  // Reuse the client builder — it resolves the SSWS token, normalizes the org
+  // Reuse the client builder — it resolves the authentication method, normalizes the org
   // domain to https://<org>/api/v1 and applies the request-timeout setting.
   const built = buildOktaClient(host, ctx.credential, ctx.settings)
   if ('error' in built) return { ok: false, message: built.error }
   const { client, baseUrl } = built
 
+  const oauth = ctx.credential?.apiToken?.startsWith('okta-oauth:')
+  const authLabel = oauth ? 'Auth: OAuth bearer token' : 'Auth: SSWS API token'
   const started = Date.now()
   try {
     const res = await client.request('GET', '/org')
@@ -62,8 +63,10 @@ export default async function testConnection(ctx: TestConnectionContext): Promis
     if (res.status === 401 || res.status === 403) {
       return {
         ok: false,
-        message: `Okta rejected the API token (HTTP ${res.status}). Check the SSWS token and its admin permissions.`,
-        details: [`Endpoint: ${baseUrl}`, 'Auth: SSWS API token'],
+        message: oauth
+          ? 'Okta rejected OAuth access (HTTP ' + res.status + '). Check okta.orgs.read and reconnect.'
+          : `Okta rejected the API token (HTTP ${res.status}). Check the token and its permissions.`,
+        details: [`Endpoint: ${baseUrl}`, authLabel],
         latencyMs,
       }
     }
@@ -76,12 +79,15 @@ export default async function testConnection(ctx: TestConnectionContext): Promis
       }
     }
     if (res.ok) {
-      const org = parseJson<{ companyName?: string; subdomain?: string }>(res.body)
+      const org = parseJson<{ id?: string; companyName?: string; subdomain?: string }>(res.body)
+      if (!org || typeof org.id !== 'string' || !org.id.trim()) {
+        return { ok: false, message: 'Okta returned an invalid organization response.', latencyMs }
+      }
       const who = org?.companyName || org?.subdomain
       return {
         ok: true,
         message: `Connected to Okta${who ? ` org "${who}"` : ''}.`,
-        details: [`Endpoint: ${baseUrl}`, ...(who ? [`Org: ${who}`] : []), 'Auth: SSWS API token'],
+        details: [`Endpoint: ${baseUrl}`, ...(who ? [`Org: ${who}`] : []), authLabel],
         latencyMs,
       }
     }

@@ -19,8 +19,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, canvas, settings } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
-  if (!resolveGrant(credential)) return { hasDrift: false, diffs }
+  if (!resolveGrant(credential)) return { hasDrift: false, diffs, checked: false }
 
   const admin = buildAdminClient({ component, connectivity, connectivityProvider, credential, settings })
 
@@ -30,14 +31,15 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
 
     let match: KeycloakGroupRep | null
     try {
-      const res = await admin.get(`/groups?search=${encodeURIComponent(name)}`)
-      if (!res.ok) continue // best-effort: can't read, don't assert drift
+      const res = await admin.get(`/groups?search=${encodeURIComponent(name)}&briefRepresentation=false`)
+      if (!res.ok) { incomplete = true; continue } // best-effort: can't read, don't assert drift
       const list = parseJson<KeycloakGroupRep[]>(res.body) ?? []
       match = findGroupByName(list, name)
     } catch {
+      incomplete = true
       continue
     }
-    if (!match || !match.id) continue
+    if (!match?.id) { incomplete = true; continue }
 
     const expected = projectFromFields(item.fields)
     const actualAttributes = projectAttributesFromLive(match)
@@ -55,6 +57,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     try {
       actualRoles = await fetchGroupRealmRoleNames(admin, match.id)
     } catch {
+      incomplete = true
       continue // couldn't read role mappings — don't assert drift on them
     }
     if (!stringSetsEqual(expected.realmRoles, actualRoles)) {
@@ -67,5 +70,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

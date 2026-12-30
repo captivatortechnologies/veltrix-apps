@@ -277,8 +277,9 @@ export async function driftEntities(ctx: DriftContext, desc: EntityDescriptor): 
   const { component, credential, connectivity, connectivityProvider, canvas, settings } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildCriblUrl(component, connectivity, connectivityProvider, Number(settings?.cribl_api_port) || undefined)
 
@@ -286,7 +287,7 @@ export async function driftEntities(ctx: DriftContext, desc: EntityDescriptor): 
   try {
     headers = await criblConnect(base, credential)
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   const liveByGroup = new Map<string, SystemEntity[] | null>()
@@ -296,6 +297,7 @@ export async function driftEntities(ctx: DriftContext, desc: EntityDescriptor): 
     try {
       live = itemsFromList<SystemEntity>(await getJson<unknown>(resourcePathFor(base, desc, group), headers))
     } catch {
+      incomplete = true
       live = null
     }
     liveByGroup.set(group, live)
@@ -328,5 +330,5 @@ export async function driftEntities(ctx: DriftContext, desc: EntityDescriptor): 
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

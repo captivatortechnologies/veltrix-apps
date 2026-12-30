@@ -178,8 +178,7 @@ export function buildIdpBody(
 /**
  * Converge an IdP's lifecycle status. Okta does not change status through the
  * create/update body — you activate/deactivate via the lifecycle endpoints.
- * No-op when the desired status already matches the current one. A 404 (IdP
- * gone) is tolerated.
+ * No-op when the desired status already matches the current one.
  */
 export async function reconcileIdpStatus(
   client: OktaClient,
@@ -194,7 +193,7 @@ export async function reconcileIdpStatus(
 
   const action = desired === 'ACTIVE' ? 'activate' : 'deactivate'
   const res = await client.request('POST', `/idps/${idpId}/lifecycle/${action}`)
-  if (!res.ok && res.status !== 404) {
+  if (!res.ok) {
     throw new Error(`Failed to ${action} IdP ${idpId}: ${oktaErrorMessage(res)}`)
   }
 }

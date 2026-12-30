@@ -1,6 +1,6 @@
 id: microsoft-sentinel
 name: Microsoft Sentinel
-version: "1.5.0"
+version: "1.5.1"
 vendor: Veltrix
 description: >
   Manage Microsoft Sentinel detection and response content as code through the
@@ -86,8 +86,8 @@ pipeline:
       description: >
         Scheduled (KQL) and near-real-time (NRT) analytics rules via
         Microsoft.SecurityInsights/alertRules. Scheduled rules use the GA
-        api-version (2024-09-01); NRT rules (kind:NRT) use a preview api-version
-        (2024-01-01-preview) because NRT is not part of the stable alertRules
+        api-version (2025-09-01); NRT rules (kind:NRT) use a preview api-version
+        (2025-10-01-preview) because NRT is not part of the stable alertRules
         contract. Reconciled by rule name (slugged into the ARM ruleId for an
         idempotent PUT).
       canvasTemplate: config-types/sentinel-analytics-rules/canvas.yaml
@@ -108,7 +108,7 @@ pipeline:
       name: Automation Rules
       description: >
         Automation rules via Microsoft.SecurityInsights/automationRules
-        (api-version 2024-09-01, GA). Supports a modify-properties action (set
+        (api-version 2025-09-01, GA). Supports a modify-properties action (set
         incident severity and/or status) and a run-playbook action (bind a Logic
         App playbook via logicAppResourceId/tenantId).
       canvasTemplate: config-types/sentinel-automation-rules/canvas.yaml
@@ -129,7 +129,7 @@ pipeline:
       name: Watchlists
       description: >
         Watchlists (with inline CSV items) via Microsoft.SecurityInsights/watchlists
-        (api-version 2024-09-01, GA — PUT/DELETE are asynchronous and polled to
+        (api-version 2025-09-01, GA — PUT/DELETE are asynchronous and polled to
         completion). Reconciled by alias.
       canvasTemplate: config-types/sentinel-watchlists/canvas.yaml
       defaultConfig: config-types/sentinel-watchlists/defaults.yaml
@@ -171,7 +171,7 @@ pipeline:
       name: Data Connectors
       description: >
         Microsoft first-party (tenant-based) data connectors via
-        Microsoft.SecurityInsights/dataConnectors (api-version 2024-09-01, GA):
+        Microsoft.SecurityInsights/dataConnectors (api-version 2025-09-01, GA):
         Microsoft Entra ID Protection, Defender for Identity, Defender for
         Endpoint, Defender for Cloud Apps and Microsoft 365 — each a { tenantId,
         dataTypes state } body. Reconciled by the ARM dataConnectorId.
@@ -230,7 +230,7 @@ pipeline:
       description: >
         The built-in Fusion (Advanced Multi-Stage Attack Detection) analytics
         rule via Microsoft.SecurityInsights/alertRules (kind Fusion, GA
-        api-version 2024-09-01) — a per-workspace singleton. Only `enabled` is
+        api-version 2025-09-01) — a per-workspace singleton. Only `enabled` is
         writable; severity/tactics/description are inherited from the fixed
         built-in template. Reconciled by kind (the live ruleId is
         system-assigned at onboarding), not by a customer-typed name.

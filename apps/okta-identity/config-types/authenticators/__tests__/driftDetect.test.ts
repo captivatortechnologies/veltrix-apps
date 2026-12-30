@@ -59,6 +59,14 @@ describe('authenticators driftDetect', () => {
     })
   })
 
+  it('flags a renamed authenticator without a status change', async () => {
+    const result = await withFetch([ok([{ ...IN_SYNC, name: 'Changed' }])], async () =>
+      driftDetect(driftContext({ sections: [authenticator()] })),
+    )
+    expect(result.hasDrift).toBe(true)
+    expect(result.diffs[0].field).toBe('okta_email.name')
+  })
+
   it('reads the deployed config and reports a clean authenticator as in sync', async () => {
     const result = await withFetch([ok([IN_SYNC])], async (calls) => {
       const res = await driftDetect(driftContext({ sections: [authenticator()] }))

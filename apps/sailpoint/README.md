@@ -24,7 +24,7 @@ overlay — see below.
 | Sources | `GET/POST/PATCH/DELETE /v3/sources` | Connector instances; JSON-Patch scalar updates; connector attributes are a secret-bearing JSON blob, applied on deploy but not drift-tracked. |
 | Source Schemas | `GET/POST/PUT/DELETE /v3/sources/{id}/schemas` | Nested under a Source (resolved by name); keyed by schema name; full-replace PUT; reconcile scoped to the parent. |
 | Provisioning Policies | `GET/POST/PUT/DELETE /v3/sources/{id}/provisioning-policies` | Nested under a Source; keyed by `usageType` enum; full-replace PUT per usage type. |
-| Correlation Configs | `GET/POST/PUT/DELETE /v3/correlation-config` | Account correlation attribute assignments; full-replace PUT. |
+| Correlation Configs | `GET/PUT /v2026/sources/{id}/correlation-config` | Each mapping requires the source ID. Legacy canvases must add this field. |
 | Managed Clusters | `GET/POST/PATCH/DELETE /v3/managed-clusters` | VA cluster records only — the appliance itself still needs manual bootstrap. |
 
 **Identity Governance**
@@ -50,7 +50,7 @@ overlay — see below.
 | Password Policies | `GET/POST/PUT/DELETE /v3/password-policies` | Length, composition, expiration and strength rules; full-replace PUT; the tenant default policy is protected. |
 | Password Sync Groups | `GET/POST/PUT/DELETE /v3/password-sync-groups` | References a password policy and a set of synced sources; full-replace PUT. |
 | Campaign Templates | `GET/POST/PATCH/DELETE /v3/campaign-templates` | Certification campaign templates (not runs); embedded campaign is a normalized JSON blob; schedule out of scope. |
-| MFA Configuration | `GET/PUT/DELETE /v3/mfa/{method}/config` | Duo and Okta Verify per-method singletons; `configProperties` secret-bearing, applied on deploy but not drift-tracked. |
+| MFA Configuration | `GET/PUT /v3/mfa/{method}/config` and `DELETE /v3/mfa/{method}/delete` | Duo and Okta Verify per-method singletons; `configProperties` secret-bearing, applied on deploy but not drift-tracked. |
 | Tenant Configuration | `GET/PUT` or `GET/PATCH` across 8 singleton endpoints (access-request-config, password-org-config, public-identities-config, org-config, `auth-org/{lockout,session,network,service-provider}-config`) | Read+replace with a prior snapshot; reverted on rollback or when a setting is undeclared. |
 
 **Automation & Integration**
@@ -70,7 +70,7 @@ overlay — see below.
 | Configuration type | ISC API | Notes |
 | --- | --- | --- |
 | Source Apps | `GET/POST/PATCH/DELETE /beta/source-apps` | Access-request applications; JSON-Patch updates; account source immutable. |
-| Non-Employee Sources | `GET/POST/PATCH/DELETE /beta/non-employee-sources` | The source container only — individual non-employee records are per-user and out of scope. |
+| Non-Employee Sources | `GET/POST/PATCH/DELETE /v2026/non-employee-sources` | The source container only — individual non-employee records are per-user and out of scope. |
 
 **Original release**
 

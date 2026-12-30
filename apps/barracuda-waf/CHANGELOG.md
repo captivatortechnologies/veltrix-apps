@@ -2,6 +2,10 @@
 
 All notable changes to the Barracuda WAF-as-a-Service app are documented here.
 
+## [0.2.1] - 2026-12-29
+
+- Use the v4 login URL and form encoding from the WaaS OpenAPI specification.
+
 ## 0.2.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

@@ -85,6 +85,8 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         if (!res.ok) {
           throw new Error(`Failed to create value list "${label}": ${elasticErrorMessage(res)}`)
         }
+        // Keep the container undoable even if a later item fails.
+        rollbackState.push(entry)
         entry.listExisted = false
         createdListIds.push(spec.id)
 
@@ -101,6 +103,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
           throw new Error(`Failed to update value list "${label}": ${elasticErrorMessage(res)}`)
         }
 
+        rollbackState.push(entry)
         const live = await findItems(client, spec.id)
         const liveById = new Map(live.filter((i) => i.id).map((i) => [i.id as string, i]))
         const desiredIds = new Set(items.map((i) => itemIdOf(i)))
@@ -108,8 +111,8 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         for (const raw of items) {
           const itemId = itemIdOf(raw)
           if (liveById.has(itemId)) {
-            entry.updatedItems.push({ itemId, prior: liveById.get(itemId) as LiveValueListItem })
             await updateItem(client, raw)
+            entry.updatedItems.push({ itemId, prior: liveById.get(itemId) as LiveValueListItem })
           } else {
             await createItem(client, raw, spec)
             entry.createdItemIds.push(itemId)
@@ -121,13 +124,12 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         const priorDeclared = previouslyDeclared.get(spec.id) ?? new Set<string>()
         for (const itemId of priorDeclared) {
           if (!desiredIds.has(itemId) && liveById.has(itemId)) {
-            entry.deletedItems.push(liveById.get(itemId) as LiveValueListItem)
             await deleteItem(client, itemId)
+            entry.deletedItems.push(liveById.get(itemId) as LiveValueListItem)
           }
         }
       }
 
-      rollbackState.push(entry)
       deployed.push(label)
     }
 
@@ -145,7 +147,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       }`,
       artifacts: { kibanaUrl, deployedLists: deployed },
       // Partial rollback data lets the platform revert what was already applied.
-      rollbackData: { previousState: rollbackState, createdListIds },
+      rollbackData: rollbackState.length ? { previousState: rollbackState, createdListIds } : undefined,
     }
   }
 }

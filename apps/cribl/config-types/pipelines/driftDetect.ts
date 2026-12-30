@@ -13,8 +13,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, canvas, settings } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildCriblUrl(component, connectivity, connectivityProvider, Number(settings?.cribl_api_port) || undefined)
 
@@ -22,7 +23,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     headers = await criblConnect(base, credential)
   } catch {
-    return { hasDrift: false, diffs } // can't authenticate → assert no drift
+    return { hasDrift: false, diffs, checked: false } // can't authenticate → assert no drift
   }
 
   const liveByGroup = new Map<string, CriblPipeline[] | null>()
@@ -32,6 +33,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     try {
       live = pipelinesFromList(await getJson<unknown>(groupResourcePath(base, group, 'pipelines'), headers))
     } catch {
+      incomplete = true
       live = null // best-effort: can't read this group, skip its items
     }
     liveByGroup.set(group, live)
@@ -62,5 +64,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

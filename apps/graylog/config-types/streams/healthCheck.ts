@@ -3,9 +3,7 @@ import { buildGraylogUrl, buildAuthHeader, graylogRequest } from '../../lib/gray
 
 /**
  * Health for streams config = Graylog answers on its REST API with the configured
- * credential. Read-only: GET /api/system. Any response below 500 counts as
- * reachable (auth nuances surface at deploy time, not here). Verify /api/system
- * against a live Graylog instance.
+ * credential. Read-only: GET /api/system. Requires HTTP 2xx.
  */
 export default async function healthCheck(ctx: HealthCheckContext): Promise<HealthCheckResult> {
   const { component, credential, connectivity, connectivityProvider } = ctx
@@ -21,7 +19,7 @@ export default async function healthCheck(ctx: HealthCheckContext): Promise<Heal
   const started = Date.now()
   try {
     const res = await graylogRequest(`${base}/api/system`, { headers, timeoutMs: 8000 })
-    const passed = res.status > 0 && res.status < 500
+    const passed = res.ok
     checks.push({
       name: 'graylog_reachable',
       passed,

@@ -1,3 +1,4 @@
+import { isWebhook } from './_shared'
 import type { RollbackContext, RollbackResult } from '@veltrixsecops/app-sdk'
 import { buildXrayClient, xrayErrorMessage } from '../../lib/xrayApi'
 import { webhookPath, type WebhookRollbackEntry } from './deploy'
@@ -27,19 +28,25 @@ export default async function rollback(ctx: RollbackContext): Promise<RollbackRe
 
   try {
     for (const entry of [...previous].reverse()) {
+      if (!entry.name || typeof entry.existed !== 'boolean')
+        throw Error('Incomplete webhook rollback identity')
       if (!entry.existed) {
         const res = await client.deleteResource(webhookPath(entry.name))
         if (!res.ok && res.status !== 404) {
           throw new Error(`Failed to delete webhook "${entry.name}": ${xrayErrorMessage(res)}`)
         }
-      } else if (entry.prior) {
+      } else {
+        if (!isWebhook(entry.prior, entry.name)) throw Error('Missing or mismatched webhook snapshot')
         const res = await client.request('PUT', webhookPath(entry.name), entry.prior)
         if (!res.ok) throw new Error(`Failed to restore webhook "${entry.name}": ${xrayErrorMessage(res)}`)
       }
       reverted.push(entry.name)
     }
 
-    return { success: true, message: `Rolled back ${reverted.length} Xray webhook(s): ${reverted.join(', ')}` }
+    return {
+      success: true,
+      message: `Rolled back ${reverted.length} Xray webhook(s): ${reverted.join(', ')}`,
+    }
   } catch (error) {
     return {
       success: false,

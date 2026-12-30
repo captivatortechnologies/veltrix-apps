@@ -103,7 +103,7 @@ developer portal scopes every write endpoint this app targets under a single
 | Address Alteration Sets | legacy `/api/policy/address-alteration/*-address-alteration-set` | create / get only — Mimecast has no update/delete-set API; ensure-exists, never pruned |
 | Address Alteration Definitions | legacy `/api/policy/address-alteration/*-definition` | create-definition / get-definition / delete-definition — no update; tuple-keyed (no name) |
 | Directory Profile Groups | legacy `/api/directory/*` | find-groups / create-group / delete-group + get/add/remove-group-member |
-| Web Security Policies | legacy `/api/policy/webwhiteurl/*` | create-policy-with-targets / get-policies / delete-policy — no update |
+| Web Security Policies | legacy `/api/policy/webwhiteurl/*` | create, get, update and delete via `*-policy-with-targets`. Enter a secure ID for an existing policy. Removing an item does not authorize deletion. |
 | **Anti-Spoofing** *(v0.6.0)* | v1 `.../v1/anti-spoofing/policies[/{id}]` | GET / POST / **PATCH** / DELETE |
 | **Greylisting** *(v0.6.0)* | v1 `.../v1/greylisting/policies[/{id}]` | GET / POST / **PATCH** / DELETE |
 | **Delivery Route Definitions** *(v0.6.0)* | v1 `.../v1/delivery-route/definitions[/{id}]` | GET / POST / **PATCH** / DELETE |

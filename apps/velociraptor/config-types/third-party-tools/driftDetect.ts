@@ -14,13 +14,13 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   let client
   try {
     client = await buildClient(component, credential, connectivity, settings)
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   try {
@@ -28,7 +28,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     try {
       live = readTools(await client.runVQL(INVENTORY_VQL, { timeoutMs: vqlTimeoutMs(settings) }))
     } catch {
-      return { hasDrift: false, diffs }
+      return { hasDrift: false, diffs, checked: false }
     }
 
     for (const item of items) {

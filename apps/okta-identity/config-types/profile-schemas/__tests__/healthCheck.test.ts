@@ -88,7 +88,7 @@ describe('profile-schemas healthCheck', () => {
   })
 
   it('passes a check per declared schema and scores 100 when all resolve', async () => {
-    const result = await withFetch([ok({}), ok(LIVE), ok(LIVE)], async () =>
+    const result = await withFetch([ok({ id: 'org1' }), ok(LIVE), ok(LIVE)], async () =>
       healthCheck(healthContext({ sections: [schema('default'), schema('default', 'group')] })),
     )
 
@@ -100,7 +100,7 @@ describe('profile-schemas healthCheck', () => {
   })
 
   it('fails the check for a schema whose user type is gone', async () => {
-    const result = await withFetch([ok({}), ok(LIVE), notFound()], async () =>
+    const result = await withFetch([ok({ id: 'org1' }), ok(LIVE), notFound()], async () =>
       healthCheck(healthContext({ sections: [schema('default'), schema('otyGONE')] })),
     )
 
@@ -113,7 +113,7 @@ describe('profile-schemas healthCheck', () => {
   })
 
   it('turns a per-schema read error into a failed check instead of throwing', async () => {
-    const result = await withFetch([ok({}), apiError('Insufficient permissions', 403)], async () =>
+    const result = await withFetch([ok({ id: 'org1' }), apiError('Insufficient permissions', 403)], async () =>
       healthCheck(healthContext({ sections: [schema('default')] })),
     )
 
@@ -124,7 +124,7 @@ describe('profile-schemas healthCheck', () => {
   })
 
   it('does not check a section whose schema type the validator would have rejected', async () => {
-    const result = await withFetch([ok({})], async (calls) => {
+    const result = await withFetch([ok({ id: 'org1' })], async (calls) => {
       const res = await healthCheck(
         healthContext({ sections: [{ name: 'Bad', fields: { schemaType: 'application' } }] }),
       )
@@ -137,7 +137,7 @@ describe('profile-schemas healthCheck', () => {
   })
 
   it('is healthy with just the org probe when the canvas declares no schemas', async () => {
-    const result = await withFetch([ok({})], async () => healthCheck(healthContext({ sections: [] })))
+    const result = await withFetch([ok({ id: 'org1' })], async () => healthCheck(healthContext({ sections: [] })))
 
     expect(result.healthy).toBe(true)
     expect(result.score).toBe(100)

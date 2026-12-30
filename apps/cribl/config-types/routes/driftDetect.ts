@@ -15,8 +15,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, canvas, settings } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   const base = buildCriblUrl(component, connectivity, connectivityProvider, Number(settings?.cribl_api_port) || undefined)
 
@@ -24,7 +25,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     headers = await criblConnect(base, credential)
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   const liveByGroup = new Map<string, CriblRoutingTable[] | null>()
@@ -34,6 +35,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     try {
       live = itemsFromList<CriblRoutingTable>(await getJson<unknown>(groupResourcePath(base, group, 'routes'), headers))
     } catch {
+      incomplete = true
       live = null
     }
     liveByGroup.set(group, live)
@@ -62,5 +64,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

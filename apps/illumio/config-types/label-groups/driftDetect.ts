@@ -50,7 +50,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
       getJson<LiveLabelGroup[]>(`${base}${secPolicyDraftPath(settings, 'label_groups')}?max_results=${LIST_MAX_RESULTS}`, headers, opts),
     ])
   } catch {
-    return { hasDrift: false, diffs: [] }
+    return { hasDrift: false, diffs: [], checked: false }
   }
   const labelHrefByIdentity = new Map(
     liveLabels.filter((l) => l.key !== undefined && l.value !== undefined && l.href).map((l) => [labelIdentity(l.key!, l.value!), l.href!]),

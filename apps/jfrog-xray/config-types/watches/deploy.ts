@@ -46,17 +46,24 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   try {
     const live = await client.getJson<XrayWatch[]>(WATCHES_PATH)
 
+    if (
+      !Array.isArray(live) ||
+      live.some((w) => !w?.general_data?.name?.trim()) ||
+      new Set(live.map((w) => w.general_data?.name?.toLowerCase())).size !== live.length
+    )
+      throw Error('Incomplete or ambiguous watch inventory')
     for (const spec of specs) {
       const desired = buildWatchBody(spec)
       const existing = findWatch(Array.isArray(live) ? live : [], spec.name)
 
       if (existing) {
         const prior = await client.getJson<XrayWatch>(watchPath(spec.name))
-        rollbackState.push({ name: spec.name, existed: true, prior })
+        if (prior?.general_data?.name !== spec.name) throw Error('Incomplete or mismatched watch')
         await client.putJson(watchPath(spec.name), desired)
+        rollbackState.push({ name: spec.name, existed: true, prior })
       } else {
-        rollbackState.push({ name: spec.name, existed: false })
         await client.postJson(WATCHES_PATH, desired)
+        rollbackState.push({ name: spec.name, existed: false })
       }
       deployed.push(spec.name)
     }

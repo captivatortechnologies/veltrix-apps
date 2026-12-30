@@ -6,7 +6,7 @@ import { extractBotSpecs } from './validate'
 /**
  * Health check for Machine ID bot configuration:
  *   1. The session logs in and resolves the target cluster/site
- *      (GET /v1/webapi/sites/{site}/machine-id/bot, list)
+ *      (GET /v2/webapi/sites/{site}/machine-id/bot, list)
  *   2. Every declared bot still exists
  * Score is the percentage of passed checks (0-100).
  */
@@ -25,7 +25,7 @@ export default async function healthCheck(ctx: HealthCheckContext): Promise<Heal
 
   const reachable = await timedCheck('teleport_session', async () => {
     const site = await client.resolveSite()
-    const res = await client.request('GET', `/v1/webapi/sites/${encodeURIComponent(site)}/machine-id/bot`)
+    const res = await client.request('GET', `/v2/webapi/sites/${encodeURIComponent(site)}/machine-id/bot`)
     if (!res.ok) throw new Error(teleportErrorMessage(res))
     return `Logged in and listed bots on cluster "${site}" at ${baseUrl}`
   })

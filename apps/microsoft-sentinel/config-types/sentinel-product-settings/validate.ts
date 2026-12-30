@@ -7,14 +7,14 @@ import type { CanvasSnapshot, PipelineContext, ValidationResult } from '@veltrix
  * declares each at most once (they are singletons), reconciled by the setting name.
  *
  * The Settings operation group is PREVIEW-ONLY — it is not part of the stable
- * 2024-09-01 GA contract (Microsoft renders the Product Settings reference only
+ * 2025-09-01 GA contract (Microsoft renders the Product Settings reference only
  * under preview api-versions), so every one of these settings is written/read
  * against the preview api-version below rather than lib/sentinel's GA
  * SENTINEL_API_VERSION. Verified against learn.microsoft.com Product Settings for
- * 2025-07-01-preview: Anomalies/EyesOn → properties.isEnabled, EntityAnalytics →
+ * 2025-10-01-preview: Anomalies/EyesOn → properties.isEnabled, EntityAnalytics →
  * properties.entityProviders, Ueba → properties.dataSources.
  */
-export const SENTINEL_SETTINGS_API_VERSION = '2025-07-01-preview'
+export const SENTINEL_SETTINGS_API_VERSION = '2025-10-01-preview'
 
 /** The four fixed-name singleton settings (settingsName === kind). */
 export const SETTING_NAMES = ['Anomalies', 'EyesOn', 'EntityAnalytics', 'Ueba'] as const

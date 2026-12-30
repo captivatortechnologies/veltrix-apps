@@ -302,6 +302,16 @@ describe('captcha deploy', () => {
     expect(leaksSecret(result)).toBe(false)
   })
 
+  it('preserves the new instance ID for cleanup after a failed org update', async () => {
+    const result = await withFetch(
+      [ok({}), EMPTY_LIST, ok({ id: 'cap-partial' }), apiError('Denied', 403)],
+      async () => deploy(deployContext({ sections: [captcha()] })),
+    )
+    expect(result.success).toBe(false)
+    expect((result.rollbackData as CaptchaRollback).instanceId).toBe('cap-partial')
+    expect(leaksSecret(result)).toBe(false)
+  })
+
   it('deploys only the first declared CAPTCHA — an org holds exactly one', async () => {
     await withFetch([ok({}), EMPTY_LIST, ok({ id: 'cap-new' }), ok({})], async (calls) => {
       const result = await deploy(

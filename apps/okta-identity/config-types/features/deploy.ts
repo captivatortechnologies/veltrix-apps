@@ -9,6 +9,8 @@ export interface FeatureRollbackEntry {
   id: string
   /** Prior lifecycle status (ENABLED|DISABLED), replayed via lifecycle on rollback. */
   priorStatus: string
+  unchanged?: boolean
+  forceDependencies?: boolean
 }
 
 export interface FeatureRollbackData {
@@ -50,7 +52,12 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 
       // Capture the prior status for rollback (keyed on the returned id, never the name).
       const priorStatus = (live.status ?? '').toUpperCase()
-      previousState.push({ name: spec.name, id: live.id, priorStatus })
+      if (!['ENABLED', 'DISABLED'].includes(priorStatus)) throw new Error('Cannot determine prior feature status')
+      previousState.push({
+        name: spec.name, id: live.id, priorStatus,
+        ...(priorStatus === spec.status ? { unchanged: true } : {}),
+        ...(spec.forceDependencies ? { forceDependencies: true } : {}),
+      })
 
       // Converge to the desired lifecycle status. reconcileFeatureStatus no-ops when
       // the feature is already at the desired status (still recorded as deployed).

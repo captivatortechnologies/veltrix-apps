@@ -50,6 +50,22 @@ interface SmsRollback {
 }
 
 describe('sms-templates deploy', () => {
+  it('protects the built-in template even when its name matches', async () => {
+    await withFetch([ok([{ ...LIVE_TEMPLATE, id: 'default' }])], async calls => {
+      const result = await deploy(deployContext({ sections: [template()] }))
+      expect(result.success).toBe(false)
+      expect(writeCalls(calls)).toHaveLength(0)
+    })
+  })
+
+  it('explains the Integrator org restriction without suggesting a token retry', async () => {
+    const result = await withFetch([EMPTY_LIST, ok({ errorCode: 'E0000228' }, 403)], async () =>
+      deploy(deployContext({ sections: [template()] })),
+    )
+    expect(result.success).toBe(false)
+    expect(result.message).toMatch(/does not allow SMS template customization/)
+  })
+
   it('refuses before touching the org when no credential is configured', async () => {
     const result = await withFetch([], async (calls) => {
       const res = await deploy(deployContext({ sections: [template()], credential: null }))

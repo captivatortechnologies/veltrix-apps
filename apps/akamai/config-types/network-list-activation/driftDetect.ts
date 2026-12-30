@@ -18,16 +18,16 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const diffs: DriftDiff[] = []
 
   const built = buildAkamaiClient(ctx.component.hostname, ctx.credential, ctx.settings)
-  if ('error' in built) return { hasDrift: false, diffs }
+  if ('error' in built) return { hasDrift: false, diffs, checked: false }
   const { client } = built
 
   let live
   try {
     const res = await client.request('GET', NETWORK_LISTS_PATH, { query: { includeElements: false } })
-    if (!res.ok) return { hasDrift: false, diffs }
+    if (!res.ok) return { hasDrift: false, diffs, checked: false }
     live = listsFromResponse(parseJson<unknown>(res.body))
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   for (const item of items) {

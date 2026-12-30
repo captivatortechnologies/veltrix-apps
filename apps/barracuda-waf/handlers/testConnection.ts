@@ -30,7 +30,7 @@ interface TestConnectionResult {
 // =============================================================================
 // Barracuda WAF-as-a-Service — connection test.
 //
-// Verifies a Connection by logging in (POST /api_login/) with the stored
+// Verifies a Connection by logging in (POST /api_login) with the stored
 // admin email/password — this proves the Barracuda Cloud Control credentials
 // are valid regardless of which Application they can reach. When the
 // connection is paired with a component (whose hostname is a WAF-as-a-Service

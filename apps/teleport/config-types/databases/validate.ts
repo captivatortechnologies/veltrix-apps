@@ -1,3 +1,4 @@
+import { keyValueEntries } from '../../lib/keyValue'
 import type { CanvasSnapshot, PipelineContext, ValidationResult } from '@veltrixsecops/app-sdk'
 
 export const DB_NAME_PATTERN = /^[A-Za-z0-9._-]+$/
@@ -27,8 +28,7 @@ export interface DatabaseSpec {
 
 /** Convert a `keyvalue` field's `{name: value}` object into the wire format's `Label[]`. */
 export function labelsFromKeyValue(raw: unknown): Label[] {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return []
-  return Object.entries(raw as Record<string, unknown>)
+  return keyValueEntries(raw)
     .filter(([name]) => name.trim().length > 0)
     .map(([name, value]) => ({ name: name.trim(), value: typeof value === 'string' ? value.trim() : '' }))
 }

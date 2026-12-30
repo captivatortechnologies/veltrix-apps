@@ -36,7 +36,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
       const name = String(item.fields.name ?? '').trim()
       if (!name) continue
       const body = buildSensorBody(item.fields)
-      previous.push(await upsertEntity<TaniumSensor>(base, session, SENSORS_RESOURCE, name, body))
+      await upsertEntity<TaniumSensor>(base, session, SENSORS_RESOURCE, name, body, previous)
       applied.push(name)
     }
 

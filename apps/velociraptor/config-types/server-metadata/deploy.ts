@@ -16,19 +16,7 @@ interface PreviousEntry {
   priorValue: string | null
 }
 
-/**
- * Deploy Velociraptor server metadata over the gRPC API (mutual TLS):
- *   read (rollback base): SELECT server_metadata()                      — full dict
- *   set (upsert-only):    SELECT server_set_metadata(metadata=<merged>) — one write
- *
- * Singleton: the first (only) item carries the declared key/value tags. Unlike
- * Server Monitoring's whole-list replace, this only TOUCHES the declared keys —
- * server_metadata is documented as free-form and may already carry keys this app
- * does not own, so they are read back into the merge and written through as-is.
- *
- * VERIFY against a live Velociraptor server: server_metadata() /
- * server_set_metadata() (see ./_shared.ts).
- */
+/** Save a rollback base before patching only the keys declared in this canvas. */
 export default async function deploy(ctx: DeployContext): Promise<DeployResult> {
   const { component, credential, connectivity, canvas, settings } = ctx
   const items = canvas.items ?? canvas.sections ?? []
@@ -54,24 +42,23 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
     return { success: false, message: `Could not connect to Velociraptor: ${error instanceof Error ? error.message : 'Unknown error'}` }
   }
 
+  let previous: PreviousEntry[] = []
   try {
-    let current: Record<string, unknown> = {}
-    try {
-      current = readServerMetadata(await client.runVQL(GET_SERVER_METADATA_VQL, { timeoutMs }))
-    } catch {
-      current = {} // best-effort: without prior state, rollback can only clear the keys we set
-    }
-
-    const previous: PreviousEntry[] = entries.map(({ key }) => {
+    const current = readServerMetadata(await client.runVQL(GET_SERVER_METADATA_VQL, { timeoutMs }))
+    previous = entries.map(({ key }) => {
+      if (Object.prototype.hasOwnProperty.call(current, key) && typeof current[key] !== 'string') {
+        throw new Error('Cannot safely restore a non-string metadata value')
+      }
       const priorValue = liveMetadataValue(current, key)
       return { key, existed: priorValue !== undefined, priorValue: priorValue ?? null }
     })
 
-    const merged: Record<string, string> = { ...(current as Record<string, string>) }
-    for (const { key, value } of entries) merged[key] = value
-
-    await client.runVQL(serverSetMetadataVQL(merged), { timeoutMs })
-
+    const patch = Object.fromEntries(entries.map(({key,value}) => [key,value]))
+    await client.runVQL(serverSetMetadataVQL(patch), { timeoutMs })
+    const saved = readServerMetadata(await client.runVQL(GET_SERVER_METADATA_VQL, { timeoutMs }))
+    if (entries.some(({key,value}) => liveMetadataValue(saved,key) !== value)) {
+      throw new Error('Server metadata did not match the requested values after deployment')
+    }
     return {
       success: true,
       message: `Applied ${entries.length} server metadata key(s): ${entries.map((e) => e.key).join(', ')}.`,
@@ -82,7 +69,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
     return {
       success: false,
       message: `Server-metadata deploy failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
-      rollbackData: { previous: [] },
+      rollbackData: { previous },
     }
   } finally {
     await client.close().catch(() => {})

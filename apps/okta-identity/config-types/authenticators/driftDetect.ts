@@ -49,6 +49,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
         continue
       }
 
+      if (spec.name && live.name && spec.name !== live.name) {
+        diffs.push({ field: identity + '.name', expected: spec.name, actual: live.name, severity: 'warning' })
+      }
+
       // settings — declared keys must be a subset of live settings.
       if (spec.settingsJson) {
         const expected = parseJsonObject(spec.settingsJson)

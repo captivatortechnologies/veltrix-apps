@@ -17,7 +17,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   if (!item) return { hasDrift: false, diffs }
 
   const creds = resolveClientCredentials(credential)
-  if (!creds) return { hasDrift: false, diffs }
+  if (!creds) return { hasDrift: false, diffs, checked: false }
 
   const domain = resolveDomain(component, connectivity, connectivityProvider)
   const base = buildApiBase(domain)
@@ -26,7 +26,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   try {
     accessToken = (await fetchManagementToken({ domain, clientId: creds.clientId, clientSecret: creds.clientSecret })).accessToken
   } catch {
-    return { hasDrift: false, diffs }
+    return { hasDrift: false, diffs, checked: false }
   }
 
   try {

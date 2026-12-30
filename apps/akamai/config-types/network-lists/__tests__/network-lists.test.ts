@@ -4,12 +4,6 @@ import type { PipelineContext } from '@veltrixsecops/app-sdk'
 import validate from '../validate'
 import { parseElements, normalizeType, findList, listsFromResponse, sameElements, readListFields } from '../_shared'
 
-/**
- * The deploy/rollback/drift handlers apply over the Network Lists API via
- * fetch inside akamaiApi, which is impractical to mock here. Tests focus on
- * validate.ts and the pure _shared helpers (network-free). The EdgeGrid signer
- * itself is covered in lib/__tests__/akamaiApi.test.ts.
- */
 function toItems(list: Array<Record<string, unknown>>) {
   return list.map((fields, i) => ({ id: `i${i}`, name: String(fields.name ?? i), fields }))
 }

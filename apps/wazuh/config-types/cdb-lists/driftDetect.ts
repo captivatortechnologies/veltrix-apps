@@ -17,8 +17,9 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
   const { component, credential, connectivity, connectivityProvider, canvas } = ctx
   const items = canvas.items ?? canvas.sections ?? []
   const diffs: DriftDiff[] = []
+  let incomplete = false
 
-  if (!credential) return { hasDrift: false, diffs }
+  if (!credential) return { hasDrift: false, diffs, checked: false }
 
   let baseUrl: string
   let auth: Record<string, string>
@@ -27,7 +28,7 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     baseUrl = resolved.baseUrl
     auth = bearerHeader(resolved.token)
   } catch {
-    return { hasDrift: false, diffs } // can't authenticate — surface at deploy/health, not as drift
+    return { hasDrift: false, diffs, checked: false } // can't authenticate — surface at deploy/health, not as drift
   }
 
   for (const item of items) {
@@ -37,9 +38,10 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     let liveBody: string
     try {
       const res = await wazuhRequest(`${baseUrl}/lists/files/${encodeURIComponent(filename)}`, { headers: auth })
-      if (!res.ok) continue // best-effort: skip a list we can't read
+      if (!res.ok) { incomplete = true; continue } // best-effort: skip a list we can't read
       liveBody = res.body
     } catch {
+      incomplete = true
       continue
     }
 
@@ -60,5 +62,5 @@ export default async function driftDetect(ctx: DriftContext): Promise<DriftResul
     }
   }
 
-  return { hasDrift: diffs.length > 0, diffs }
+  return { hasDrift: diffs.length > 0, diffs, ...(incomplete ? { checked: false } : {}) }
 }

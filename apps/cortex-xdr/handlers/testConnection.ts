@@ -29,8 +29,7 @@ interface TestConnectionResult {
 // Cortex XDR — connection test.
 //
 // Verifies a Connection with a single authenticated request against the public
-// API: POST /public_api/v1/endpoints/get_endpoint_groups/ with an empty
-// { request_data: {} }. It proves the tenant API FQDN is reachable and the API
+// API: POST /public_api/v1/asset-groups with a one-record page. It proves the tenant API FQDN is reachable and the API
 // Key ID / API Key (Standard auth) are valid. Runs in-process with the decrypted
 // credential.
 // =============================================================================

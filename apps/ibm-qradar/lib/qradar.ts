@@ -1,14 +1,10 @@
+import { ReferenceSets } from './referenceSets'
 // =============================================================================
 // IBM QRadar REST API client.
 //
 // Auth is an authorized-service token sent in the `SEC` header, plus a required
 // `Version` header pinning the API version. The base is https://<console>/api.
-// Reference sets are the classic name-keyed reference-data API:
-//   POST   /reference_data/sets?name=X&element_type=IP   (create; query params)
-//   GET    /reference_data/sets/{name}                    (read set + values)
-//   POST   /reference_data/sets/{name}?value=V            (add one value)
-//   DELETE /reference_data/sets/{name}/{value}            (remove one value)
-//   DELETE /reference_data/sets/{name}                    (delete set; async 202)
+// API 20+ uses ID-addressed collections. Keep older explicitly pinned consoles compatible.
 //
 // Convention for the Veltrix credential:
 //   password -> the SEC authorized-service token
@@ -122,21 +118,31 @@ export class QRadarClient {
     }
   }
 
+  private readonly collections = new ReferenceSets(this)
+  get usesCollections() { return Number(this.cred.version) >= 20 }
+  get setEndpoint() { return this.usesCollections ? '/reference_data_collections/sets' : '/reference_data/sets' }
+  setId(name:string) { return this.collections.id(name) }
+
   // --- Reference set operations ----------------------------------------------
   createSet(name: string, elementType: string): Promise<QRadarResponse> {
+    if (this.usesCollections) return this.collections.create(name, elementType)
     return this.request('POST', `/reference_data/sets?name=${encodeURIComponent(name)}&element_type=${encodeURIComponent(elementType)}`)
   }
   getSet(name: string): Promise<QRadarResponse> {
+    if (this.usesCollections) return this.collections.read(name)
     // Range pulls the whole value list (sets managed as code are small).
     return this.request('GET', `/reference_data/sets/${encodeURIComponent(name)}`, { range: 'items=0-9999' })
   }
   addValue(name: string, value: string): Promise<QRadarResponse> {
+    if (this.usesCollections) return this.collections.add(name, value)
     return this.request('POST', `/reference_data/sets/${encodeURIComponent(name)}?value=${encodeURIComponent(value)}`)
   }
   deleteValue(name: string, value: string): Promise<QRadarResponse> {
+    if (this.usesCollections) return this.collections.remove(name, value)
     return this.request('DELETE', `/reference_data/sets/${encodeURIComponent(name)}/${encodeURIComponent(value)}`)
   }
-  deleteSet(name: string): Promise<QRadarResponse> {
+  deleteSet(name: string, expectedId?: number): Promise<QRadarResponse> {
+    if (this.usesCollections) return this.collections.delete(name, expectedId)
     return this.request('DELETE', `/reference_data/sets/${encodeURIComponent(name)}`)
   }
 

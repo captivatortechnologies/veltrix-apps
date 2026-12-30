@@ -13,13 +13,13 @@ registerRollbackContract({
   restore: {
     entry: { name: NAME, existed: true, id: LIVE_ID, prior: PRIOR },
     method: 'PATCH',
-    path: '/beta/non-employee-sources/nes-31aa',
+    path: '/v2026/non-employee-sources/nes-31aa',
     bodyIncludes: ['Legacy description nobody updated', 'wg-legacy-admins'],
   },
   remove: {
     entry: { name: NAME, existed: false, id: 'source-created' },
     method: 'DELETE',
-    path: '/beta/non-employee-sources/source-created',
+    path: '/v2026/non-employee-sources/source-created',
   },
   unrecoverable: [{ name: NAME, existed: false }, { name: NAME, existed: true, id: LIVE_ID }],
 })

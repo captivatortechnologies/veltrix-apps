@@ -48,7 +48,15 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 
   try {
     for (const spec of specs) {
-      const existing = await findEmailDomain(client, spec.domain)
+      let existing = await findEmailDomain(client, spec.domain)
+      if (existing && (!existing.displayName || !existing.userName)) {
+        if (!existing.id) throw new Error('Missing email domain ID')
+        const full = await getEmailDomainById(client, existing.id)
+        if (!full || full.id !== existing.id || full.domain?.toLowerCase() !== spec.domain.toLowerCase()) {
+          throw new Error('Cannot verify the original sender for this email domain.')
+        }
+        existing = { ...existing, ...full }
+      }
 
       if (existing && existing.id) {
         // brandId + validationSubdomain are IMMUTABLE. Okta cannot change them in
@@ -69,6 +77,9 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
           )
         }
 
+        if (!existing.displayName || !existing.userName) {
+          throw new Error('Cannot restore this email domain without both original sender fields.')
+        }
         // UPDATE IN PLACE — capture the prior sender fields for rollback (keyed on
         // the returned id, never the domain), then PUT displayName + userName.
         rollbackState.push({

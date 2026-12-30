@@ -51,7 +51,7 @@ export interface LiveRule {
   version?: number
 }
 
-/** Shape of a rule group returned by GET /ioarules/combined/rule-groups/v1. */
+/** Shape of a rule group returned by GET /ioarules/queries/rule-groups-full/v1. */
 export interface LiveRuleGroup {
   id?: string
   name?: string

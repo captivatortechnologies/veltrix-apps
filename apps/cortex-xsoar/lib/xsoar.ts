@@ -13,7 +13,7 @@
 //
 // The presence of the numeric API-key id (the `auth_id` app setting) is what
 // selects XSOAR-8 mode: when set, the extra header is added and the default base
-// path becomes `/xsoar`. An explicit `api_base_path` setting overrides the path
+// path uses `/xsoar/public/v1` for documented routes and `/xsoar` otherwise. An explicit `api_base_path` setting overrides the path
 // for on-prem-8 / custom deployments.
 //
 // The XSOAR server API returns bare JSON (an array for `/lists` and
@@ -113,10 +113,12 @@ export class XsoarClient {
   private readonly baseUrl: string
   private readonly apiKey: string
   private readonly authId: string | null
+  private readonly autoGateway: boolean
   private readonly timeoutMs: number
 
-  constructor(opts: { baseUrl: string; apiKey: string; authId: string | null; timeoutMs: number }) {
+  constructor(opts: { autoGateway?: boolean; baseUrl: string; apiKey: string; authId: string | null; timeoutMs: number }) {
     this.baseUrl = opts.baseUrl
+    this.autoGateway = opts.autoGateway === true
     this.apiKey = opts.apiKey
     this.authId = opts.authId
     this.timeoutMs = opts.timeoutMs
@@ -125,6 +127,18 @@ export class XsoarClient {
   /** True when configured for Cortex XSOAR 8 / the Cortex platform (auth id present). */
   get isXsoar8(): boolean {
     return this.authId !== null
+  }
+
+  get publicJobs(): boolean {
+    return this.autoGateway || this.baseUrl.endsWith('/xsoar/public/v1')
+  }
+
+  /** Only change the default gateway for operations in the XSOAR 8 public API. */
+  private requestUrl(method: XsoarMethod, path: string): URL {
+    const documented = /^\/(?:jobs|lists|settings\/integration)(?:\/|$)/.test(path)
+      || (method === 'GET' && path === '/incidentfields')
+    const prefix = this.autoGateway && documented ? '/public/v1' : ''
+    return new URL(this.baseUrl + prefix + path)
   }
 
   /** Auth headers shared by every request shape (JSON body or multipart). */
@@ -220,7 +234,7 @@ export class XsoarClient {
     path: string,
     opts: { query?: Record<string, string | number | boolean | undefined>; body?: unknown },
   ): Promise<XsoarResponse> {
-    const url = new URL(`${this.baseUrl}${path}`)
+    const url = this.requestUrl(method, path)
     for (const [key, value] of Object.entries(opts.query ?? {})) {
       if (value !== undefined) url.searchParams.set(key, String(value))
     }
@@ -282,6 +296,7 @@ export function buildXsoarClient(
       baseUrl,
       apiKey,
       authId: resolved.authId,
+      autoGateway: resolved.authId !== null && resolved.apiBasePath === null,
       timeoutMs: resolved.timeoutMs,
     }),
     serverUrl: `https://${cleaned}`,

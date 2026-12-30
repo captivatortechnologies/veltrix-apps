@@ -59,9 +59,9 @@ test('validate requires values when a scope filter type is chosen', async () => 
   assert.ok(res.errors.some((e) => e.code === 'EMPTY_FILTER_VALUES'))
 })
 
-test('validate accepts an org-wide unit with no filter', async () => {
+test('validate rejects unscoped legacy business units', async () => {
   const res = await validate(ctxOf([{ name: 'Global', filterType: '', filterValues: [] }]))
-  assert.equal(res.valid, true)
+  assert.equal(res.valid, false)
 })
 
 test('validate rejects more than 2 contact emails', async () => {
@@ -92,23 +92,21 @@ test('buildBusinessUnitBody maps canvas fields and the chosen filter type', () =
   assert.equal(body.application, 'Checkout')
   assert.deepEqual(body.contact_emails, ['a@example.com', 'b@example.com'])
   assert.deepEqual(body.deployment_stages, ['prod'])
-  // cloud_providers -> cloud_provider JSON key
-  assert.deepEqual(body.filter_data, { cloud_provider: ['aws', 'azure'] })
+  assert.equal(body.bu_type, 'combined_filter')
+  assert.deepEqual(body.config, { some: { CloudProviders: ['aws', 'azure'] } })
 })
 
-test('buildBusinessUnitBody maps cloud_tags to the inventory_tags key', () => {
+test('buildBusinessUnitBody maps cloud_tags to the InventoryTags key', () => {
   const body = buildBusinessUnitBody({ name: 'X', filterType: 'cloud_tags', filterValues: ['env|prod'] })
-  assert.deepEqual(body.filter_data, { inventory_tags: ['env|prod'] })
+  assert.deepEqual(body.config, { some: { InventoryTags: ['env|prod'] } })
 })
 
-test('buildBusinessUnitBody emits global_filter for an org-wide unit', () => {
-  const body = buildBusinessUnitBody({ name: 'Global', filterType: '', global: true })
-  assert.equal(body.global_filter, true)
-  assert.equal(body.filter_data, undefined)
+test('a legacy org-wide draft is never sent with an empty scope', () => {
+  assert.throws(() => buildBusinessUnitBody({ name: 'Global', global: true }), /scope/)
 })
 
 test('filterValuesOf reads the populated filter key back', () => {
-  assert.deepEqual(filterValuesOf({ filter_data: { custom_tags: ['team|x'] } }), ['team|x'])
-  assert.deepEqual(filterValuesOf({ filter_data: {} }), [])
+  assert.deepEqual(filterValuesOf({ config: { some: { CustomTags: ['team|x'] } } }), ['team|x'])
+  assert.deepEqual(filterValuesOf({ config: {} }), [])
   assert.deepEqual(filterValuesOf(null), [])
 })

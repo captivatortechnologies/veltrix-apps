@@ -8,6 +8,10 @@ All notable changes to this app are documented here. This project adheres to
 > changed without a matching `## <version>` heading here. Keep `package.json`
 > `version` equal to `manifest.yaml` `version`.
 
+## 0.8.0 — 2026-12-28
+
+Use v2026 for non-employee sources, access request configuration and source correlation. Existing correlation canvases require a source ID and explicit assignments. Legacy rollback receipts for the collection API require manual review. Correct the MFA delete route and validate the prior enabled state.
+
 ## 0.7.0 — 2026-12-02
 
 ### Changed — Overview and Setup Guide use the platform's shared pages

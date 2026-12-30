@@ -40,12 +40,7 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
   const previous: ToolRollbackEntry[] = []
   const applied: string[] = []
   try {
-    let live: LiveTool[] = []
-    try {
-      live = readTools(await client.runVQL(INVENTORY_VQL, { timeoutMs }))
-    } catch {
-      live = [] // best-effort: without prior state, a newly-added tool can only be flagged, not restored
-    }
+    const live = readTools(await client.runVQL(INVENTORY_VQL, { timeoutMs }))
 
     for (const item of items) {
       const tool = String(item.fields.tool ?? '').trim()

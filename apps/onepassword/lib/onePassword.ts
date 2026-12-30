@@ -45,14 +45,14 @@
 // RFC 7644 protocol) that every one of those identity providers speaks to
 // it, so this client uses the STANDARD SCIM resource endpoints and message
 // schemas rather than anything 1Password-proprietary:
-//   GET    /Users            - urn:ietf:params:scim:api:messages:2.0:ListResponse
-//   GET    /Users/{id}
-//   POST   /Users             - urn:ietf:params:scim:schemas:core:2.0:User
-//   PATCH  /Users/{id}        - urn:ietf:params:scim:api:messages:2.0:PatchOp
-//   GET    /Groups
-//   GET    /Groups/{id}
-//   POST   /Groups            - urn:ietf:params:scim:schemas:core:2.0:Group
-//   PATCH  /Groups/{id}
+//   GET    /scim/Users            - urn:ietf:params:scim:api:messages:2.0:ListResponse
+//   GET    /scim/Users/{id}
+//   POST   /scim/Users             - urn:ietf:params:scim:schemas:core:2.0:User
+//   PATCH  /scim/Users/{id}        - urn:ietf:params:scim:api:messages:2.0:PatchOp
+//   GET    /scim/Groups
+//   GET    /scim/Groups/{id}
+//   POST   /scim/Groups            - urn:ietf:params:scim:schemas:core:2.0:Group
+//   PATCH  /scim/Groups/{id}
 // RFC 7644 SS3.1 requires the `application/scim+json` media type on request
 // and response bodies - used here on every call, not `application/json`.
 //
@@ -122,7 +122,7 @@ export class OnePasswordClient {
   private readonly timeoutMs: number
 
   constructor(opts: { baseUrl: string; token: string; timeoutMs: number }) {
-    this.baseUrl = opts.baseUrl.replace(/\/+$/, '')
+    this.baseUrl = opts.baseUrl.replace(/\/+$/, '').replace(/^(https?:\/\/[^/]+(?:\/.*)?)\/scim$/i, '$1')
     this.token = opts.token
     this.timeoutMs = opts.timeoutMs
   }
@@ -132,7 +132,9 @@ export class OnePasswordClient {
     path: string,
     opts: { query?: Record<string, string | number | undefined>; body?: unknown } = {},
   ): Promise<OnePasswordResponse> {
-    const url = new URL(`${this.baseUrl}${path}`)
+    // SCIM resources live under /scim. Operational probes remain at the bridge root.
+    const prefix = /^\/(Users|Groups)(?:\/|$)/.test(path) ? '/scim' : ''
+    const url = new URL(`${this.baseUrl}${prefix}${path}`)
     for (const [key, value] of Object.entries(opts.query ?? {})) {
       if (value !== undefined) url.searchParams.set(key, String(value))
     }

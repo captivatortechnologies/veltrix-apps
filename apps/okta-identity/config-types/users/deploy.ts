@@ -86,7 +86,14 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
 
       if (spec.itemId) resourceIds[spec.itemId] = userId
 
-      const warn = await reconcileLifecycle(client, userId, spec.login, liveStatus, spec.status, spec.sendActivationEmail)
+      const warn = await reconcileLifecycle(
+        client,
+        userId,
+        spec.login,
+        liveStatus,
+        spec.status,
+        spec.sendActivationEmail,
+      )
       if (warn) warnings.push(warn)
 
       deployed.push(spec.login)
@@ -107,11 +114,13 @@ export default async function deploy(ctx: DeployContext): Promise<DeployResult> 
         error instanceof Error ? error.message : 'Unknown error'
       }`,
       artifacts: { baseUrl, deployedUsers: deployed },
-      rollbackData: {
-        previousState: rollbackState,
-        createdIds,
-        resourceIds: { ...priorResourceIds, ...resourceIds },
-      },
+      rollbackData: rollbackState.length
+        ? {
+            previousState: rollbackState,
+            createdIds,
+            resourceIds: { ...priorResourceIds, ...resourceIds },
+          }
+        : undefined,
     }
   }
 }
@@ -162,8 +171,16 @@ export function buildProfileBody(spec: UserSpec): Record<string, unknown> {
   }
 }
 
-async function lifecycle(client: OktaClient, userId: string, action: string, login: string, query?: Record<string, string>): Promise<void> {
-  const res = await client.request('POST', `/users/${encodeURIComponent(userId)}/lifecycle/${action}`, { query })
+async function lifecycle(
+  client: OktaClient,
+  userId: string,
+  action: string,
+  login: string,
+  query?: Record<string, string>,
+): Promise<void> {
+  const res = await client.request('POST', `/users/${encodeURIComponent(userId)}/lifecycle/${action}`, {
+    query,
+  })
   // 404 on a transition = the user is already in that state; treat as done.
   if (res.status === 404) return
   if (!res.ok) throw new Error(`Failed to ${action} user "${login}": ${oktaErrorMessage(res)}`)

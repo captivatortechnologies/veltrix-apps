@@ -184,12 +184,12 @@ export class CortexXdrClient {
   }
 
   /**
-   * Connectivity / health probe: list endpoint groups with an empty request. 200 =
+   * Connectivity / health probe: request the first page of asset groups. 200 =
    * reachable + authenticated; 401/403 = bad key. VERIFY the path against live
    * Cortex XDR.
    */
   async health(): Promise<CortexXdrResponse> {
-    return this.call('/endpoints/get_endpoint_groups/', {})
+    return this.call('/asset-groups', {search_from:0,search_to:1})
   }
 
   /**
@@ -299,5 +299,7 @@ export function cortexErrorMessage(res: CortexXdrResponse): string {
  */
 export function cortexWriteError(res: CortexXdrResponse): string | null {
   if (!res.ok) return cortexErrorMessage(res)
+  const payload = (res.reply??res.json) as {success?:boolean,validation_errors?:unknown[]}
+  if(payload?.success===false || payload?.validation_errors?.length) return 'Cortex rejected the request or returned validation errors'
   return null
 }

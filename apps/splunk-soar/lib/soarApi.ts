@@ -45,6 +45,12 @@ export interface SoarRequestOptions {
   timeoutMs?: number
 }
 
+export class SoarHttpError extends Error {
+  constructor(readonly status: number, text:string) {
+    super('Splunk SOAR API ' + status + ': ' + text)
+  }
+}
+
 /** Perform a request against the SOAR REST API, throwing on non-2xx responses. */
 export async function soarRequest(url: string, options: SoarRequestOptions): Promise<string> {
   const controller = new AbortController()
@@ -60,7 +66,7 @@ export async function soarRequest(url: string, options: SoarRequestOptions): Pro
 
     if (!res.ok) {
       const text = await res.text()
-      throw new Error(`Splunk SOAR API ${res.status}: ${text}`)
+      throw new SoarHttpError(res.status,text)
     }
 
     return await res.text()
