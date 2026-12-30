@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repository": "https://github.com/captivatortechnologies/veltrix-apps",
-  "generatedAt": "2026-12-30T01:12:44.494Z",
+  "generatedAt": "2026-12-30T17:34:43.357Z",
   "apps": [
     {
       "appId": "akamai",
@@ -63,21 +63,21 @@
     {
       "appId": "auth0",
       "name": "Auth0",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "vendor": "Veltrix",
-      "description": "Manage Auth0 (Okta-owned enterprise identity platform) as code across the full declarative Management API v2 surface — Applications, Connections, Resource Servers, Roles, Client Grants, Organizations, Actions, Log Streams, Email Templates & Provider, Attack Protection, MFA (Guardian), Branding & Login Experience, Tenant Settings and Custom Domains — driven through the Security-as-Code pipeline (validate, deploy, health check, drift detection, rollback), authenticated with a Machine-to-Machine client-credentials access token.",
+      "description": "Manage Auth0 (Okta-owned enterprise identity platform) as code across the full declarative Management API v2 surface — Applications, Connections, Resource Servers, Users, Memberships, Roles, Client Grants, Organizations, Actions, Log Streams, Email Templates & Provider, Attack Protection, MFA (Guardian), Branding & Login Experience, Tenant Settings and Custom Domains — driven through the Security-as-Code pipeline (validate, deploy, health check, drift detection, rollback), authenticated with a Machine-to-Machine client-credentials access token.",
       "category": "IAM",
       "icon": "🔐",
       "logo": "data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjRUI1NDI0IiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+QXV0aDA8L3RpdGxlPjxwYXRoIGQ9Ik0yMS45OCA3LjQ0OEwxOS42MiAwSDQuMzQ3TDIuMDIgNy40NDhjLTEuMzUyIDQuMzEyLjAzIDkuMjA2IDMuODE1IDEyLjAxNUwxMi4wMDcgMjRsNi4xNTctNC41NTJjMy43NTUtMi44MSA1LjE4Mi03LjY4OCAzLjgxNS0xMi4wMTVsLTYuMTYgNC41OCAyLjM0MyA3LjQ1LTYuMTU3LTQuNTk3LTYuMTU4IDQuNTggMi4zNTgtNy40MzMtNi4xODgtNC41NSA3LjYzLS4wNDVMMTIuMDA4IDBsMi4zNTYgNy40MDQgNy42MTUuMDQ0eiIvPjwvc3ZnPg==",
       "license": "Apache-2.0",
       "homepage": "https://github.com/captivatortechnologies/veltrix-apps/tree/main/apps/auth0",
       "available": true,
-      "downloadUrl": "https://github.com/captivatortechnologies/veltrix-apps/releases/download/auth0-v0.4.0/auth0.zip",
-      "sha256": "a8d9ef813823816d8c3d7396b0c4cf8898b0ea7e53b421e21214ad31f42c2e05",
-      "sizeBytes": 383806,
-      "publishedAt": "2026-12-30T01:12:44.348Z",
-      "releaseNotes": "## 0.4.0 — 2026-12-02\n\n### Changed — Overview and Setup Guide use the platform's shared pages\n\nThe Overview now shows this organization's setup progress, its pipeline at a\nglance and the configuration types as links, instead of static text. The Setup\nGuide lists every step on one page, links each step to the page where it is\ndone, uses the same words as the navigation, and ticks steps as they are\ncompleted. Requires a platform released in 2026-12 or later.",
-      "releasedAt": "2026-12-02T00:00:00.000Z"
+      "downloadUrl": "https://github.com/captivatortechnologies/veltrix-apps/releases/download/auth0-v0.5.0/auth0.zip",
+      "sha256": "0b1b5f4e046e4387565eb8958168f1cb9ac91ab3d5e18e726926da42b97fee55",
+      "sizeBytes": 448622,
+      "publishedAt": "2026-12-30T17:34:43.274Z",
+      "releaseNotes": "## 0.5.0 — 2026-12-30\n\n- Added User Management with database users, user roles, direct permissions,\n  organization members, member roles and Enterprise Groups. The existing Roles page is in this group.\n- Added organization color management with a separate rollback snapshot.\n  Tenant login settings are untouched in organization mode.\n\n- Avoid rewriting a trigger when an Action's binding is unchanged. Before\n  removing a newly created unbound Action, check that it is still unbound.\n- Match machine-to-machine grants separately from user grants. Omit paid\n  organization options on standard grants.\n- Capture Auth0's `custom_domain_id`. A new domain can only be removed\n  while pending verification and neither primary nor default.\n- Retry throttled GET requests within the request timeout when Auth0\n  supplies timing information. Writes are never replayed automatically.\n\n- Read connection client assignments through the dedicated paginated endpoint\n  and apply only changed links during updates and rollback.\n- Validate organization connection IDs before deploy. Require creation IDs\n  for clients, APIs, roles, organizations and connections.\n- Report missing resources as drift after a complete scan. Treat hidden\n  connection options and incomplete reads as unchecked. Health checks now\n  fail on authorization errors and rate limits.\n- Preserve omitted MFA factors during deployment and rollback. Record the\n  prior state of completed MFA writes if a later write fails.",
+      "releasedAt": "2026-12-30T00:00:00.000Z"
     },
     {
       "appId": "authentik",
